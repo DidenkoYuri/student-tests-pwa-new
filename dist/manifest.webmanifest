@@ -1,0 +1,12 @@
+{
+  "name": "Практика — тесты для студентов",
+  "short_name": "Практика",
+  "description": "Тесты для учебы и повторения материала",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#087f72",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
