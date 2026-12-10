@@ -8,6 +8,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Topic> Topics => Set<Topic>();
     public DbSet<Question> Questions => Set<Question>();
     public DbSet<Attempt> Attempts => Set<Attempt>();
+    public DbSet<AppUser> Users => Set<AppUser>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -18,5 +19,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<Question>().Property(x => x.CorrectAnswers).HasColumnType("jsonb");
         modelBuilder.Entity<Question>().Property(x => x.AcceptedTextAnswers).HasColumnType("jsonb");
         modelBuilder.Entity<Attempt>().HasIndex(x => x.CompletedAt);
+        modelBuilder.Entity<Attempt>().HasOne(x => x.Topic).WithMany().HasForeignKey(x => x.TopicId).OnDelete(DeleteBehavior.Restrict);
+        modelBuilder.Entity<Attempt>().HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.SetNull);
+        modelBuilder.Entity<Attempt>().Property(x => x.AnswerDetails).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
+        modelBuilder.Entity<AppUser>().HasKey(x => x.Id);
+        modelBuilder.Entity<AppUser>().Property(x => x.Email).HasMaxLength(320);
+        modelBuilder.Entity<AppUser>().Property(x => x.DisplayName).HasMaxLength(120);
+        modelBuilder.Entity<AppUser>().Property(x => x.Role).HasMaxLength(20);
+        modelBuilder.Entity<AppUser>().HasIndex(x => x.Email).IsUnique();
     }
 }

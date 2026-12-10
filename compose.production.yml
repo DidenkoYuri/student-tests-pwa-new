@@ -21,15 +21,21 @@ services:
     environment:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=student_tests;Username=student_tests;Password=${POSTGRES_PASSWORD}
+      Teacher__Email: ${TEACHER_EMAIL:-}
+      Teacher__Password: ${TEACHER_PASSWORD:-}
+      Teacher__Name: ${TEACHER_NAME:-Преподаватель}
     ports:
       - "127.0.0.1:5080:8080"
     depends_on:
       db:
         condition: service_healthy
     networks: [app]
+    volumes:
+      - student-tests-uploads:/app/wwwroot/uploads
 
 networks:
   app:
 
 volumes:
   student-tests-db:
+  student-tests-uploads:

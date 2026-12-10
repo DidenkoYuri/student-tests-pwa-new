@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, GraduationCap, History, Home, RotateCcw, Scale, Sparkles, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, GraduationCap, History, Home, RotateCcw, Scale, Sparkles, Upload, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import './styles.css';
@@ -36,19 +36,22 @@ const bank = {
   ],
 };
 
-const initialHistory = [
-  { id: 'sample-1', topic: 'labor', count: 10, correct: 8, date: 'Сегодня', mode: 'После каждого вопроса' },
-  { id: 'sample-2', topic: 'civil', count: 15, correct: 11, date: 'Вчера', mode: 'В конце теста' },
-];
-const readStored = (key, fallback) => { try { const value = localStorage.getItem(key); return value ? JSON.parse(value) : fallback; } catch { return fallback; } };
-
 function App() {
   const [page, setPage] = useState('home');
+  const [user, setUser] = useState(null);
+  const [authChecked, setAuthChecked] = useState(false);
+  const [authMode, setAuthMode] = useState('login');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authMessage, setAuthMessage] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
   const [tab, setTab] = useState('tests');
   const [topic, setTopic] = useState(topics[0]);
   const [count, setCount] = useState(10);
   const [feedbackMode, setFeedbackMode] = useState('each');
-  const [history, setHistory] = useState(() => readStored('praktika-history', initialHistory));
+  const [history, setHistory] = useState([]);
+  const [teacherAttempts, setTeacherAttempts] = useState([]);
   const [topicList, setTopicList] = useState(topics);
   const [apiOnline, setApiOnline] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
@@ -61,9 +64,14 @@ function App() {
   const [memorySeconds, setMemorySeconds] = useState(120);
   const [recallFaces, setRecallFaces] = useState([]);
   const [recallPlates, setRecallPlates] = useState([]);
+  const [importFile, setImportFile] = useState(null);
+  const [importStatus, setImportStatus] = useState('');
+  const [importBusy, setImportBusy] = useState(false);
 
-  useEffect(() => { localStorage.setItem('praktika-history', JSON.stringify(history)); }, [history]);
   useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
+  useEffect(() => {
+    api.me().then(account => { setUser(account); setPage(account.role === 'teacher' ? 'teacher' : 'home'); }).catch(() => {}).finally(() => setAuthChecked(true));
+  }, []);
   useEffect(() => {
     api.topics().then(remote => {
       setTopicList(remote.map(item => ({ ...topics.find(local => local.id === item.id), ...item })));
@@ -75,11 +83,15 @@ function App() {
     });
   }, []);
   useEffect(() => {
-    if (page !== 'history') return;
+    if (page !== 'history' || user?.role !== 'student') return;
     api.attempts().then(remote => {
-      setHistory(remote.map(item => ({ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста' })));
+      setHistory(remote.map(item => ({ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: item.memoryFacesCorrect, plates: item.memoryPlatesCorrect })));
     }).catch(() => {});
-  }, [page]);
+  }, [page, user]);
+  useEffect(() => {
+    if (page !== 'teacher' || user?.role !== 'teacher') return;
+    api.teacherAttempts().then(setTeacherAttempts).catch(error => setDataMessage(error.message));
+  }, [page, user]);
   useEffect(() => {
     if (page !== 'memorize') return undefined;
     const timer = window.setInterval(() => {
@@ -97,6 +109,7 @@ function App() {
   const questions = useMemo(() => session ? session.questions : [], [session]);
   const current = questions[session?.index || 0];
   const currentTopic = topicList.find(item => item.id === session?.topicId) || topic;
+  const TopicIcon = topic.icon || BookOpen;
   const answeredCorrectly = current && (current.type === 'text'
     ? current.answerText.some(a => normalize(a) === normalize(typed))
     : sameSet(selected, current.answer));
@@ -115,9 +128,21 @@ function App() {
     const shuffled = [...source].sort(() => Math.random() - 0.5);
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
     setSession({ topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
-    setMemoryChallenge(createMemoryChallenge()); setMemorySeconds(120); setRecallFaces([]); setRecallPlates([]);
+    const memoryPool = await api.memory().catch(() => null);
+    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(120); setRecallFaces([]); setRecallPlates([]);
     setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
   }
+  async function submitAuth(event) {
+    event.preventDefault(); setAuthBusy(true); setAuthMessage('');
+    try {
+      const account = authMode === 'register'
+        ? await api.register({ displayName: authName, email: authEmail, password: authPassword })
+        : await api.login({ email: authEmail, password: authPassword });
+      setUser(account); setPage(account.role === 'teacher' ? 'teacher' : 'home'); setAuthPassword('');
+    } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Почта или пароль неверны.' : error.message === 'API 409' ? 'Аккаунт с такой почтой уже зарегистрирован.' : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
+    finally { setAuthBusy(false); }
+  }
+  async function logout() { await api.logout().catch(() => {}); setUser(null); setHistory([]); setTeacherAttempts([]); setPage('home'); }
   function submitAnswer() {
     if (checked || (!selected.length && !typed.trim())) return;
     const ok = current.type === 'text' ? current.answerText.some(a => normalize(a) === normalize(typed)) : sameSet(selected, current.answer);
@@ -129,8 +154,6 @@ function App() {
   function goNext(answerList = answers) {
     if (session.index + 1 >= questions.length) {
       const correct = answerList.filter(a => a.correct).length;
-      setHistory(prev => [{ id: `${Date.now()}`, topic: session.topicId, count: questions.length, correct, date: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: session.mode === 'each' ? 'После каждого вопроса' : 'В конце теста' }, ...prev]);
-      api.saveAttempt({ topicId: session.topicId, totalQuestions: questions.length, correctAnswers: correct, feedbackMode: session.mode }).catch(() => {});
       setSession(s => ({ ...s, result: { correct, count: questions.length, answers: answerList } }));
       setRecallFaces([]); setRecallPlates([]); setPage('recall'); return;
     }
@@ -145,18 +168,45 @@ function App() {
     const facesCorrect = recallFaces.filter(id => memoryChallenge.targetFaces.includes(id)).length;
     const platesCorrect = recallPlates.filter(id => memoryChallenge.targetPlates.includes(id)).length;
     setSession(s => ({ ...s, result: { ...s.result, memory: { facesCorrect, platesCorrect } } }));
+    const answerDetails = session.result.answers.map(entry => ({
+      question: entry.question.q,
+      yourAnswer: entry.question.type === 'text' ? entry.selected : entry.selected.map(index => entry.question.options[index]).join(' · ') || 'Нет ответа',
+      correctAnswer: entry.question.type === 'text' ? entry.question.answerText.join(' / ') : entry.question.answer.map(index => entry.question.options[index]).join(' · '),
+      isCorrect: entry.correct,
+    }));
+    api.saveAttempt({ topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails }).then(item => {
+      setHistory(current => [{ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: facesCorrect, plates: platesCorrect }, ...current]);
+    }).catch(() => setDataMessage('Не удалось сохранить результат в историю.'));
     setPage('memoryResult');
   }
-  function backToHome() { setSession(null); setPage('home'); setTab('tests'); }
+  function backToHome() { setSession(null); setPage(user?.role === 'teacher' ? 'teacher' : 'home'); setTab('tests'); }
+  async function uploadPackage(event) {
+    event.preventDefault();
+    if (!importFile) { setImportStatus('Выберите ZIP-файл.'); return; }
+    if (!window.confirm('Заменить все вопросы выбранной темы содержимым архива?')) return;
+    setImportBusy(true); setImportStatus('Загружаю архив…');
+    try {
+      const response = await fetch('/api/admin/import', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: importFile });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || `Ошибка сервера (${response.status})`);
+      setImportStatus(`${payload.message}. Тема обновлена.`); setImportFile(null);
+      const remote = await api.topics(); setTopicList(remote.map(item => ({ ...topics.find(local => local.id === item.id), ...item })));
+    } catch (error) { setImportStatus(error.message || 'Не удалось загрузить архив.'); }
+    finally { setImportBusy(false); }
+  }
 
   return <div className="app-shell">
     <div className="app-frame">
       <header className="topbar">
-        {page !== 'home' && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(page === 'setup' ? 'home' : page === 'result' ? 'home' : 'setup')} aria-label="Назад"><ArrowLeft size={21}/></button>}
+        {user && !['home','teacher'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(user.role === 'teacher' ? 'teacher' : 'home')} aria-label="Назад"><ArrowLeft size={21}/></button>}
         <a className="brand" href="#home" onClick={e => { e.preventDefault(); backToHome(); }}><span className="brand-mark"><GraduationCap size={19}/></span><span>практика</span></a>
-        <button className="profile-button" aria-label="Профиль">А</button>
+        {user && <button className="profile-button" onClick={() => setPage('profile')} aria-label="Личный кабинет">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</button>}
       </header>
 
+      {!authChecked && <main className="auth-page"><span className="brand-mark"><GraduationCap size={20}/></span><p>Проверяем вход…</p></main>}
+      {authChecked && !user && <main className="auth-page"><span className="eyebrow muted">СТУДЕНЧЕСКАЯ ПЛАТФОРМА</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Ваше имя<input autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} required minLength={2} maxLength={120} placeholder="Имя Фамилия"/></label>}<label>Электронная почта<input type="email" autoComplete="email" value={authEmail} onChange={event => setAuthEmail(event.target.value)} required placeholder="name@example.com"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? 8 : undefined} placeholder={authMode === 'register' ? 'Не короче 8 символов' : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый студент? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
+
+      {authChecked && user && <>
       {page === 'home' && <main className="home-page">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
@@ -165,8 +215,14 @@ function App() {
         <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
       </main>}
 
-      {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color}`}><topic.icon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
-        <div className="selected-topic"><span className={`topic-icon ${topic.color}`}><topic.icon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
+      {page === 'admin' && user.role === 'teacher' && <main className="admin-page"><span className="eyebrow muted">УПРАВЛЕНИЕ СОДЕРЖАНИЕМ</span><h1>Загрузка тестов</h1><p className="admin-intro">Импортируйте тему с вопросами и изображениями одним ZIP-архивом.</p><form className="admin-form" onSubmit={uploadPackage}><label className="admin-upload"><Upload size={22}/><strong>{importFile?.name || 'Выберите ZIP-архив'}</strong><span>До 20 МБ · manifest.json и папка images</span><input type="file" accept=".zip,application/zip" onChange={event => setImportFile(event.target.files?.[0] || null)}/></label><div className="admin-warning"><strong>Обратите внимание</strong><span>Загрузка полностью заменит список вопросов этой темы. История попыток студентов сохранится.</span></div>{importStatus && <p className="admin-status" role="status">{importStatus}</p>}<button className="primary-button" disabled={importBusy || !importFile}>{importBusy ? 'Загрузка…' : 'Загрузить и заменить вопросы'} <ArrowRight size={18}/></button></form><section className="admin-format"><h2>Формат архива</h2><p>В корне ZIP — <code>manifest.json</code>; изображения — в <code>images/</code>. Варианты перечисляются по порядку, а правильные отмечаются индексами с нуля.</p><pre>{`{\n  "topic": { "id": "civil", "title": "Гражданское право", "description": "..." },\n  "questions": [{\n    "type": "multi", "text": "Выберите верные варианты",\n    "options": ["Верный", "Неверный"],\n    "correctAnswers": [0],\n    "explanation": "Пояснение к ответу",\n    "image": "images/example.jpg"\n  }]\n}`}</pre><p>Типы: <code>single</code> (один ответ), <code>multi</code> (несколько), <code>text</code> (ввод текста), <code>image</code> (варианты с иллюстрацией). Для текстового ответа используйте <code>acceptedTextAnswers</code>. В изображениях поддерживаются PNG, JPG, WEBP и GIF.</p><p>Чтобы заменить материалы задания на память, добавьте необязательное поле <code>memory</code>: от 20 лиц с файлами изображений и от 20 номеров с текстовыми значениями.</p></section></main>}
+
+      {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page"><span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span><h1>Результаты студентов</h1><p className="history-intro">Попыток в журнале: {teacherAttempts.length}</p><div className="teacher-actions"><button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button><button className="secondary-button" onClick={() => api.teacherAttempts().then(setTeacherAttempts)}>Обновить</button></div><div className="teacher-attempt-list">{teacherAttempts.length === 0 ? <div className="empty-history"><strong>Пока нет результатов</strong><p>Здесь появятся попытки студентов после прохождения тестов.</p></div> : teacherAttempts.map(item => <article className="teacher-attempt-card" key={item.id}><div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentEmail || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div><div className="teacher-attempt-score"><b>{item.correctAnswers}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round(item.correctAnswers / item.totalQuestions * 100) : 0}%</strong></div>{(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && <div className="teacher-memory-score">Память: лица {item.memoryFacesCorrect ?? '—'}/5 · номера {item.memoryPlatesCorrect ?? '—'}/5</div>}{parseAnswerDetails(item.answerDetails).length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{parseAnswerDetails(item.answerDetails).map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ студента: {answer.yourAnswer || 'Нет ответа'}</span>{!answer.isCorrect && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}</article>)}</div></main>}
+
+      {page === 'profile' && <main className="profile-page"><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>{user.role === 'teacher' ? 'Преподаватель' : 'Мой профиль'}</h1><section className="profile-card"><span className="profile-avatar">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><strong>{user.displayName}</strong><span>{user.email}</span><small>{user.role === 'teacher' ? 'Преподаватель' : 'Студент'}</small></section>{user.role === 'student' && <button className="primary-button" onClick={() => setPage('history')}>История моих тестов <ArrowRight size={18}/></button>}<button className="secondary-button logout-button" onClick={logout}>Выйти из аккаунта</button></main>}
+
+      {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
+        <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
         <section className="setting-section"><div className="setting-title"><strong>Сколько вопросов?</strong><span>В теме {topic.questionCount ?? bank[topic.id]?.length ?? 0}</span></div><div className="segmented">{[10, 15, 20, 'all'].map(n => <button key={n} className={count === n ? 'active' : ''} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</button>)}</div>{count !== 'all' && Number(count) > (topic.questionCount ?? bank[topic.id]?.length ?? 0) && <p className="field-note">Для этой темы доступно {topic.questionCount ?? bank[topic.id]?.length ?? 0} вопросов</p>}</section>
         <section className="setting-section"><div className="setting-title"><strong>Когда показать ответы?</strong></div><div className="radio-list">{[{ value: 'each', title: 'После каждого вопроса', detail: 'Учись на ходу, пока тема свежа' }, { value: 'end', title: 'В конце теста', detail: 'Проверь себя в экзаменационном режиме' }].map(opt => <button key={opt.value} className={`radio-card ${feedbackMode === opt.value ? 'selected' : ''}`} onClick={() => setFeedbackMode(opt.value)}><span className="radio-dot"/><span><strong>{opt.title}</strong><small>{opt.detail}</small></span></button>)}</div></section>
         <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? bank[topic.id]?.length ?? 0) : Math.min(Number(count), topic.questionCount ?? bank[topic.id]?.length ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || bank[topic.id]?.length || 0, topic.questionCount ?? bank[topic.id]?.length ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
@@ -174,7 +230,7 @@ function App() {
 
       {page === 'memorize' && memoryChallenge && <main className="memory-page"><div className="memory-heading"><div><span className="eyebrow muted">ЭТАП 1 ИЗ 3 · ТРЕНИРОВКА ПАМЯТИ</span><h1>Запомните лица и номера</h1><p>После теста нужно будет узнать их снова.</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div><section className="memory-panel"><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div><div className="memory-note">Показ завершится автоматически</div></section></main>}
       {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><span className="question-badge">{current.type === 'multi' ? 'Несколько ответов' : current.type === 'text' ? 'Свой ответ' : 'Один ответ'}</span></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
-        {current.type === 'image' && <div className="question-illustration"><div className="book-illustration"><BookOpen size={91} strokeWidth={1.15}/><span>✦</span></div></div>}
+        {current.type === 'image' && <div className="question-illustration">{current.imageUrl ? <img src={current.imageUrl} alt="Иллюстрация к вопросу"/> : <div className="book-illustration"><BookOpen size={91} strokeWidth={1.15}/><span>✦</span></div>}</div>}
         <h1 className="question-title">{current.q}</h1>{current.hint && <p className="question-hint">{current.hint}</p>}
         {current.type === 'text' ? <div className="answer-input-wrap"><input value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => e.key === 'Enter' && !checked && submitAnswer()} placeholder="Введите ответ" disabled={checked}/><small>Регистр букв не важен</small></div> : <div className="answer-options">{current.options.map((option, i) => { const chosen = selected.includes(i); const correct = current.answer.includes(i); const reveal = checked; return <button key={option} className={`answer-option ${chosen ? 'chosen' : ''} ${reveal && correct ? 'is-correct' : ''} ${reveal && chosen && !correct ? 'is-wrong' : ''}`} onClick={() => toggleOption(i)}><span className={`option-mark ${current.type === 'multi' ? 'checkbox' : ''}`}>{reveal && correct ? <Check size={16}/> : chosen ? <span/> : null}</span><span>{option}</span></button>; })}</div>}
         {checked && <div className={`feedback-card ${answeredCorrectly ? 'good' : 'try-again'}`}><span className="feedback-icon">{answeredCorrectly ? <CheckCircle2 size={19}/> : <CircleHelp size={19}/>}</span><div><strong>{answeredCorrectly ? 'Верно! Отличная работа.' : 'Почти! Разберёмся.'}</strong><p>{current.explanation}</p></div></div>}
@@ -189,11 +245,13 @@ function App() {
 
       {page === 'home' && <nav className="bottom-nav"><button className={tab === 'tests' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><GraduationCap size={20}/><span>Тесты</span></button><button className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button></nav>}
       {page === 'history' && <main className="history-page"><span className="eyebrow muted">ТВОЙ ПРОГРЕСС</span><h1>История тестов</h1><p className="history-intro">Каждая попытка приближает к цели.</p><div className="history-list">{history.length === 0 ? <div className="empty-history"><span><History size={25}/></span><strong>Пока здесь тихо</strong><p>Заверши первый тест — и результаты появятся здесь.</p><button className="text-button" onClick={() => { setTab('tests'); setPage('home'); }}>Выбрать тему <ArrowRight size={16}/></button></div> : history.map((entry, i) => { const item = topicList.find(t => t.id === entry.topic) || topics.find(t => t.id === entry.topic) || topics[0]; const Icon = item.icon || BookOpen; return <article className="history-card" key={entry.id || i}><span className={`history-topic-icon ${item.color || 'mint'}`}><Icon size={19}/></span><div className="history-detail"><strong>{item.title}</strong><span>{entry.date} · {entry.count} вопросов</span><small>{entry.mode}</small></div><div className="history-score"><strong>{entry.correct}<small>/{entry.count}</small></strong><span>верно</span></div></article>; })}</div>{history.length > 0 && <button className="history-cta" onClick={() => { setTab('tests'); setPage('home'); }}>Пройти новый тест <ArrowRight size={17}/></button>}</main>}
+      </>}
     </div>
   </div>;
 }
 
 function normalize(value) { return String(value || '').trim().toLocaleLowerCase('ru').replace(/[.,!?;:]+$/g, '').replace(/ё/g, 'е'); }
 function sameSet(a, b) { return a.length === b.length && a.every(item => b.includes(item)); }
+function parseAnswerDetails(value) { try { const parsed = JSON.parse(value || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; } }
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);

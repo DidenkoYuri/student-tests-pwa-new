@@ -11,8 +11,14 @@ async function request(path, options) {
 
 export const api = {
   topics: () => request('/topics'),
+  memory: () => request('/memory-items'),
+  me: () => request('/auth/me'),
+  login: credentials => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
+  register: account => request('/auth/register', { method: 'POST', body: JSON.stringify(account) }),
+  logout: () => request('/auth/logout', { method: 'POST' }),
   questions: (topicId, count) => request(`/topics/${encodeURIComponent(topicId)}/questions?count=${count}`),
   attempts: () => request('/attempts'),
+  teacherAttempts: () => request('/teacher/attempts'),
   saveAttempt: attempt => request('/attempts', { method: 'POST', body: JSON.stringify(attempt) }),
 };
 

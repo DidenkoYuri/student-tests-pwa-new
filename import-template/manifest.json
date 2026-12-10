@@ -1,0 +1,35 @@
+{
+  "topic": {
+    "id": "civil",
+    "title": "Гражданское право",
+    "description": "Пример импортируемой темы",
+    "sortOrder": 2
+  },
+  "questions": [
+    {
+      "type": "single",
+      "text": "Что является примером сделки?",
+      "hint": "Выберите один вариант",
+      "options": ["Договор купли-продажи", "Погода", "Время года"],
+      "correctAnswers": [0],
+      "acceptedTextAnswers": [],
+      "explanation": "Договор купли-продажи — это сделка."
+    },
+    {
+      "type": "multi",
+      "text": "Какие варианты правильные?",
+      "options": ["Первый правильный", "Неверный", "Второй правильный"],
+      "correctAnswers": [0, 2],
+      "acceptedTextAnswers": [],
+      "explanation": "Правильны первый и третий варианты."
+    },
+    {
+      "type": "text",
+      "text": "Как называется соглашение двух или нескольких лиц?",
+      "options": [],
+      "correctAnswers": [],
+      "acceptedTextAnswers": ["договор"],
+      "explanation": "Это договор."
+    }
+  ]
+}

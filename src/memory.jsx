@@ -10,14 +10,14 @@ const FACE_PROFILES = [
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const shuffle = list => [...list].sort(() => Math.random() - 0.5);
 
-export function createMemoryChallenge() {
-  const faces = FACE_PROFILES.map((profile, index) => ({
+export function createMemoryChallenge(pool) {
+  const faces = pool?.faces?.length >= 20 ? shuffle(pool.faces).slice(0, 20) : FACE_PROFILES.map((profile, index) => ({
     id: `face-${index + 1}`,
     skin: profile[0], hair: profile[1], shirt: profile[2], style: profile[3], glasses: index % 6 === 4,
   }));
   const letters = ['А','В','Е','К','М','Н','О','Р','С','Т','У','Х'];
   const regions = ['50','52','54','66','72','77','78','86','97','99'];
-  const plates = Array.from({ length: 20 }, (_, index) => ({
+  const plates = pool?.plates?.length >= 20 ? shuffle(pool.plates).slice(0, 20) : Array.from({ length: 20 }, (_, index) => ({
     id: `plate-${index + 1}`,
     value: `${pick(letters)}${Math.floor(100 + Math.random() * 900)}${pick(letters)}${pick(letters)} ${pick(regions)}`,
   }));
@@ -29,6 +29,7 @@ export function createMemoryChallenge() {
 }
 
 export function FacePortrait({ face, className = '' }) {
+  if (face.imageUrl) return <img className={`face-portrait ${className}`} src={face.imageUrl} alt="Портрет участника"/>;
   const hairShape = face.style === 'long'
     ? 'M25 67 Q15 18 60 17 Q106 18 95 71 L91 115 L29 115 Z'
     : face.style === 'bun'

@@ -2,6 +2,19 @@
 
 Исходники остаются на компьютере и в GitHub. На VPS передаются только `dist`, Docker-образ API и `compose.production.yml`.
 
+## Локальный вход преподавателя
+
+В PowerShell, где запускается API, перед `dotnet run` задайте преподавателя (при первом старте он создаётся в БД; при повторном запуске пароль синхронизируется с переменной окружения):
+
+```powershell
+$env:Teacher__Email = "teacher@example.com"
+$env:Teacher__Password = "ЗадайтеДлинныйЛокальныйПароль12!"
+$env:Teacher__Name = "Преподаватель"
+dotnet run --project server/StudentTests.Api
+```
+
+Студенты создают аккаунт на странице приложения. Преподаватель входит через ту же форму с заданной почтой и паролем.
+
 ## Первое развёртывание
 
 На VPS (под root) создайте рабочую папку и секрет для PostgreSQL:
@@ -17,6 +30,9 @@ nano .env
 
 ```text
 POSTGRES_PASSWORD=ВСТАВЬТЕ_СЮДА_СЛУЧАЙНЫЙ_ПАРОЛЬ
+TEACHER_EMAIL=почта_преподавателя
+TEACHER_PASSWORD=СЛУЧАЙНЫЙ_ПАРОЛЬ_НЕ_КОРОЧЕ_12_СИМВОЛОВ
+TEACHER_NAME=Преподаватель
 ```
 
 Сохраните файл (`Ctrl+O`, Enter, `Ctrl+X`) и ограничьте доступ:
@@ -55,6 +71,8 @@ docker load -i api-image.tar
 docker compose -p student-tests-prod -f compose.production.yml up -d
 ```
 
+Преподаватель задаётся переменными `TEACHER_EMAIL` и `TEACHER_PASSWORD` в `.env`; пароль должен быть не короче 12 символов. При старте API этот аккаунт создаётся или обновляется. Если `.env` уже создан, добавьте туда новые строки. Для загрузки ZIP до 20 МБ в HTTPS server-блоке Nginx задайте `client_max_body_size 25M;`, затем выполните `nginx -t && systemctl reload nginx`.
+
 Проверки:
 
 ```bash
@@ -92,4 +110,10 @@ docker load -i api-image.tar
 docker compose -p student-tests-prod -f compose.production.yml up -d api
 ```
 
-Не удаляйте volume `student-tests-prod_student-tests-db`: в нём находятся данные PostgreSQL. Не публикуйте содержимое `.env`.
+Не удаляйте volumes `student-tests-prod_student-tests-db` и `student-tests-prod_student-tests-uploads`: там находятся данные PostgreSQL и загруженные изображения. Не публикуйте содержимое `.env`.
+
+## Загрузка содержимого
+
+Войдите под аккаунтом преподавателя, откройте «Загрузка тестов и материалов» и выберите ZIP. В корне ZIP должен лежать `manifest.json`; изображения положите в папку `images/`. Пример структуры вопросов находится в `import-template/manifest.json`. Индексы правильных вариантов считаются с нуля: `[0]` означает первый ответ, `[0, 2]` — первый и третий.
+
+При необходимости можно добавить в manifest поле `memory`: `faces` — массив объектов `{ "id": "face-01", "image": "images/face-01.jpg" }`, `plates` — массив `{ "id": "plate-01", "value": "А123ВС 77" }`. Нужно не менее 20 лиц и 20 номеров. Такие материалы заменят демонстрационные лица и номера в задании на память. Импорт заменяет вопросы выбранной темы; история попыток студентов сохраняется.

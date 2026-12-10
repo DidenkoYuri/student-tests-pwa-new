@@ -1,5 +1,14 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Npgsql;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Security.Claims;
 using StudentTests.Api.Data;
 using StudentTests.Api.Models;
 
@@ -12,17 +21,72 @@ var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
 dataSourceBuilder.EnableDynamicJson();
 var dataSource = dataSourceBuilder.Build();
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(dataSource));
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+{
+    options.Cookie.Name = "student-tests-session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.SlidingExpiration = true;
+    options.ExpireTimeSpan = TimeSpan.FromDays(14);
+    options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
+    options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
+});
+builder.Services.AddAuthorization(options => options.AddPolicy("Teacher", policy => policy.RequireAuthenticatedUser().RequireRole("teacher")));
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"])
-    .AllowAnyHeader().AllowAnyMethod()));
+    .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+Directory.CreateDirectory(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads"));
+app.UseStaticFiles();
 
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 {
     var databaseAvailable = await db.Database.CanConnectAsync(ct);
     return Results.Ok(new { status = "ok", database = databaseAvailable ? "connected" : "unavailable" });
+});
+
+app.MapGet("/api/auth/me", (ClaimsPrincipal principal) => Results.Ok(new UserDto(
+    principal.FindFirstValue(ClaimTypes.NameIdentifier)!, principal.FindFirstValue(ClaimTypes.Name)!,
+    principal.FindFirstValue(ClaimTypes.Email)!, principal.FindFirstValue(ClaimTypes.Role)!))).RequireAuthorization();
+
+app.MapPost("/api/auth/register", async (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+{
+    var email = request.Email.Trim().ToLowerInvariant();
+    var name = request.DisplayName.Trim();
+    if (name.Length is < 2 or > 120 || email.Length > 320 || !email.Contains('@') || request.Password.Length < 8)
+        return Results.BadRequest(new { message = "Укажите имя, корректную почту и пароль не короче 8 символов" });
+    if (await db.Users.AnyAsync(x => x.Email == email, ct)) return Results.Conflict(new { message = "Аккаунт с такой почтой уже существует" });
+    var user = new AppUser { Id = Guid.NewGuid(), Email = email, DisplayName = name, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
+    user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, request.Password);
+    db.Users.Add(user);
+    try { await db.SaveChangesAsync(ct); }
+    catch (DbUpdateException) { return Results.Conflict(new { message = "Аккаунт с такой почтой уже существует" }); }
+    await SignIn(http, user);
+    return Results.Ok(ToUserDto(user));
+});
+
+app.MapPost("/api/auth/login", async (LoginRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+{
+    var email = request.Email.Trim().ToLowerInvariant();
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Email == email, ct);
+    if (user is null || new PasswordHasher<AppUser>().VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        return Results.Json(new { message = "Почта или пароль неверны" }, statusCode: StatusCodes.Status401Unauthorized);
+    await SignIn(http, user);
+    return Results.Ok(ToUserDto(user));
+});
+
+app.MapPost("/api/auth/logout", async (HttpContext http) => { await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme); return Results.NoContent(); }).RequireAuthorization();
+
+app.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToken ct) =>
+{
+    var file = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", "memory-pool.json");
+    if (!File.Exists(file)) return Results.NotFound();
+    return Results.Text(await File.ReadAllTextAsync(file, ct), "application/json");
 });
 
 app.MapGet("/api/topics", async (AppDbContext db, CancellationToken ct) =>
@@ -39,8 +103,92 @@ app.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count,
     return Results.Ok(questions);
 });
 
-app.MapPost("/api/attempts", async (CreateAttemptRequest request, AppDbContext db, CancellationToken ct) =>
+app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IWebHostEnvironment env, CancellationToken ct) =>
 {
+    if (!request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) ?? true)
+        return Results.BadRequest(new { message = "Загрузите ZIP-архив" });
+    if (request.ContentLength is > 20_000_000) return Results.BadRequest(new { message = "Архив не должен превышать 20 МБ" });
+
+    try
+    {
+        using var buffer = new MemoryStream();
+        await request.Body.CopyToAsync(buffer, ct);
+        if (buffer.Length > 20_000_000) return Results.BadRequest(new { message = "Архив не должен превышать 20 МБ" });
+        buffer.Position = 0;
+        using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
+        var manifestEntry = archive.GetEntry("manifest.json");
+        if (manifestEntry is null || manifestEntry.Length > 2_000_000) return Results.BadRequest(new { message = "В ZIP должен быть manifest.json размером до 2 МБ" });
+        ImportManifest? manifest;
+        await using (var stream = manifestEntry.Open()) manifest = await JsonSerializer.DeserializeAsync<ImportManifest>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
+        if (manifest?.Topic is null || manifest.Questions is null || manifest.Questions.Count is < 1 or > 500)
+            return Results.BadRequest(new { message = "В manifest.json нужна тема и от 1 до 500 вопросов" });
+        var topicId = manifest.Topic.Id?.Trim() ?? "";
+        if (!Regex.IsMatch(topicId, "^[a-z0-9-]{1,40}$") || string.IsNullOrWhiteSpace(manifest.Topic.Title))
+            return Results.BadRequest(new { message = "ID темы: латинские буквы, цифры и дефис; название обязательно" });
+        foreach (var question in manifest.Questions)
+        {
+            if (string.IsNullOrWhiteSpace(question.Text) || question.Type is not ("single" or "multi" or "text" or "image"))
+                return Results.BadRequest(new { message = "У каждого вопроса должен быть текст и тип single, multi, text или image" });
+            if (question.Type is "single" or "multi" or "image" && (question.Options is null || question.Options.Length < 2 || question.CorrectAnswers is null || question.CorrectAnswers.Length == 0 || question.CorrectAnswers.Any(i => i < 0 || i >= question.Options.Length)))
+                return Results.BadRequest(new { message = $"Проверьте варианты и индексы правильных ответов: {question.Text}" });
+            if (question.Type == "text" && (question.AcceptedTextAnswers is null || question.AcceptedTextAnswers.Length == 0))
+                return Results.BadRequest(new { message = $"Добавьте acceptedTextAnswers: {question.Text}" });
+            if (!string.IsNullOrWhiteSpace(question.Image) && (!question.Image.Replace('\\', '/').StartsWith("images/", StringComparison.Ordinal) || !archive.Entries.Any(x => x.FullName.Replace('\\', '/').Equals(question.Image.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))))
+                return Results.BadRequest(new { message = $"Изображение вопроса не найдено в архиве: {question.Image}" });
+        }
+
+        if (manifest.Memory is not null)
+        {
+            if (manifest.Memory.Faces is not { Count: >= 20 } || manifest.Memory.Plates is not { Count: >= 20 })
+                return Results.BadRequest(new { message = "Для задания на память добавьте минимум 20 лиц и 20 номеров" });
+            var archiveNames = archive.Entries.Select(x => x.FullName.Replace('\\', '/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (manifest.Memory.Faces.Any(x => string.IsNullOrWhiteSpace(x.Id) || string.IsNullOrWhiteSpace(x.Image) || !x.Image.Replace('\\', '/').StartsWith("images/", StringComparison.Ordinal) || !archiveNames.Contains(x.Image.Replace('\\', '/'))) || manifest.Memory.Plates.Any(x => string.IsNullOrWhiteSpace(x.Id) || string.IsNullOrWhiteSpace(x.Value)))
+                return Results.BadRequest(new { message = "У каждого лица должны быть id и image из папки images/, у каждого номера — id и value" });
+        }
+
+        var uploadRoot = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", topicId);
+        foreach (var entry in archive.Entries.Where(x => !string.IsNullOrEmpty(x.Name) && x.FullName.StartsWith("images/", StringComparison.Ordinal)))
+        {
+            if (entry.Length > 8_000_000) return Results.BadRequest(new { message = $"Изображение {entry.Name} превышает 8 МБ" });
+            var ext = Path.GetExtension(entry.Name).ToLowerInvariant();
+            if (ext is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".gif")) return Results.BadRequest(new { message = $"Неподдерживаемый формат изображения: {entry.Name}" });
+        }
+
+        Directory.CreateDirectory(uploadRoot);
+        foreach (var entry in archive.Entries.Where(x => !string.IsNullOrEmpty(x.Name) && x.FullName.StartsWith("images/", StringComparison.Ordinal)))
+        {
+            var safeName = Regex.Replace(Path.GetFileNameWithoutExtension(entry.Name), "[^a-zA-Z0-9_-]", "_") + Path.GetExtension(entry.Name).ToLowerInvariant();
+            var destination = Path.Combine(uploadRoot, safeName);
+            await using var source = entry.Open(); await using var target = File.Create(destination); await source.CopyToAsync(target, ct);
+        }
+        if (manifest.Memory is not null)
+        {
+            var poolFaces = manifest.Memory.Faces!.Select(x => new { id = x.Id, imageUrl = "/uploads/" + topicId + "/" + Regex.Replace(Path.GetFileNameWithoutExtension(x.Image!), "[^a-zA-Z0-9_-]", "_") + Path.GetExtension(x.Image!).ToLowerInvariant() });
+            var poolPlates = manifest.Memory.Plates!.Select(x => new { id = x.Id, value = x.Value });
+            var poolJson = JsonSerializer.Serialize(new { faces = poolFaces, plates = poolPlates });
+            await File.WriteAllTextAsync(Path.Combine(uploadRoot, "..", "memory-pool.json"), poolJson, ct);
+        }
+
+        var topic = await db.Topics.Include(x => x.Questions).FirstOrDefaultAsync(x => x.Id == topicId, ct);
+        if (topic is null) { topic = new Topic { Id = topicId }; db.Topics.Add(topic); }
+        topic.Title = manifest.Topic.Title.Trim(); topic.Description = manifest.Topic.Description?.Trim() ?? ""; topic.SortOrder = manifest.Topic.SortOrder;
+        db.Questions.RemoveRange(topic.Questions);
+        topic.Questions = manifest.Questions.Select((q, index) => new Question
+        {
+            TopicId = topicId, SortOrder = index, Type = q.Type, Text = q.Text.Trim(), Hint = q.Hint, Options = q.Options ?? [],
+            CorrectAnswers = q.CorrectAnswers ?? [], AcceptedTextAnswers = q.AcceptedTextAnswers ?? [], Explanation = q.Explanation ?? "",
+            ImageUrl = string.IsNullOrWhiteSpace(q.Image) ? null : "/uploads/" + topicId + "/" + Regex.Replace(Path.GetFileNameWithoutExtension(q.Image), "[^a-zA-Z0-9_-]", "_") + Path.GetExtension(q.Image).ToLowerInvariant()
+        }).ToList();
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(new { topicId, questionCount = manifest.Questions.Count, message = $"Загружено вопросов: {manifest.Questions.Count}" });
+    }
+    catch (JsonException) { return Results.BadRequest(new { message = "Не удалось прочитать manifest.json" }); }
+    catch (InvalidDataException) { return Results.BadRequest(new { message = "ZIP-архив повреждён или имеет неверный формат" }); }
+}).RequireAuthorization("Teacher");
+
+app.MapPost("/api/attempts", async (CreateAttemptRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+{
+    if (!http.User.IsInRole("student")) return Results.Forbid();
     if (request.TotalQuestions < 1 || request.CorrectAnswers < 0 || request.CorrectAnswers > request.TotalQuestions)
         return Results.BadRequest(new { message = "Проверьте количество правильных ответов" });
     if (!await db.Topics.AnyAsync(x => x.Id == request.TopicId, ct)) return Results.NotFound(new { message = "Тема не найдена" });
@@ -50,22 +198,55 @@ app.MapPost("/api/attempts", async (CreateAttemptRequest request, AppDbContext d
         TotalQuestions = request.TotalQuestions,
         CorrectAnswers = request.CorrectAnswers,
         FeedbackMode = request.FeedbackMode,
-        CompletedAt = DateTimeOffset.UtcNow
+        CompletedAt = DateTimeOffset.UtcNow,
+        StudentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!),
+        MemoryFacesCorrect = request.MemoryFacesCorrect,
+        MemoryPlatesCorrect = request.MemoryPlatesCorrect,
+        AnswerDetails = JsonSerializer.Serialize(request.Answers ?? [])
     };
     db.Attempts.Add(attempt);
     await db.SaveChangesAsync(ct);
-    return Results.Created($"/api/attempts/{attempt.Id}", new AttemptDto(attempt.Id, attempt.TopicId, attempt.TotalQuestions, attempt.CorrectAnswers, attempt.FeedbackMode, attempt.CompletedAt));
-});
+    return Results.Created($"/api/attempts/{attempt.Id}", new AttemptDto(attempt.Id, attempt.TopicId, attempt.TotalQuestions, attempt.CorrectAnswers, attempt.FeedbackMode, attempt.CompletedAt, attempt.MemoryFacesCorrect, attempt.MemoryPlatesCorrect));
+}).RequireAuthorization();
 
-app.MapGet("/api/attempts", async (AppDbContext db, CancellationToken ct) =>
-    Results.Ok(await db.Attempts.AsNoTracking().OrderByDescending(x => x.CompletedAt).Take(100)
-        .Select(x => new AttemptDto(x.Id, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt))
-        .ToListAsync(ct)));
+app.MapGet("/api/attempts", async (AppDbContext db, HttpContext http, CancellationToken ct) =>
+{
+    if (!http.User.IsInRole("student")) return Results.Forbid();
+    var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    return Results.Ok(await db.Attempts.AsNoTracking().Where(x => x.StudentId == studentId).OrderByDescending(x => x.CompletedAt).Take(100)
+        .Select(x => new AttemptDto(x.Id, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect))
+        .ToListAsync(ct));
+}).RequireAuthorization();
+
+app.MapGet("/api/teacher/attempts", async (AppDbContext db, CancellationToken ct) =>
+    Results.Ok(await db.Attempts.AsNoTracking().OrderByDescending(x => x.CompletedAt).Take(500)
+        .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Email,
+            x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
+        .ToListAsync(ct))).RequireAuthorization("Teacher");
 
 await SeedData.InitializeAsync(app);
+await AuthSetup.InitializeAsync(app);
 app.Run();
+
+static UserDto ToUserDto(AppUser user) => new(user.Id.ToString(), user.DisplayName, user.Email, user.Role);
+static Task SignIn(HttpContext http, AppUser user) => http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
+    new ClaimsPrincipal(new ClaimsIdentity([
+        new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.DisplayName),
+        new Claim(ClaimTypes.Email, user.Email), new Claim(ClaimTypes.Role, user.Role)
+    ], CookieAuthenticationDefaults.AuthenticationScheme)));
 
 record TopicDto(string Id, string Title, string Description, int QuestionCount);
 record QuestionDto(int Id, string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? ImageUrl);
-record CreateAttemptRequest(string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode);
-record AttemptDto(int Id, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt);
+record CreateAttemptRequest(string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers);
+record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect);
+record AttemptDto(int Id, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect);
+record RegisterRequest(string DisplayName, string Email, string Password);
+record LoginRequest(string Email, string Password);
+record UserDto(string Id, string DisplayName, string Email, string Role);
+record TeacherAttemptDto(int Id, string StudentName, string StudentEmail, string TopicTitle, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
+record ImportManifest(ImportTopic? Topic, List<ImportQuestion>? Questions, ImportMemory? Memory);
+record ImportTopic(string? Id, string? Title, string? Description, int SortOrder = 0);
+record ImportQuestion(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? Image);
+record ImportMemory(List<ImportFace>? Faces, List<ImportPlate>? Plates);
+record ImportFace(string? Id, string? Image);
+record ImportPlate(string? Id, string? Value);

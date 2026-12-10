@@ -29,8 +29,24 @@ public sealed class Attempt
 {
     public int Id { get; set; }
     public string TopicId { get; set; } = "";
+    public Topic Topic { get; set; } = null!;
     public int TotalQuestions { get; set; }
     public int CorrectAnswers { get; set; }
     public string FeedbackMode { get; set; } = "each";
     public DateTimeOffset CompletedAt { get; set; }
+    public Guid? StudentId { get; set; }
+    public AppUser? Student { get; set; }
+    public int? MemoryFacesCorrect { get; set; }
+    public int? MemoryPlatesCorrect { get; set; }
+    public string AnswerDetails { get; set; } = "[]";
+}
+
+public sealed class AppUser
+{
+    public Guid Id { get; set; }
+    public string Email { get; set; } = "";
+    public string DisplayName { get; set; } = "";
+    public string PasswordHash { get; set; } = "";
+    public string Role { get; set; } = "student";
+    public DateTimeOffset CreatedAt { get; set; }
 }
