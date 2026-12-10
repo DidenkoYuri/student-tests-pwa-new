@@ -1,0 +1,10 @@
+.git
+.github
+node_modules
+dist
+server
+README.md
+docker-compose.yml
+compose.production.yml
+Caddyfile
+*.md
