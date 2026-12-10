@@ -1,0 +1,36 @@
+namespace StudentTests.Api.Models;
+
+public sealed class Topic
+{
+    public string Id { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public int SortOrder { get; set; }
+    public List<Question> Questions { get; set; } = [];
+}
+
+public sealed class Question
+{
+    public int Id { get; set; }
+    public string TopicId { get; set; } = "";
+    public Topic Topic { get; set; } = null!;
+    public int SortOrder { get; set; }
+    public string Type { get; set; } = "single";
+    public string Text { get; set; } = "";
+    public string? Hint { get; set; }
+    public string[] Options { get; set; } = [];
+    public int[] CorrectAnswers { get; set; } = [];
+    public string[] AcceptedTextAnswers { get; set; } = [];
+    public string Explanation { get; set; } = "";
+    public string? ImageUrl { get; set; }
+}
+
+public sealed class Attempt
+{
+    public int Id { get; set; }
+    public string TopicId { get; set; } = "";
+    public int TotalQuestions { get; set; }
+    public int CorrectAnswers { get; set; }
+    public string FeedbackMode { get; set; } = "each";
+    public DateTimeOffset CompletedAt { get; set; }
+}

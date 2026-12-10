@@ -1,0 +1,16 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: student-tests-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: student_tests
+      POSTGRES_USER: student_tests
+      POSTGRES_PASSWORD: student_tests_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - student-tests-db:/var/lib/postgresql/data
+
+volumes:
+  student-tests-db:
