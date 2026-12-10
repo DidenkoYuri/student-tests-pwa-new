@@ -105,8 +105,9 @@ app.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count,
 
 app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IWebHostEnvironment env, CancellationToken ct) =>
 {
-    if (!request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) ?? true)
-        return Results.BadRequest(new { message = "Загрузите ZIP-архив" });
+    var isExcelUpload = request.ContentType?.StartsWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", StringComparison.OrdinalIgnoreCase) == true;
+    var isZipUpload = request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) == true;
+    if (!isExcelUpload && !isZipUpload) return Results.BadRequest(new { message = "Загрузите Excel-книгу .xlsx или ZIP с книгой и изображениями" });
     if (request.ContentLength is > 20_000_000) return Results.BadRequest(new { message = "Архив не должен превышать 20 МБ" });
 
     try
@@ -114,12 +115,44 @@ app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IW
         using var buffer = new MemoryStream();
         await request.Body.CopyToAsync(buffer, ct);
         if (buffer.Length > 20_000_000) return Results.BadRequest(new { message = "Архив не должен превышать 20 МБ" });
-        buffer.Position = 0;
-        using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
-        var manifestEntry = archive.GetEntry("manifest.json");
-        if (manifestEntry is null || manifestEntry.Length > 2_000_000) return Results.BadRequest(new { message = "В ZIP должен быть manifest.json размером до 2 МБ" });
+        Stream packageStream = buffer;
+        using var packageBuffer = isExcelUpload ? new MemoryStream() : null;
+        if (isExcelUpload)
+        {
+            if (buffer.Length > 10_000_000) return Results.BadRequest(new { message = "Excel-книга не должна превышать 10 МБ" });
+            using (var package = new ZipArchive(packageBuffer!, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                var workbookEntry = package.CreateEntry("tests.xlsx");
+                buffer.Position = 0;
+                await using var target = workbookEntry.Open();
+                await buffer.CopyToAsync(target, ct);
+            }
+            packageBuffer!.Position = 0;
+            packageStream = packageBuffer;
+        }
+        packageStream.Position = 0;
+        using var archive = new ZipArchive(packageStream, ZipArchiveMode.Read);
+        if (archive.Entries.Sum(entry => entry.Length) > 50_000_000) return Results.BadRequest(new { message = "Суммарный распакованный размер файлов в ZIP не должен превышать 50 МБ" });
         ImportManifest? manifest;
-        await using (var stream = manifestEntry.Open()) manifest = await JsonSerializer.DeserializeAsync<ImportManifest>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
+        var manifestEntry = archive.GetEntry("manifest.json");
+        if (manifestEntry is not null)
+        {
+            if (manifestEntry.Length > 2_000_000) return Results.BadRequest(new { message = "Файл manifest.json не должен превышать 2 МБ" });
+            await using var stream = manifestEntry.Open();
+            manifest = await JsonSerializer.DeserializeAsync<ImportManifest>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web), ct);
+        }
+        else
+        {
+            var excelEntry = archive.GetEntry("tests.xlsx") ?? archive.Entries.FirstOrDefault(x => x.FullName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase));
+            if (excelEntry is null || excelEntry.Length > 10_000_000) return Results.BadRequest(new { message = "Добавьте в ZIP книгу Excel размером до 10 МБ с именем tests.xlsx" });
+            await using var excelStream = excelEntry.Open();
+            using var excelBuffer = new MemoryStream(); await excelStream.CopyToAsync(excelBuffer, ct); excelBuffer.Position = 0;
+            var excel = ExcelImportParser.Parse(excelBuffer);
+            manifest = new ImportManifest(
+                new ImportTopic(excel.TopicId, excel.TopicTitle, excel.TopicDescription, excel.SortOrder),
+                excel.Questions.Select(x => new ImportQuestion(x.Type, x.Text, x.Hint, x.Options, x.CorrectAnswers, x.AcceptedTextAnswers, x.Explanation, x.Image)).ToList(),
+                excel.Faces is null ? null : new ImportMemory(excel.Faces.Select(x => new ImportFace(x.Id, x.Image)).ToList(), excel.Plates!.Select(x => new ImportPlate(x.Id, x.Value)).ToList()));
+        }
         if (manifest?.Topic is null || manifest.Questions is null || manifest.Questions.Count is < 1 or > 500)
             return Results.BadRequest(new { message = "В manifest.json нужна тема и от 1 до 500 вопросов" });
         var topicId = manifest.Topic.Id?.Trim() ?? "";
@@ -183,7 +216,7 @@ app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IW
         return Results.Ok(new { topicId, questionCount = manifest.Questions.Count, message = $"Загружено вопросов: {manifest.Questions.Count}" });
     }
     catch (JsonException) { return Results.BadRequest(new { message = "Не удалось прочитать manifest.json" }); }
-    catch (InvalidDataException) { return Results.BadRequest(new { message = "ZIP-архив повреждён или имеет неверный формат" }); }
+    catch (InvalidDataException ex) { return Results.BadRequest(new { message = ex.Message }); }
 }).RequireAuthorization("Teacher");
 
 app.MapPost("/api/attempts", async (CreateAttemptRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
