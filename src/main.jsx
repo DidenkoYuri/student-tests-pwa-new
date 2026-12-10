@@ -1,31 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, GraduationCap, History, Home, RotateCcw, Scale, Sparkles, X } from 'lucide-react';
+import { api, mapQuestion } from './api';
 import './styles.css';
 
 const topics = [
-  { id: 'labor', title: 'Трудовое право', icon: Scale, color: 'mint', description: 'Права работников и работодателей' },
+  { id: 'criminal', title: 'Уголовный кодекс', icon: Scale, color: 'mint', description: 'Преступление, вина и уголовная ответственность' },
   { id: 'civil', title: 'Гражданское право', icon: BookOpen, color: 'lavender', description: 'Сделки, обязательства и собственность' },
   { id: 'admin', title: 'Административное право', icon: CircleHelp, color: 'peach', description: 'Правонарушения и ответственность' },
 ];
 
 const bank = {
-  labor: [
-    { type: 'single', q: 'Какова нормальная продолжительность рабочей недели?', options: ['Не более 40 часов', 'Не более 36 часов', 'Не более 48 часов'], answer: [0], explanation: 'Нормальная продолжительность рабочего времени не может превышать 40 часов в неделю.' },
-    { type: 'multi', q: 'Что работодатель обязан обеспечить сотруднику?', hint: 'Выберите все верные варианты', options: ['Безопасные условия труда', 'Своевременную выплату зарплаты', 'Оплату личного транспорта во всех случаях'], answer: [0, 1], explanation: 'Работодатель обязан обеспечить безопасность труда и выплачивать зарплату в установленные сроки.' },
-    { type: 'single', q: 'Где можно посмотреть основание правильного ответа?', options: ['В пояснении к ответу', 'В названии темы', 'В настройках приложения'], answer: [0], explanation: 'После ответа приложение показывает пояснение, которое помогает разобраться в теме.' },
-    { type: 'text', q: 'Как называется раздел с прошлыми результатами?', answerText: ['история', 'результаты'], explanation: 'В разделе «История» хранятся завершённые попытки и их результаты.' },
-    { type: 'image', q: 'Что изображено на картинке?', options: ['Книга', 'Часы', 'Календарь'], answer: [0], explanation: 'На иллюстрации открытая книга — знакомый символ учёбы и знаний.' },
-    { type: 'single', q: 'В каком документе закреплены основные трудовые права?', options: ['Трудовой кодекс РФ', 'Устав университета', 'Правила дорожного движения'], answer: [0], explanation: 'Основные нормы трудового права содержатся в Трудовом кодексе Российской Федерации.' },
-    { type: 'multi', q: 'Какие документы обычно оформляют при приёме на работу?', hint: 'Выберите все подходящие варианты', options: ['Трудовой договор', 'Приказ о приёме на работу', 'Абонемент в библиотеку'], answer: [0, 1], explanation: 'Трудовой договор фиксирует соглашение сторон, а приём на работу оформляется приказом.' },
-    { type: 'single', q: 'Как часто выплачивается заработная плата?', options: ['Не реже чем каждые полмесяца', 'Один раз в месяц', 'Один раз в квартал'], answer: [0], explanation: 'Заработная плата выплачивается не реже чем каждые полмесяца.' },
-    { type: 'text', q: 'Как называется время отдыха, предоставляемое ежегодно с сохранением места работы?', answerText: ['отпуск', 'ежегодный отпуск'], explanation: 'Ежегодный оплачиваемый отпуск — время отдыха с сохранением места работы и среднего заработка.' },
-    { type: 'single', q: 'С какого возраста обычно допускается заключение трудового договора?', options: ['С 16 лет', 'С 18 лет', 'С 14 лет без условий'], answer: [0], explanation: 'Общее правило — заключение трудового договора возможно с 16 лет.' },
-    { type: 'multi', q: 'Что относится к видам времени отдыха?', hint: 'Выберите все верные варианты', options: ['Перерыв в течение рабочего дня', 'Ежегодный отпуск', 'Испытательный срок'], answer: [0, 1], explanation: 'Перерывы, выходные и отпуска относятся ко времени отдыха.' },
-    { type: 'single', q: 'Можно ли заменить денежной компенсацией весь основной отпуск?', options: ['Нет, обычно компенсируют только часть свыше 28 дней', 'Да, всегда', 'Только по желанию работодателя'], answer: [0], explanation: 'В период работы денежной компенсацией обычно заменяют только часть отпуска сверх 28 календарных дней.' },
-    { type: 'single', q: 'Какой документ подтверждает условия работы и оплату?', options: ['Трудовой договор', 'Расписание занятий', 'Справка из банка'], answer: [0], explanation: 'Именно трудовой договор устанавливает основные условия труда и оплаты.' },
-    { type: 'text', q: 'Как называется соглашение между работником и работодателем о труде?', answerText: ['трудовой договор', 'договор'], explanation: 'Трудовой договор — соглашение работника и работодателя об условиях труда.' },
-    { type: 'single', q: 'Что следует сделать, если возник трудовой спор?', options: ['Обратиться за консультацией и использовать законный порядок разрешения спора', 'Не выходить на работу без предупреждения', 'Удалить трудовой договор'], answer: [0], explanation: 'Трудовые споры разрешаются в установленном законом порядке.' },
+  criminal: [
+    { type: 'single', q: 'Как УК РФ определяет преступление?', options: ['Виновно совершённое общественно опасное деяние, запрещённое Кодексом под угрозой наказания', 'Любое нарушение правил организации', 'Только действие, причинившее материальный ущерб'], answer: [0], explanation: 'Преступлением признаётся виновно совершённое общественно опасное деяние, запрещённое УК РФ под угрозой наказания.' },
+    { type: 'single', q: 'С какого возраста по общему правилу наступает уголовная ответственность?', options: ['С 16 лет', 'С 14 лет за любое преступление', 'С 18 лет'], answer: [0], explanation: 'Общее правило — уголовной ответственности подлежит лицо, достигшее 16 лет. Для отдельных составов закон устанавливает ответственность с 14 лет.' },
+    { type: 'multi', q: 'Какие формы вины предусматривает УК РФ?', hint: 'Выберите все верные варианты', options: ['Умысел', 'Неосторожность', 'Незнание закона'], answer: [0, 1], explanation: 'УК РФ предусматривает две формы вины: умысел и неосторожность.' },
+    { type: 'single', q: 'С какого возраста ответственность наступает за отдельные прямо перечисленные в УК РФ преступления?', options: ['С 14 лет', 'С 12 лет', 'Всегда с 16 лет'], answer: [0], explanation: 'За перечисленные в части 2 статьи 20 УК РФ преступления ответственность наступает с 14 лет.' },
+    { type: 'text', q: 'Как называется форма вины, при которой лицо осознаёт общественную опасность действий и желает их совершить?', answerText: ['умысел', 'умышленная форма вины'], explanation: 'УК РФ различает прямой и косвенный умысел; в обоих случаях лицо осознаёт общественную опасность деяния.' },
+    { type: 'multi', q: 'Что относится к обстоятельствам, исключающим преступность деяния?', hint: 'Выберите верные варианты', options: ['Необходимая оборона', 'Крайняя необходимость', 'Обычная ссора'], answer: [0, 1], explanation: 'Необходимая оборона и крайняя необходимость предусмотрены УК РФ как обстоятельства, исключающие преступность деяния.' },
   ],
   civil: [
     { type: 'single', q: 'Что является сделкой?', options: ['Действие, направленное на установление, изменение или прекращение гражданских прав', 'Любое устное обещание', 'Только договор купли-продажи'], answer: [0], explanation: 'Сделка — действие граждан или юридических лиц, направленное на установление, изменение или прекращение гражданских прав и обязанностей.' },
@@ -56,6 +48,9 @@ function App() {
   const [count, setCount] = useState(10);
   const [feedbackMode, setFeedbackMode] = useState('each');
   const [history, setHistory] = useState(() => readStored('praktika-history', initialHistory));
+  const [topicList, setTopicList] = useState(topics);
+  const [apiOnline, setApiOnline] = useState(false);
+  const [dataMessage, setDataMessage] = useState('');
   const [session, setSession] = useState(null);
   const [selected, setSelected] = useState([]);
   const [typed, setTyped] = useState('');
@@ -64,15 +59,40 @@ function App() {
 
   useEffect(() => { localStorage.setItem('praktika-history', JSON.stringify(history)); }, [history]);
   useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
+  useEffect(() => {
+    api.topics().then(remote => {
+      setTopicList(remote.map(item => ({ ...topics.find(local => local.id === item.id), ...item })));
+      setApiOnline(true);
+      setDataMessage('');
+    }).catch(() => {
+      setApiOnline(false);
+      setDataMessage('Сервер пока недоступен — используются примеры из приложения.');
+    });
+  }, []);
+  useEffect(() => {
+    if (page !== 'history') return;
+    api.attempts().then(remote => {
+      setHistory(remote.map(item => ({ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста' })));
+    }).catch(() => {});
+  }, [page]);
   const questions = useMemo(() => session ? session.questions : [], [session]);
   const current = questions[session?.index || 0];
-  const currentTopic = topics.find(item => item.id === session?.topicId) || topic;
+  const currentTopic = topicList.find(item => item.id === session?.topicId) || topic;
   const answeredCorrectly = current && (current.type === 'text'
     ? current.answerText.some(a => normalize(a) === normalize(typed))
     : sameSet(selected, current.answer));
 
-  function startTest() {
-    const source = bank[topic.id];
+  async function startTest() {
+    const localSource = bank[topic.id] || [];
+    let source = localSource;
+    if (apiOnline) {
+      try {
+        source = (await api.questions(topic.id, count === 'all' ? 100 : Number(count))).map(mapQuestion);
+        if (!source.length) throw new Error('В теме пока нет вопросов');
+      } catch {
+        setDataMessage('Не удалось загрузить вопросы с сервера — показаны примеры из приложения.');
+      }
+    }
     const shuffled = [...source].sort(() => Math.random() - 0.5);
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
     setSession({ topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
@@ -90,6 +110,7 @@ function App() {
     if (session.index + 1 >= questions.length) {
       const correct = answerList.filter(a => a.correct).length;
       setHistory(prev => [{ id: `${Date.now()}`, topic: session.topicId, count: questions.length, correct, date: new Date().toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: session.mode === 'each' ? 'После каждого вопроса' : 'В конце теста' }, ...prev]);
+      api.saveAttempt({ topicId: session.topicId, totalQuestions: questions.length, correctAnswers: correct, feedbackMode: session.mode }).catch(() => {});
       setSession(s => ({ ...s, result: { correct, count: questions.length, answers: answerList } })); setPage('result'); return;
     }
     setSession(s => ({ ...s, index: s.index + 1 })); setSelected([]); setTyped(''); setChecked(false);
@@ -107,16 +128,17 @@ function App() {
 
       {page === 'home' && <main className="home-page">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
-        <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topics.length} темы</span></div>
-        <div className="topic-list">{topics.map(item => { const Icon = item.icon; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{bank[item.id].length} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
+        {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
+        <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
+        <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? bank[item.id]?.length ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
         <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
       </main>}
 
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color}`}><topic.icon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color}`}><topic.icon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
-        <section className="setting-section"><div className="setting-title"><strong>Сколько вопросов?</strong><span>В теме {bank[topic.id].length}</span></div><div className="segmented">{[10, 15, 20, 'all'].map(n => <button key={n} className={count === n ? 'active' : ''} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</button>)}</div>{count !== 'all' && Number(count) > bank[topic.id].length && <p className="field-note">Для этой темы доступно {bank[topic.id].length} вопросов</p>}</section>
+        <section className="setting-section"><div className="setting-title"><strong>Сколько вопросов?</strong><span>В теме {topic.questionCount ?? bank[topic.id]?.length ?? 0}</span></div><div className="segmented">{[10, 15, 20, 'all'].map(n => <button key={n} className={count === n ? 'active' : ''} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</button>)}</div>{count !== 'all' && Number(count) > (topic.questionCount ?? bank[topic.id]?.length ?? 0) && <p className="field-note">Для этой темы доступно {topic.questionCount ?? bank[topic.id]?.length ?? 0} вопросов</p>}</section>
         <section className="setting-section"><div className="setting-title"><strong>Когда показать ответы?</strong></div><div className="radio-list">{[{ value: 'each', title: 'После каждого вопроса', detail: 'Учись на ходу, пока тема свежа' }, { value: 'end', title: 'В конце теста', detail: 'Проверь себя в экзаменационном режиме' }].map(opt => <button key={opt.value} className={`radio-card ${feedbackMode === opt.value ? 'selected' : ''}`} onClick={() => setFeedbackMode(opt.value)}><span className="radio-dot"/><span><strong>{opt.title}</strong><small>{opt.detail}</small></span></button>)}</div></section>
-        <div className="setup-summary"><span>{count === 'all' ? bank[topic.id].length : Math.min(Number(count), bank[topic.id].length)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || bank[topic.id].length, bank[topic.id].length) * 0.6))} мин</span><i/><span>без оценок</span></div><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
+        <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? bank[topic.id]?.length ?? 0) : Math.min(Number(count), topic.questionCount ?? bank[topic.id]?.length ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || bank[topic.id]?.length || 0, topic.questionCount ?? bank[topic.id]?.length ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
       </main>}
 
       {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><span className="question-badge">{current.type === 'multi' ? 'Несколько ответов' : current.type === 'text' ? 'Свой ответ' : 'Один ответ'}</span></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
@@ -124,7 +146,7 @@ function App() {
         <h1 className="question-title">{current.q}</h1>{current.hint && <p className="question-hint">{current.hint}</p>}
         {current.type === 'text' ? <div className="answer-input-wrap"><input value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => e.key === 'Enter' && !checked && submitAnswer()} placeholder="Введите ответ" disabled={checked}/><small>Регистр букв не важен</small></div> : <div className="answer-options">{current.options.map((option, i) => { const chosen = selected.includes(i); const correct = current.answer.includes(i); const reveal = checked; return <button key={option} className={`answer-option ${chosen ? 'chosen' : ''} ${reveal && correct ? 'is-correct' : ''} ${reveal && chosen && !correct ? 'is-wrong' : ''}`} onClick={() => toggleOption(i)}><span className={`option-mark ${current.type === 'multi' ? 'checkbox' : ''}`}>{reveal && correct ? <Check size={16}/> : chosen ? <span/> : null}</span><span>{option}</span></button>; })}</div>}
         {checked && <div className={`feedback-card ${answeredCorrectly ? 'good' : 'try-again'}`}><span className="feedback-icon">{answeredCorrectly ? <CheckCircle2 size={19}/> : <CircleHelp size={19}/>}</span><div><strong>{answeredCorrectly ? 'Верно! Отличная работа.' : 'Почти! Разберёмся.'}</strong><p>{current.explanation}</p></div></div>}
-        <div className="quiz-bottom">{session.mode === 'each' && !checked && <span className="quiet-note">Не торопись — ты справишься</span>}{session.mode === 'each' && checked ? <button className="primary-button" onClick={() => goNext()}>{session.index + 1 === questions.length ? 'К результатам' : 'Дальше'} <ArrowRight size={19}/></button> : session.mode === 'end' ? <><div className="end-mode-note">Ответ можно будет посмотреть после теста</div><button className="primary-button" onClick={submitAnswer} disabled={!selected.length && !typed.trim()}>{session.index + 1 === questions.length ? 'Завершить тест' : 'Подтвердить'} <ArrowRight size={19}/></button></> : null}</div>
+        <div className="quiz-bottom">{session.mode === 'each' && !checked && <><span className="quiet-note">Не торопись — ты справишься</span><button className="primary-button" onClick={submitAnswer} disabled={current.type === 'text' ? !typed.trim() : !selected.length}>Подтвердить <ArrowRight size={19}/></button></>}{session.mode === 'each' && checked ? <button className="primary-button" onClick={() => goNext()}>{session.index + 1 === questions.length ? 'К результатам' : 'Дальше'} <ArrowRight size={19}/></button> : session.mode === 'end' ? <><div className="end-mode-note">Ответ можно будет посмотреть после теста</div><button className="primary-button" onClick={submitAnswer} disabled={current.type === 'text' ? !typed.trim() : !selected.length}>{session.index + 1 === questions.length ? 'Завершить тест' : 'Подтвердить'} <ArrowRight size={19}/></button></> : null}</div>
       </main>}
 
       {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ТЕСТ ЗАВЕРШЁН</span><h1>Хорошая работа!</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p><div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions"><button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button><button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
@@ -132,7 +154,7 @@ function App() {
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong><p className="review-explanation">{item.question.explanation}</p></article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
       {page === 'home' && <nav className="bottom-nav"><button className={tab === 'tests' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><GraduationCap size={20}/><span>Тесты</span></button><button className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button></nav>}
-      {page === 'history' && <main className="history-page"><span className="eyebrow muted">ТВОЙ ПРОГРЕСС</span><h1>История тестов</h1><p className="history-intro">Каждая попытка приближает к цели.</p><div className="history-list">{history.length === 0 ? <div className="empty-history"><span><History size={25}/></span><strong>Пока здесь тихо</strong><p>Заверши первый тест — и результаты появятся здесь.</p><button className="text-button" onClick={() => { setTab('tests'); setPage('home'); }}>Выбрать тему <ArrowRight size={16}/></button></div> : history.map((entry, i) => { const item = topics.find(t => t.id === entry.topic); return <article className="history-card" key={entry.id || i}><span className={`history-topic-icon ${item.color}`}><item.icon size={19}/></span><div className="history-detail"><strong>{item.title}</strong><span>{entry.date} · {entry.count} вопросов</span><small>{entry.mode}</small></div><div className="history-score"><strong>{entry.correct}<small>/{entry.count}</small></strong><span>верно</span></div></article>; })}</div>{history.length > 0 && <button className="history-cta" onClick={() => { setTab('tests'); setPage('home'); }}>Пройти новый тест <ArrowRight size={17}/></button>}</main>}
+      {page === 'history' && <main className="history-page"><span className="eyebrow muted">ТВОЙ ПРОГРЕСС</span><h1>История тестов</h1><p className="history-intro">Каждая попытка приближает к цели.</p><div className="history-list">{history.length === 0 ? <div className="empty-history"><span><History size={25}/></span><strong>Пока здесь тихо</strong><p>Заверши первый тест — и результаты появятся здесь.</p><button className="text-button" onClick={() => { setTab('tests'); setPage('home'); }}>Выбрать тему <ArrowRight size={16}/></button></div> : history.map((entry, i) => { const item = topicList.find(t => t.id === entry.topic) || topics.find(t => t.id === entry.topic) || topics[0]; const Icon = item.icon || BookOpen; return <article className="history-card" key={entry.id || i}><span className={`history-topic-icon ${item.color || 'mint'}`}><Icon size={19}/></span><div className="history-detail"><strong>{item.title}</strong><span>{entry.date} · {entry.count} вопросов</span><small>{entry.mode}</small></div><div className="history-score"><strong>{entry.correct}<small>/{entry.count}</small></strong><span>верно</span></div></article>; })}</div>{history.length > 0 && <button className="history-cta" onClick={() => { setTab('tests'); setPage('home'); }}>Пройти новый тест <ArrowRight size={17}/></button>}</main>}
     </div>
   </div>;
 }
