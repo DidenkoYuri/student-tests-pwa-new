@@ -23,9 +23,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<Attempt>().HasOne(x => x.Student).WithMany().HasForeignKey(x => x.StudentId).OnDelete(DeleteBehavior.SetNull);
         modelBuilder.Entity<Attempt>().Property(x => x.AnswerDetails).HasColumnType("jsonb").HasDefaultValueSql("'[]'::jsonb");
         modelBuilder.Entity<AppUser>().HasKey(x => x.Id);
+        modelBuilder.Entity<AppUser>().Property(x => x.Login).HasMaxLength(80);
         modelBuilder.Entity<AppUser>().Property(x => x.Email).HasMaxLength(320);
         modelBuilder.Entity<AppUser>().Property(x => x.DisplayName).HasMaxLength(120);
         modelBuilder.Entity<AppUser>().Property(x => x.Role).HasMaxLength(20);
         modelBuilder.Entity<AppUser>().HasIndex(x => x.Email).IsUnique();
+        modelBuilder.Entity<AppUser>().HasIndex(x => x.Login).IsUnique();
     }
 }

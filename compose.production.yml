@@ -21,6 +21,7 @@ services:
     environment:
       ASPNETCORE_URLS: http://+:8080
       ConnectionStrings__Postgres: Host=db;Port=5432;Database=student_tests;Username=student_tests;Password=${POSTGRES_PASSWORD}
+      Teacher__Login: ${TEACHER_LOGIN:-}
       Teacher__Email: ${TEACHER_EMAIL:-}
       Teacher__Password: ${TEACHER_PASSWORD:-}
       Teacher__Name: ${TEACHER_NAME:-Преподаватель}

@@ -52,30 +52,36 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 
 app.MapGet("/api/auth/me", (ClaimsPrincipal principal) => Results.Ok(new UserDto(
     principal.FindFirstValue(ClaimTypes.NameIdentifier)!, principal.FindFirstValue(ClaimTypes.Name)!,
-    principal.FindFirstValue(ClaimTypes.Email)!, principal.FindFirstValue(ClaimTypes.Role)!))).RequireAuthorization();
+    principal.FindFirstValue("login") ?? principal.FindFirstValue(ClaimTypes.Email)!, principal.FindFirstValue(ClaimTypes.Role)!))).RequireAuthorization();
+
+app.MapGet("/api/auth/password-policy", (IWebHostEnvironment env) => Results.Ok(new
+{
+    studentMinLength = env.IsDevelopment() ? 4 : 8
+}));
 
 app.MapPost("/api/auth/register", async (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
 {
-    var email = request.Email.Trim().ToLowerInvariant();
+    var login = request.Login.Trim().ToLowerInvariant();
     var name = request.DisplayName.Trim();
-    if (name.Length is < 2 or > 120 || email.Length > 320 || !email.Contains('@') || request.Password.Length < 8)
-        return Results.BadRequest(new { message = "Укажите имя, корректную почту и пароль не короче 8 символов" });
-    if (await db.Users.AnyAsync(x => x.Email == email, ct)) return Results.Conflict(new { message = "Аккаунт с такой почтой уже существует" });
-    var user = new AppUser { Id = Guid.NewGuid(), Email = email, DisplayName = name, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
+    var minimumPasswordLength = app.Environment.IsDevelopment() ? 4 : 8;
+    if (name.Length is < 2 or > 120 || login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+-]+$") || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
+        return Results.BadRequest(new { message = $"Проверьте имя и логин (3–80 букв, цифр или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
+    if (await db.Users.AnyAsync(x => x.Login == login || x.Email == login, ct)) return Results.Conflict(new { message = "Такой логин уже занят" });
+    var user = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, DisplayName = name, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
     user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, request.Password);
     db.Users.Add(user);
     try { await db.SaveChangesAsync(ct); }
-    catch (DbUpdateException) { return Results.Conflict(new { message = "Аккаунт с такой почтой уже существует" }); }
+    catch (DbUpdateException) { return Results.Conflict(new { message = "Такой логин уже занят" }); }
     await SignIn(http, user);
     return Results.Ok(ToUserDto(user));
 });
 
 app.MapPost("/api/auth/login", async (LoginRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
 {
-    var email = request.Email.Trim().ToLowerInvariant();
-    var user = await db.Users.SingleOrDefaultAsync(x => x.Email == email, ct);
+    var login = request.Login.Trim().ToLowerInvariant();
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Login == login || x.Email == login, ct);
     if (user is null || new PasswordHasher<AppUser>().VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
-        return Results.Json(new { message = "Почта или пароль неверны" }, statusCode: StatusCodes.Status401Unauthorized);
+        return Results.Json(new { message = "Логин или пароль неверны" }, statusCode: StatusCodes.Status401Unauthorized);
     await SignIn(http, user);
     return Results.Ok(ToUserDto(user));
 });
@@ -253,7 +259,7 @@ app.MapGet("/api/attempts", async (AppDbContext db, HttpContext http, Cancellati
 
 app.MapGet("/api/teacher/attempts", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(await db.Attempts.AsNoTracking().OrderByDescending(x => x.CompletedAt).Take(500)
-        .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Email,
+        .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
             x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
         .ToListAsync(ct))).RequireAuthorization("Teacher");
 
@@ -261,11 +267,11 @@ await SeedData.InitializeAsync(app);
 await AuthSetup.InitializeAsync(app);
 app.Run();
 
-static UserDto ToUserDto(AppUser user) => new(user.Id.ToString(), user.DisplayName, user.Email, user.Role);
+static UserDto ToUserDto(AppUser user) => new(user.Id.ToString(), user.DisplayName, user.Login, user.Role);
 static Task SignIn(HttpContext http, AppUser user) => http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
     new ClaimsPrincipal(new ClaimsIdentity([
         new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.DisplayName),
-        new Claim(ClaimTypes.Email, user.Email), new Claim(ClaimTypes.Role, user.Role)
+        new Claim("login", user.Login), new Claim(ClaimTypes.Role, user.Role)
     ], CookieAuthenticationDefaults.AuthenticationScheme)));
 
 record TopicDto(string Id, string Title, string Description, int QuestionCount);
@@ -273,10 +279,10 @@ record QuestionDto(int Id, string Type, string Text, string? Hint, string[] Opti
 record CreateAttemptRequest(string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers);
 record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect);
 record AttemptDto(int Id, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect);
-record RegisterRequest(string DisplayName, string Email, string Password);
-record LoginRequest(string Email, string Password);
-record UserDto(string Id, string DisplayName, string Email, string Role);
-record TeacherAttemptDto(int Id, string StudentName, string StudentEmail, string TopicTitle, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
+record RegisterRequest(string DisplayName, string Login, string Password);
+record LoginRequest(string Login, string Password);
+record UserDto(string Id, string DisplayName, string Login, string Role);
+record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
 record ImportManifest(ImportTopic? Topic, List<ImportQuestion>? Questions, ImportMemory? Memory);
 record ImportTopic(string? Id, string? Title, string? Description, int SortOrder = 0);
 record ImportQuestion(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? Image);

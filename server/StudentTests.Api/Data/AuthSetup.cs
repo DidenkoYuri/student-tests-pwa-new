@@ -13,6 +13,7 @@ public static class AuthSetup
         await db.Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS "Users" (
                 "Id" uuid PRIMARY KEY,
+                "Login" varchar(80) NOT NULL,
                 "Email" varchar(320) NOT NULL,
                 "DisplayName" varchar(120) NOT NULL,
                 "PasswordHash" text NOT NULL,
@@ -20,7 +21,11 @@ public static class AuthSetup
                 "CreatedAt" timestamptz NOT NULL
             );
             """);
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ADD COLUMN IF NOT EXISTS \"Login\" varchar(80)");
+        await db.Database.ExecuteSqlRawAsync("UPDATE \"Users\" SET \"Login\" = \"Email\" WHERE \"Login\" IS NULL");
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ALTER COLUMN \"Login\" SET NOT NULL");
         await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Users_Email\" ON \"Users\" (\"Email\")");
+        await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Users_Login\" ON \"Users\" (\"Login\")");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"StudentId\" uuid NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryFacesCorrect\" integer NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryPlatesCorrect\" integer NULL");
@@ -34,16 +39,20 @@ public static class AuthSetup
             END $$;
             """);
 
-        var email = app.Configuration["Teacher:Email"]?.Trim().ToLowerInvariant();
+        var configuredLogin = app.Configuration["Teacher:Login"];
+        if (string.IsNullOrWhiteSpace(configuredLogin)) configuredLogin = app.Configuration["Teacher:Email"];
+        var login = configuredLogin?.Trim().ToLowerInvariant();
         var password = app.Configuration["Teacher:Password"];
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
-        if (password.Length < 12) throw new InvalidOperationException("Teacher:Password must contain at least 12 characters.");
-        var teacher = await db.Users.SingleOrDefaultAsync(x => x.Email == email);
+        if (string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(password)) return;
+        if (password.Length < 4) throw new InvalidOperationException("Teacher:Password must contain at least 4 characters.");
+        var teacher = await db.Users.SingleOrDefaultAsync(x => x.Login == login);
         if (teacher is null)
         {
-            teacher = new AppUser { Id = Guid.NewGuid(), Email = email, Role = "teacher", CreatedAt = DateTimeOffset.UtcNow };
+            teacher = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, Role = "teacher", CreatedAt = DateTimeOffset.UtcNow };
             db.Users.Add(teacher);
         }
+        teacher.Login = login;
+        teacher.Email = login;
         teacher.Role = "teacher";
         teacher.DisplayName = app.Configuration["Teacher:Name"]?.Trim() is { Length: > 0 } name ? name : "Преподаватель";
         teacher.PasswordHash = new PasswordHasher<AppUser>().HashPassword(teacher, password);

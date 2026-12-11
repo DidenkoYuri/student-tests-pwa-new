@@ -13,6 +13,7 @@ export const api = {
   topics: () => request('/topics'),
   memory: () => request('/memory-items'),
   me: () => request('/auth/me'),
+  passwordPolicy: () => request('/auth/password-policy'),
   login: credentials => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   register: account => request('/auth/register', { method: 'POST', body: JSON.stringify(account) }),
   logout: () => request('/auth/logout', { method: 'POST' }),

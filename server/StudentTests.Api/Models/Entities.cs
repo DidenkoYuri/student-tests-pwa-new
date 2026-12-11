@@ -44,6 +44,8 @@ public sealed class Attempt
 public sealed class AppUser
 {
     public Guid Id { get; set; }
+    public string Login { get; set; } = "";
+    // Kept during the login-field migration so existing accounts retain their old identifier.
     public string Email { get; set; } = "";
     public string DisplayName { get; set; } = "";
     public string PasswordHash { get; set; } = "";
