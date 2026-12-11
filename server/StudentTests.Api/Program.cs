@@ -56,7 +56,7 @@ app.MapGet("/api/auth/me", (ClaimsPrincipal principal) => Results.Ok(new UserDto
 
 app.MapGet("/api/auth/password-policy", (IWebHostEnvironment env) => Results.Ok(new
 {
-    studentMinLength = env.IsDevelopment() ? 4 : 8
+    studentMinLength = env.IsDevelopment() ? 4 : 4
 }));
 
 app.MapPost("/api/auth/register", async (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
