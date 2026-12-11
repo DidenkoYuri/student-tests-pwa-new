@@ -20,6 +20,7 @@ export const api = {
   questions: (topicId, count) => request(`/topics/${encodeURIComponent(topicId)}/questions?count=${count}`),
   attempts: () => request('/attempts'),
   teacherAttempts: () => request('/teacher/attempts'),
+  teacherStudents: () => request('/teacher/students'),
   saveAttempt: attempt => request('/attempts', { method: 'POST', body: JSON.stringify(attempt) }),
 };
 

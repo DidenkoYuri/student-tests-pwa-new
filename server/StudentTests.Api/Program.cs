@@ -263,6 +263,12 @@ app.MapGet("/api/teacher/attempts", async (AppDbContext db, CancellationToken ct
             x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
         .ToListAsync(ct))).RequireAuthorization("Teacher");
 
+app.MapGet("/api/teacher/students", async (AppDbContext db, CancellationToken ct) =>
+    Results.Ok(await db.Users.AsNoTracking().Where(x => x.Role == "student").OrderByDescending(x => x.CreatedAt)
+        .Select(x => new TeacherStudentDto(x.Id.ToString(), x.DisplayName, x.Login, x.CreatedAt,
+            db.Attempts.Count(attempt => attempt.StudentId == x.Id)))
+        .ToListAsync(ct))).RequireAuthorization("Teacher");
+
 await SeedData.InitializeAsync(app);
 await AuthSetup.InitializeAsync(app);
 app.Run();
@@ -283,6 +289,7 @@ record RegisterRequest(string DisplayName, string Login, string Password);
 record LoginRequest(string Login, string Password);
 record UserDto(string Id, string DisplayName, string Login, string Role);
 record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
+record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount);
 record ImportManifest(ImportTopic? Topic, List<ImportQuestion>? Questions, ImportMemory? Memory);
 record ImportTopic(string? Id, string? Title, string? Description, int SortOrder = 0);
 record ImportQuestion(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? Image);

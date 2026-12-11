@@ -54,6 +54,8 @@ function App() {
   const [feedbackMode, setFeedbackMode] = useState('each');
   const [history, setHistory] = useState([]);
   const [teacherAttempts, setTeacherAttempts] = useState([]);
+  const [teacherStudents, setTeacherStudents] = useState([]);
+  const [teacherSection, setTeacherSection] = useState('attempts');
   const [topicList, setTopicList] = useState(topics);
   const [apiOnline, setApiOnline] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
@@ -94,6 +96,7 @@ function App() {
   useEffect(() => {
     if (page !== 'teacher' || user?.role !== 'teacher') return;
     api.teacherAttempts().then(setTeacherAttempts).catch(error => setDataMessage(error.message));
+    api.teacherStudents().then(setTeacherStudents).catch(error => setDataMessage(error.message));
   }, [page, user]);
   useEffect(() => {
     if (page !== 'memorize') return undefined;
@@ -221,7 +224,20 @@ function App() {
 
       {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage}/>}
 
-      {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page"><span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span><h1>Результаты студентов</h1><p className="history-intro">Попыток в журнале: {teacherAttempts.length}</p><div className="teacher-actions"><button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button><button className="secondary-button" onClick={() => api.teacherAttempts().then(setTeacherAttempts)}>Обновить</button></div><div className="teacher-attempt-list">{teacherAttempts.length === 0 ? <div className="empty-history"><strong>Пока нет результатов</strong><p>Здесь появятся попытки студентов после прохождения тестов.</p></div> : teacherAttempts.map(item => <article className="teacher-attempt-card" key={item.id}><div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div><div className="teacher-attempt-score"><b>{item.correctAnswers}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round(item.correctAnswers / item.totalQuestions * 100) : 0}%</strong></div>{(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && <div className="teacher-memory-score">Память: лица {item.memoryFacesCorrect ?? '—'}/5 · номера {item.memoryPlatesCorrect ?? '—'}/5</div>}{parseAnswerDetails(item.answerDetails).length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{parseAnswerDetails(item.answerDetails).map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ студента: {answer.yourAnswer || 'Нет ответа'}</span>{!answer.isCorrect && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}</article>)}</div></main>}
+      {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
+        <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
+        <h1>{teacherSection === 'attempts' ? 'Результаты студентов' : 'Студенты'}</h1>
+        <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : `Зарегистрировано студентов: ${teacherStudents.length}`}</p>
+        <div className="teacher-actions">
+          <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
+          <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); }}>Обновить</button>
+        </div>
+        <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">
+          <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => setTeacherSection('attempts')} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
+          <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => setTeacherSection('students')} role="tab" aria-selected={teacherSection === 'students'}>Студенты <span>{teacherStudents.length}</span></button>
+        </div>
+        {teacherSection === 'attempts' ? <div className="teacher-attempt-list">{teacherAttempts.length === 0 ? <div className="empty-history"><strong>Пока нет результатов</strong><p>Здесь появятся попытки студентов после прохождения тестов.</p></div> : teacherAttempts.map(item => <article className="teacher-attempt-card" key={item.id}><div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div><div className="teacher-attempt-score"><b>{item.correctAnswers}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round(item.correctAnswers / item.totalQuestions * 100) : 0}%</strong></div>{(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && <div className="teacher-memory-score">Память: лица {item.memoryFacesCorrect ?? '—'}/5 · номера {item.memoryPlatesCorrect ?? '—'}/5</div>}{parseAnswerDetails(item.answerDetails).length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{parseAnswerDetails(item.answerDetails).map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ студента: {answer.yourAnswer || 'Нет ответа'}</span>{!answer.isCorrect && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}</article>)}</div> : <div className="teacher-student-list">{teacherStudents.length === 0 ? <div className="empty-history"><strong>Пока нет зарегистрированных студентов</strong><p>Студенты появятся здесь после создания аккаунта.</p></div> : teacherStudents.map(student => <article className="teacher-student-card" key={student.id}><div className="teacher-student-avatar">{student.displayName.slice(0, 1).toLocaleUpperCase('ru')}</div><div className="teacher-student-info"><strong>{student.displayName}</strong><span>Логин: {student.login}</span><small>Регистрация: {new Date(student.registeredAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></div><div className="teacher-student-attempts"><strong>{student.attemptCount}</strong><span>попыток</span></div></article>)}</div>}
+      </main>}
 
       {page === 'profile' && <main className="profile-page"><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>{user.role === 'teacher' ? 'Преподаватель' : 'Мой профиль'}</h1><section className="profile-card"><span className="profile-avatar">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><strong>{user.displayName}</strong><span>{user.login}</span><small>{user.role === 'teacher' ? 'Преподаватель' : 'Студент'}</small></section>{user.role === 'student' && <button className="primary-button" onClick={() => setPage('history')}>История моих тестов <ArrowRight size={18}/></button>}<button className="secondary-button logout-button" onClick={logout}>Выйти из аккаунта</button></main>}
 
