@@ -2,6 +2,19 @@
 
 Исходники остаются на компьютере и в GitHub. На VPS передаются только `dist`, Docker-образ API и `compose.production.yml`.
 
+## Домен
+
+Основной адрес приложения: `profpractica.ru`. В панели управления DNS у регистратора направьте корневой домен на VPS записью `A`: имя `@`, значение `179.66.185.66`. Для `www` добавьте `CNAME` на `profpractica.ru` или запись `A` на тот же IP. После распространения DNS на VPS обновите Nginx и выпустите HTTPS-сертификат:
+
+```bash
+cp /etc/nginx/sites-enabled/default /etc/nginx/sites-enabled/default.before-profpractica
+sed -i -E '/server_name|if \(\$host =/ s/flarista\.ru/profpractica.ru/g' /etc/nginx/sites-enabled/default
+nginx -t && systemctl reload nginx
+certbot --nginx -d profpractica.ru -d www.profpractica.ru
+```
+
+Проверка DNS с компьютера: `Resolve-DnsName profpractica.ru -Type A`. Она должна вернуть IP `179.66.185.66`.
+
 ## Локальный вход преподавателя
 
 В PowerShell, где запускается API, перед `dotnet run` задайте преподавателя (при первом старте он создаётся в БД; при повторном запуске пароль синхронизируется с переменной окружения):
@@ -77,7 +90,7 @@ docker compose -p student-tests-prod -f compose.production.yml up -d
 
 ```bash
 docker compose -p student-tests-prod -f compose.production.yml ps
-curl https://flarista.ru/api/health
+curl https://profpractica.ru/api/health
 ```
 
 ## Последующие обновления
