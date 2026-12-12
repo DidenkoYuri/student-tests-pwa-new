@@ -245,6 +245,8 @@ app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IW
         }
         if (manifest?.Topic is null || manifest.Questions is null || manifest.Questions.Count is < 1 or > 500)
             return Results.BadRequest(new { message = "В manifest.json нужна тема и от 1 до 500 вопросов" });
+        if (manifest.Memory is not null)
+            return Results.BadRequest(new { message = "Набор лиц и номеров загружается отдельно через режим «Лица и номера»" });
         var topicId = manifest.Topic.Id?.Trim() ?? "";
         if (!Regex.IsMatch(topicId, "^[a-z0-9-]{1,40}$") || string.IsNullOrWhiteSpace(manifest.Topic.Title))
             return Results.BadRequest(new { message = "ID темы: латинские буквы, цифры и дефис; название обязательно" });
@@ -258,15 +260,6 @@ app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IW
                 return Results.BadRequest(new { message = $"Добавьте acceptedTextAnswers: {question.Text}" });
             if (!string.IsNullOrWhiteSpace(question.Image) && (!question.Image.Replace('\\', '/').StartsWith("images/", StringComparison.Ordinal) || !archive.Entries.Any(x => x.FullName.Replace('\\', '/').Equals(question.Image.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))))
                 return Results.BadRequest(new { message = $"Изображение вопроса не найдено в архиве: {question.Image}" });
-        }
-
-        if (manifest.Memory is not null)
-        {
-            if (manifest.Memory.Faces is not { Count: >= 20 } || manifest.Memory.Plates is not { Count: >= 20 })
-                return Results.BadRequest(new { message = "Для задания на память добавьте минимум 20 лиц и 20 номеров" });
-            var archiveNames = archive.Entries.Select(x => x.FullName.Replace('\\', '/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
-            if (manifest.Memory.Faces.Any(x => string.IsNullOrWhiteSpace(x.Id) || string.IsNullOrWhiteSpace(x.Image) || !x.Image.Replace('\\', '/').StartsWith("images/", StringComparison.Ordinal) || !archiveNames.Contains(x.Image.Replace('\\', '/'))) || manifest.Memory.Plates.Any(x => string.IsNullOrWhiteSpace(x.Id) || string.IsNullOrWhiteSpace(x.Value)))
-                return Results.BadRequest(new { message = "У каждого лица должны быть id и image из папки images/, у каждого номера — id и value" });
         }
 
         var uploadRoot = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", topicId);
@@ -284,14 +277,6 @@ app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IW
             var destination = Path.Combine(uploadRoot, safeName);
             await using var source = entry.Open(); await using var target = File.Create(destination); await source.CopyToAsync(target, ct);
         }
-        if (manifest.Memory is not null)
-        {
-            var poolFaces = manifest.Memory.Faces!.Select(x => new { id = x.Id, imageUrl = "/uploads/" + topicId + "/" + Regex.Replace(Path.GetFileNameWithoutExtension(x.Image!), "[^a-zA-Z0-9_-]", "_") + Path.GetExtension(x.Image!).ToLowerInvariant() });
-            var poolPlates = manifest.Memory.Plates!.Select(x => new { id = x.Id, value = x.Value });
-            var poolJson = JsonSerializer.Serialize(new { faces = poolFaces, plates = poolPlates });
-            await File.WriteAllTextAsync(Path.Combine(uploadRoot, "..", "memory-pool.json"), poolJson, ct);
-        }
-
         var topic = await db.Topics.Include(x => x.Questions).FirstOrDefaultAsync(x => x.Id == topicId, ct);
         if (topic is null) { topic = new Topic { Id = topicId }; db.Topics.Add(topic); }
         topic.Title = manifest.Topic.Title.Trim(); topic.Description = manifest.Topic.Description?.Trim() ?? ""; topic.SortOrder = manifest.Topic.SortOrder; topic.IsActive = true;
@@ -306,6 +291,80 @@ app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IW
         return Results.Ok(new { topicId, questionCount = manifest.Questions.Count, message = $"Загружено вопросов: {manifest.Questions.Count}" });
     }
     catch (JsonException) { return Results.BadRequest(new { message = "Не удалось прочитать manifest.json" }); }
+    catch (InvalidDataException ex) { return Results.BadRequest(new { message = ex.Message }); }
+}).RequireAuthorization("Teacher");
+
+app.MapPost("/api/admin/import-memory", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+{
+    if (request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) != true)
+        return Results.BadRequest(new { message = "Для отдельной загрузки памяти нужен ZIP с memory.xlsx и папкой images/" });
+    if (request.ContentLength is > 20_000_000) return Results.BadRequest(new { message = "Архив не должен превышать 20 МБ" });
+
+    try
+    {
+        using var buffer = new MemoryStream();
+        await request.Body.CopyToAsync(buffer, ct);
+        if (buffer.Length > 20_000_000) return Results.BadRequest(new { message = "Архив не должен превышать 20 МБ" });
+        buffer.Position = 0;
+        using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
+        if (archive.Entries.Sum(entry => entry.Length) > 50_000_000)
+            return Results.BadRequest(new { message = "Суммарный распакованный размер файлов в ZIP не должен превышать 50 МБ" });
+
+        var workbookEntry = archive.GetEntry("memory.xlsx")
+            ?? archive.Entries.FirstOrDefault(entry => entry.FullName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase));
+        if (workbookEntry is null || workbookEntry.Length > 10_000_000)
+            return Results.BadRequest(new { message = "Добавьте в архив Excel-книгу memory.xlsx размером до 10 МБ" });
+        await using var excelStream = workbookEntry.Open();
+        var memory = ExcelImportParser.ParseMemory(excelStream);
+
+        var imageEntries = archive.Entries
+            .Where(entry => !string.IsNullOrEmpty(entry.Name) && entry.FullName.Replace('\\', '/').StartsWith("images/", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        var imagePaths = imageEntries.Select(entry => entry.FullName.Replace('\\', '/')).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var expectedImages = memory.Faces.Select(face => face.Image.Replace('\\', '/')).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (expectedImages.Any(image => !imagePaths.Contains(image)))
+            return Results.BadRequest(new { message = "Не найдены все фотографии из столбца «Файл». Проверьте папку images/ в ZIP." });
+
+        var safeNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in imageEntries)
+        {
+            var path = entry.FullName.Replace('\\', '/');
+            if (!path.StartsWith("images/", StringComparison.OrdinalIgnoreCase) || path[7..].Contains('/'))
+                return Results.BadRequest(new { message = "Изображения должны лежать непосредственно в папке images/, без вложенных папок" });
+            if (entry.Length > 8_000_000) return Results.BadRequest(new { message = $"Изображение {entry.Name} превышает 8 МБ" });
+            var extension = Path.GetExtension(entry.Name).ToLowerInvariant();
+            if (extension is not (".png" or ".jpg" or ".jpeg" or ".webp" or ".gif"))
+                return Results.BadRequest(new { message = $"Неподдерживаемый формат изображения: {entry.Name}" });
+            var safeName = Regex.Replace(Path.GetFileNameWithoutExtension(entry.Name), "[^a-zA-Z0-9_-]", "_") + extension;
+            if (!safeNames.Add(safeName)) return Results.BadRequest(new { message = "После нормализации имена файлов изображений должны быть уникальными" });
+        }
+
+        var webRoot = env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot");
+        var memoryImageRoot = Path.Combine(webRoot, "uploads", "memory");
+        Directory.CreateDirectory(memoryImageRoot);
+        foreach (var entry in imageEntries)
+        {
+            var extension = Path.GetExtension(entry.Name).ToLowerInvariant();
+            var safeName = Regex.Replace(Path.GetFileNameWithoutExtension(entry.Name), "[^a-zA-Z0-9_-]", "_") + extension;
+            await using var source = entry.Open();
+            await using var target = File.Create(Path.Combine(memoryImageRoot, safeName));
+            await source.CopyToAsync(target, ct);
+        }
+
+        var poolFaces = memory.Faces.Select(face => new
+        {
+            id = face.Id,
+            imageUrl = "/uploads/memory/" + Regex.Replace(Path.GetFileNameWithoutExtension(face.Image), "[^a-zA-Z0-9_-]", "_") + Path.GetExtension(face.Image).ToLowerInvariant()
+        });
+        var poolPlates = memory.Plates.Select(plate => new { id = plate.Id, value = plate.Value });
+        var poolJson = JsonSerializer.Serialize(new { faces = poolFaces, plates = poolPlates });
+        var poolPath = Path.Combine(webRoot, "uploads", "memory-pool.json");
+        var temporaryPoolPath = poolPath + ".tmp";
+        await File.WriteAllTextAsync(temporaryPoolPath, poolJson, ct);
+        File.Move(temporaryPoolPath, poolPath, overwrite: true);
+
+        return Results.Ok(new { faceCount = memory.Faces.Count, plateCount = memory.Plates.Count, message = $"Загружено: лиц — {memory.Faces.Count}, номеров — {memory.Plates.Count}" });
+    }
     catch (InvalidDataException ex) { return Results.BadRequest(new { message = ex.Message }); }
 }).RequireAuthorization("Teacher");
 

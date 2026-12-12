@@ -73,6 +73,9 @@ function App() {
   const [importFile, setImportFile] = useState(null);
   const [importStatus, setImportStatus] = useState('');
   const [importBusy, setImportBusy] = useState(false);
+  const [memoryImportFile, setMemoryImportFile] = useState(null);
+  const [memoryImportStatus, setMemoryImportStatus] = useState('');
+  const [memoryImportBusy, setMemoryImportBusy] = useState(false);
 
   useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   useEffect(() => {
@@ -215,6 +218,20 @@ function App() {
     } catch (error) { setImportStatus(error.message || 'Не удалось загрузить архив.'); }
     finally { setImportBusy(false); }
   }
+  async function uploadMemoryPackage(event) {
+    event.preventDefault();
+    if (!memoryImportFile) { setMemoryImportStatus('Выберите ZIP-файл.'); return; }
+    if (!window.confirm('Заменить текущий общий набор лиц и номеров? Тесты по темам останутся без изменений.')) return;
+    setMemoryImportBusy(true); setMemoryImportStatus('Загружаю набор памяти…');
+    try {
+      const response = await fetch('/api/admin/import-memory', { method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: memoryImportFile });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || `Ошибка сервера (${response.status})`);
+      setMemoryImportStatus(`${payload.message}. Тесты не изменены.`);
+      setMemoryImportFile(null);
+    } catch (error) { setMemoryImportStatus(error.message || 'Не удалось загрузить набор памяти.'); }
+    finally { setMemoryImportBusy(false); }
+  }
 
   return <div className="app-shell">
     <div className="app-frame">
@@ -250,7 +267,7 @@ function App() {
         <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
       </main>}
 
-      {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage}/>}
+      {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
       {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
       {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">

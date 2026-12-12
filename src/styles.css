@@ -263,3 +263,10 @@
   .teacher-attempt-list{grid-template-columns:repeat(3,minmax(0,1fr))}
   .teacher-student-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.admin-import-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 16px;padding:4px;border-radius:12px;background:#F1F4F9}
+.admin-import-tabs button{min-height:42px;padding:8px;border:0;border-radius:9px;background:transparent;color:#68778C;font:700 13px inherit;cursor:pointer}
+.admin-import-tabs button.active{background:#fff;color:#283C5F;box-shadow:0 1px 5px #283c5f18}
+.admin-memory-guide{display:flex;flex-direction:column;gap:7px;padding:13px;border:1px solid #DCE4EF;border-radius:12px;background:#F7F9FC;color:#617187;font-size:12px;line-height:1.5}
+.admin-memory-guide strong{color:#283C5F;font-size:13px}
+.admin-memory-guide code{padding:1px 4px;border-radius:4px;background:#E9EEF6;color:#283C5F}
+@media(min-width:1024px){.admin-import-tabs{max-width:620px}.admin-memory-guide{max-width:850px;padding:16px;font-size:13px}.admin-import-tabs button{min-height:46px;font-size:14px}}

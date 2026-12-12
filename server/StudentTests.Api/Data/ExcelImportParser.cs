@@ -9,6 +9,7 @@ public sealed record ExcelQuestion(string Type, string Text, string? Hint, strin
 public sealed record ExcelFace(string Id, string Image);
 public sealed record ExcelPlate(string Id, string Value);
 public sealed record ExcelImportData(string TopicId, string TopicTitle, string TopicDescription, int SortOrder, List<ExcelQuestion> Questions, List<ExcelFace>? Faces, List<ExcelPlate>? Plates);
+public sealed record ExcelMemoryImportData(List<ExcelFace> Faces, List<ExcelPlate> Plates);
 
 public static class ExcelImportParser
 {
@@ -19,25 +20,7 @@ public static class ExcelImportParser
     {
         using var workbook = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: true);
         if (workbook.Entries.Sum(entry => entry.Length) > 50_000_000) throw new InvalidDataException("Суммарный размер данных в Excel-книге слишком велик.");
-        var workbookDoc = LoadXml(workbook, "xl/workbook.xml");
-        var relationDoc = LoadXml(workbook, "xl/_rels/workbook.xml.rels");
-        var relationTargets = relationDoc.Root!.Elements().ToDictionary(
-            x => (string)x.Attribute("Id")!, x => (string)x.Attribute("Target")!);
-        var shared = workbook.GetEntry("xl/sharedStrings.xml") is { } sharedEntry
-            ? ReadSharedStrings(sharedEntry) : [];
-        var sheets = new Dictionary<string, Dictionary<int, Dictionary<int, string>>>(StringComparer.OrdinalIgnoreCase);
-        foreach (var sheet in workbookDoc.Root!.Element(MainNs + "sheets")!.Elements(MainNs + "sheet"))
-        {
-            var name = (string?)sheet.Attribute("name") ?? "";
-            var relId = (string?)sheet.Attribute(RelNs + "id") ?? throw new InvalidDataException("Не удалось определить связь листа Excel.");
-            if (!relationTargets.TryGetValue(relId, out var target)) throw new InvalidDataException("В книге отсутствует лист, указанный в связях.");
-            var entryName = target.StartsWith('/') ? target.TrimStart('/') : "xl/" + target;
-            entryName = entryName.Replace('\\', '/');
-            if (!entryName.StartsWith("xl/worksheets/", StringComparison.Ordinal) || entryName.Contains("../", StringComparison.Ordinal))
-                throw new InvalidDataException("Некорректный путь листа Excel.");
-            var entry = workbook.GetEntry(entryName) ?? throw new InvalidDataException($"Не найден лист «{name}».");
-            sheets[name] = ReadSheet(entry, shared);
-        }
+        var sheets = ReadWorkbook(workbook);
 
         var questionsSheet = FindSheet(sheets, "Вопросы", "Questions");
         var questionRows = ReadTable(questionsSheet, "Вопросы");
@@ -117,37 +100,69 @@ public static class ExcelImportParser
             throw new InvalidDataException("Заполните «Тема ID»: латинские буквы в нижнем регистре, цифры и дефис (например, civil-law).");
         if (string.IsNullOrWhiteSpace(topicTitle)) throw new InvalidDataException("Заполните «Тема».");
 
-        List<ExcelFace>? faces = null;
-        List<ExcelPlate>? plates = null;
-        var memorySheet = FindOptionalSheet(sheets, "Память", "Memory");
-        List<(int RowNumber, Dictionary<int, string> Cells)> memoryRows = memorySheet is null ? [] : ReadTable(memorySheet, "Память");
-        if (memorySheet is not null && memoryRows.Count > 0)
+        return new ExcelImportData(topicId, topicTitle, topicDescription ?? "", sortOrder, parsedQuestions, null, null);
+    }
+
+    public static ExcelMemoryImportData ParseMemory(Stream file)
+    {
+        using var workbook = new ZipArchive(file, ZipArchiveMode.Read, leaveOpen: true);
+        if (workbook.Entries.Sum(entry => entry.Length) > 50_000_000) throw new InvalidDataException("Суммарный размер данных в Excel-книге слишком велик.");
+        var memorySheet = FindOptionalSheet(ReadWorkbook(workbook), "Память", "Memory")
+            ?? throw new InvalidDataException("В книге нужен лист «Память».");
+        return ParseMemorySheet(memorySheet);
+    }
+
+    private static ExcelMemoryImportData ParseMemorySheet(SheetTable memorySheet)
+    {
+        var memoryRows = ReadTable(memorySheet, "Память");
+        var faces = new List<ExcelFace>();
+        var plates = new List<ExcelPlate>();
+        foreach (var (rowNumber, row) in memoryRows)
         {
-            faces = []; plates = [];
-            foreach (var (rowNumber, row) in memoryRows)
+            string Value(params string[] names) => Get(row, memorySheet.Headers, names);
+            var kind = Normalize(Value("Тип", "Вид"));
+            var id = Value("Идентификатор", "ID").Trim();
+            if (kind is "лицо" or "лицо(фото)" or "face")
             {
-                string Value(params string[] names) => Get(row, memorySheet.Headers, names);
-                var kind = Normalize(Value("Тип", "Вид"));
-                var id = Value("Идентификатор", "ID").Trim();
-                if (kind is "лицо" or "лицо(фото)" or "face")
-                {
-                    var image = Value("Файл", "Изображение").Trim();
-                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(image)) throw new InvalidDataException($"Лист «Память», строка {rowNumber}: для лица заполните идентификатор и файл.");
-                    faces.Add(new ExcelFace(id, NormalizeImagePath(image)));
-                }
-                else if (kind is "номер" or "автомобильный номер" or "plate")
-                {
-                    var value = Value("Номер", "Значение").Trim();
-                    if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(value)) throw new InvalidDataException($"Лист «Память», строка {rowNumber}: для номера заполните идентификатор и значение.");
-                    plates.Add(new ExcelPlate(id, value));
-                }
-                else throw new InvalidDataException($"Лист «Память», строка {rowNumber}: в типе укажите «лицо» или «номер».");
+                var image = Value("Файл", "Изображение").Trim();
+                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(image)) throw new InvalidDataException($"Лист «Память», строка {rowNumber}: для лица заполните идентификатор и файл.");
+                faces.Add(new ExcelFace(id, NormalizeImagePath(image)));
             }
-            if (faces.Count < 20 || plates.Count < 20) throw new InvalidDataException("Лист «Память»: добавьте минимум 20 лиц и 20 автомобильных номеров.");
-            if (faces.Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != faces.Count || plates.Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != plates.Count)
-                throw new InvalidDataException("Лист «Память»: идентификаторы должны быть уникальными.");
+            else if (kind is "номер" or "автомобильный номер" or "plate")
+            {
+                var value = Value("Номер", "Значение").Trim();
+                if (string.IsNullOrWhiteSpace(id) || string.IsNullOrWhiteSpace(value)) throw new InvalidDataException($"Лист «Память», строка {rowNumber}: для номера заполните идентификатор и значение.");
+                plates.Add(new ExcelPlate(id, value));
+            }
+            else throw new InvalidDataException($"Лист «Память», строка {rowNumber}: в типе укажите «лицо» или «номер».");
         }
-        return new ExcelImportData(topicId, topicTitle, topicDescription ?? "", sortOrder, parsedQuestions, faces, plates);
+        if (faces.Count < 20 || plates.Count < 20) throw new InvalidDataException("Лист «Память»: добавьте минимум 20 лиц и 20 автомобильных номеров.");
+        if (faces.Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != faces.Count || plates.Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != plates.Count)
+            throw new InvalidDataException("Лист «Память»: идентификаторы должны быть уникальными.");
+        return new ExcelMemoryImportData(faces, plates);
+    }
+
+    private static Dictionary<string, Dictionary<int, Dictionary<int, string>>> ReadWorkbook(ZipArchive workbook)
+    {
+        var workbookDoc = LoadXml(workbook, "xl/workbook.xml");
+        var relationDoc = LoadXml(workbook, "xl/_rels/workbook.xml.rels");
+        var relationTargets = relationDoc.Root!.Elements().ToDictionary(
+            x => (string)x.Attribute("Id")!, x => (string)x.Attribute("Target")!);
+        var shared = workbook.GetEntry("xl/sharedStrings.xml") is { } sharedEntry ? ReadSharedStrings(sharedEntry) : [];
+        var sheets = new Dictionary<string, Dictionary<int, Dictionary<int, string>>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sheet in workbookDoc.Root!.Element(MainNs + "sheets")!.Elements(MainNs + "sheet"))
+        {
+            var name = (string?)sheet.Attribute("name") ?? "";
+            var relId = (string?)sheet.Attribute(RelNs + "id") ?? throw new InvalidDataException("Не удалось определить связь листа Excel.");
+            if (!relationTargets.TryGetValue(relId, out var target)) throw new InvalidDataException("В книге отсутствует лист, указанный в связях.");
+            var entryName = target.StartsWith('/') ? target.TrimStart('/') : "xl/" + target;
+            entryName = entryName.Replace('\\', '/');
+            if (!entryName.StartsWith("xl/worksheets/", StringComparison.Ordinal) || entryName.Contains("../", StringComparison.Ordinal))
+                throw new InvalidDataException("Некорректный путь листа Excel.");
+            var entry = workbook.GetEntry(entryName) ?? throw new InvalidDataException($"Не найден лист «{name}».");
+            sheets[name] = ReadSheet(entry, shared);
+        }
+        return sheets;
     }
 
     public static string NormalizeImagePath(string path)
