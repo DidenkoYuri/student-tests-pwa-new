@@ -14,6 +14,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     {
         modelBuilder.Entity<Topic>().HasKey(x => x.Id);
         modelBuilder.Entity<Topic>().Property(x => x.Id).HasMaxLength(40);
+        modelBuilder.Entity<Topic>().Property(x => x.IsActive).HasDefaultValue(true);
         modelBuilder.Entity<Topic>().HasMany(x => x.Questions).WithOne(x => x.Topic).HasForeignKey(x => x.TopicId).OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<Question>().Property(x => x.Options).HasColumnType("jsonb");
         modelBuilder.Entity<Question>().Property(x => x.CorrectAnswers).HasColumnType("jsonb");

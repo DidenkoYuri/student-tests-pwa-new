@@ -6,6 +6,7 @@ public sealed class Topic
     public string Title { get; set; } = "";
     public string Description { get; set; } = "";
     public int SortOrder { get; set; }
+    public bool IsActive { get; set; } = true;
     public List<Question> Questions { get; set; } = [];
 }
 

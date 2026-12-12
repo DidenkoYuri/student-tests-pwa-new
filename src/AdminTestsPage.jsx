@@ -1,0 +1,156 @@
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { api } from './api';
+
+const answerLabels = ['A', 'B', 'C', 'D', 'E'];
+
+function toQuestionDraft(question) {
+  return {
+    type: question.type,
+    text: question.text,
+    hint: question.hint || '',
+    optionsText: (question.options || []).join('\n'),
+    correctText: (question.correctAnswers || []).map(index => answerLabels[index]).filter(Boolean).join('; '),
+    acceptedText: (question.acceptedTextAnswers || []).join('\n'),
+    explanation: question.explanation || '',
+    imageUrl: question.imageUrl || '',
+  };
+}
+
+function toQuestionPayload(question) {
+  const options = question.optionsText.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+  const correctAnswers = question.correctText.split(/[;,|\s]+/).map(value => value.trim().toUpperCase())
+    .filter(Boolean).map(value => answerLabels.indexOf(value));
+  const acceptedTextAnswers = question.acceptedText.split(/[;|\r\n]+/).map(value => value.trim()).filter(Boolean);
+  return {
+    type: question.type,
+    text: question.text,
+    hint: question.hint,
+    options: question.type === 'text' ? [] : options,
+    correctAnswers: question.type === 'text' ? [] : correctAnswers,
+    acceptedTextAnswers: question.type === 'text' ? acceptedTextAnswers : [],
+    explanation: question.explanation,
+    imageUrl: question.imageUrl.trim() || null,
+  };
+}
+
+function newQuestion() {
+  return toQuestionDraft({ type: 'single', text: '', hint: '', options: ['', ''], correctAnswers: [0], acceptedTextAnswers: [], explanation: '', imageUrl: null });
+}
+
+export default function AdminTestsPage({ onBack, onImport }) {
+  const [topics, setTopics] = useState([]);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+
+  async function refreshTopics() {
+    const result = await api.adminTopics();
+    setTopics(result);
+  }
+
+  useEffect(() => { refreshTopics().catch(error => setStatus(error.message)); }, []);
+
+  function edit(topic) {
+    setStatus('');
+    setDraft({
+      id: topic.id,
+      title: topic.title,
+      description: topic.description || '',
+      sortOrder: topic.sortOrder,
+      questions: topic.questions.map(toQuestionDraft),
+    });
+  }
+
+  function updateQuestion(index, changes) {
+    setDraft(current => ({ ...current, questions: current.questions.map((question, i) => i === index ? { ...question, ...changes } : question) }));
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    if (!draft) return;
+    setBusy(true);
+    setStatus('');
+    try {
+      await api.updateTopic(draft.id, {
+        title: draft.title,
+        description: draft.description,
+        sortOrder: Number(draft.sortOrder) || 0,
+        questions: draft.questions.map(toQuestionPayload),
+      });
+      await refreshTopics();
+      setDraft(null);
+      setStatus('Изменения сохранены.');
+    } catch (error) {
+      setStatus(error.message || 'Не удалось сохранить тест.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function archive(topic) {
+    if (!window.confirm(`Скрыть тест «${topic.title}» у студентов? История попыток останется доступна преподавателю.`)) return;
+    setBusy(true);
+    setStatus('');
+    try {
+      await api.archiveTopic(topic.id);
+      await refreshTopics();
+      setStatus(`Тест «${topic.title}» скрыт. Его можно восстановить из списка.`);
+    } catch (error) {
+      setStatus(error.message || 'Не удалось удалить тест.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function restore(topic) {
+    setBusy(true);
+    setStatus('');
+    try {
+      await api.restoreTopic(topic.id);
+      await refreshTopics();
+      setStatus(`Тест «${topic.title}» снова доступен студентам.`);
+    } catch (error) {
+      setStatus(error.message || 'Не удалось восстановить тест.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <main className="admin-page admin-tests-page">
+    <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
+    <h1>Управление тестами</h1>
+    <p className="admin-intro">Редактируйте вопросы, добавляйте новые или скрывайте тесты у студентов.</p>
+    <div className="admin-tests-actions">
+      <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={16}/> В кабинет</button>
+      <button className="secondary-button" type="button" onClick={onImport}><Plus size={16}/> Загрузить через Excel</button>
+    </div>
+    {status && <p className="admin-status" role="status">{status}</p>}
+    {draft ? <form className="admin-test-editor" onSubmit={save}>
+      <div className="admin-editor-heading"><div><span className="eyebrow muted">ТЕСТ · {draft.id}</span><h2>Редактирование</h2></div><button className="text-button" type="button" onClick={() => setDraft(null)}>Отмена</button></div>
+      <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
+      <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
+      <label className="admin-label">Порядок показа<input type="number" value={draft.sortOrder} onChange={event => setDraft({ ...draft, sortOrder: event.target.value })}/></label>
+      <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>
+        {draft.questions.map((question, index) => <fieldset className="admin-question-editor" key={index}>
+          <div className="admin-question-heading"><strong>Вопрос {index + 1}</strong><button className="icon-button" type="button" aria-label={`Удалить вопрос ${index + 1}`} onClick={() => setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}><Trash2 size={17}/></button></div>
+          <label className="admin-label">Тип<select value={question.type} onChange={event => updateQuestion(index, { type: event.target.value })}><option value="single">Один вариант</option><option value="multi">Несколько вариантов</option><option value="text">Ввод текста</option><option value="image">Вопрос с изображением</option></select></label>
+          <label className="admin-label">Текст вопроса<textarea rows="3" required maxLength={2000} value={question.text} onChange={event => updateQuestion(index, { text: event.target.value })}/></label>
+          <label className="admin-label">Подсказка<input value={question.hint} onChange={event => updateQuestion(index, { hint: event.target.value })}/></label>
+          {question.type === 'text' ? <label className="admin-label">Допустимые ответы <small>Разделяйте ответы точкой с запятой или новой строкой</small><textarea rows="2" value={question.acceptedText} onChange={event => updateQuestion(index, { acceptedText: event.target.value })}/></label> : <>
+            <label className="admin-label">Варианты ответа <small>Каждый вариант — с новой строки, не более пяти</small><textarea rows="4" value={question.optionsText} onChange={event => updateQuestion(index, { optionsText: event.target.value })}/></label>
+            <label className="admin-label">Правильные варианты <small>Укажите буквы A–E; несколько букв разделите точкой с запятой</small><input value={question.correctText} placeholder="Например: A; C" onChange={event => updateQuestion(index, { correctText: event.target.value })}/></label>
+          </>}
+          <label className="admin-label">Пояснение<textarea rows="2" value={question.explanation} onChange={event => updateQuestion(index, { explanation: event.target.value })}/></label>
+          <label className="admin-label">Путь к изображению<input value={question.imageUrl} placeholder="/uploads/topic/image.png" onChange={event => updateQuestion(index, { imageUrl: event.target.value })}/><small>Чтобы загрузить новый файл, используйте Excel/ZIP.</small></label>
+        </fieldset>)}
+        <button className="secondary-button admin-add-question" type="button" onClick={() => setDraft({ ...draft, questions: [...draft.questions, newQuestion()] })}><Plus size={17}/> Добавить вопрос</button>
+      </div>
+      <div className="admin-warning"><strong>Сохранение изменений</strong><span>Список вопросов теста будет заменён. История попыток студентов сохранится.</span></div>
+      <button className="primary-button admin-save-button" type="submit" disabled={busy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
+    </form> : <div className="admin-test-list">{topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
+      <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>ID: {topic.id} · {topic.questions.length} вопросов</span>{!topic.isActive && <small>Скрыт у студентов</small>}</div>
+      <div className="admin-test-card-actions">{topic.isActive ? <><button className="text-button" type="button" onClick={() => edit(topic)}>Редактировать</button><button className="icon-button admin-delete-button" type="button" aria-label={`Скрыть тест ${topic.title}`} disabled={busy} onClick={() => archive(topic)}><Trash2 size={17}/></button></> : <button className="text-button" type="button" disabled={busy} onClick={() => restore(topic)}><RotateCcw size={15}/> Восстановить</button>}</div>
+    </article>)}</div>}
+  </main>;
+}

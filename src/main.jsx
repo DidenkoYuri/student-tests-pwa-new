@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, Cir
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
+import AdminTestsPage from './AdminTestsPage';
 import './styles.css';
 
 const topics = [
@@ -223,6 +224,7 @@ function App() {
       </main>}
 
       {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage}/>}
+      {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
       {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
@@ -230,6 +232,7 @@ function App() {
         <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
         <div className="teacher-actions">
           <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
+          <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); }}>Обновить</button>
         </div>
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">

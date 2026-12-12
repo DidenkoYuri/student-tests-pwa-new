@@ -5,7 +5,10 @@ async function request(path, options) {
     headers: { 'Content-Type': 'application/json', ...options?.headers },
     ...options,
   });
-  if (!response.ok) throw new Error(`API ${response.status}`);
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    throw new Error(error?.message || `API ${response.status}`);
+  }
   return response.status === 204 ? null : response.json();
 }
 
@@ -21,6 +24,10 @@ export const api = {
   attempts: () => request('/attempts'),
   teacherAttempts: () => request('/teacher/attempts'),
   teacherStudents: () => request('/teacher/students'),
+  adminTopics: () => request('/admin/topics'),
+  updateTopic: (topicId, topic) => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'PUT', body: JSON.stringify(topic) }),
+  archiveTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'DELETE' }),
+  restoreTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}/restore`, { method: 'POST' }),
   saveAttempt: attempt => request('/attempts', { method: 'POST', body: JSON.stringify(attempt) }),
 };
 

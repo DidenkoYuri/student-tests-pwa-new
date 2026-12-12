@@ -96,18 +96,84 @@ app.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToke
 });
 
 app.MapGet("/api/topics", async (AppDbContext db, CancellationToken ct) =>
-    Results.Ok(await db.Topics.AsNoTracking().OrderBy(x => x.SortOrder)
+    Results.Ok(await db.Topics.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder)
         .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count))
         .ToListAsync(ct)));
 
 app.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
 {
-    if (!await db.Topics.AnyAsync(x => x.Id == topicId, ct)) return Results.NotFound(new { message = "Тема не найдена" });
+    if (!await db.Topics.AnyAsync(x => x.Id == topicId && x.IsActive, ct)) return Results.NotFound(new { message = "Тема не найдена" });
     var query = db.Questions.AsNoTracking().Where(x => x.TopicId == topicId).OrderBy(x => x.SortOrder);
     var questions = await query.Take(Math.Clamp(count ?? 100, 1, 100)).Select(x => new QuestionDto(
         x.Id, x.Type, x.Text, x.Hint, x.Options, x.CorrectAnswers, x.AcceptedTextAnswers, x.Explanation, x.ImageUrl)).ToListAsync(ct);
     return Results.Ok(questions);
 });
+
+app.MapGet("/api/admin/topics", async (AppDbContext db, CancellationToken ct) =>
+{
+    var topics = await db.Topics.AsNoTracking().Include(x => x.Questions).OrderBy(x => x.SortOrder).ThenBy(x => x.Title).ToListAsync(ct);
+    return Results.Ok(topics.Select(x => new AdminTopicDto(x.Id, x.Title, x.Description, x.SortOrder, x.IsActive,
+        x.Questions.OrderBy(q => q.SortOrder).Select(q => new AdminQuestionDto(q.Type, q.Text, q.Hint, q.Options, q.CorrectAnswers,
+            q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList())));
+}).RequireAuthorization("Teacher");
+
+app.MapPut("/api/admin/topics/{topicId}", async (string topicId, UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
+{
+    var topic = await db.Topics.Include(x => x.Questions).SingleOrDefaultAsync(x => x.Id == topicId, ct);
+    if (topic is null) return Results.NotFound(new { message = "Тест не найден" });
+    if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 120 || (request.Description?.Length ?? 0) > 500 || request.Questions is null || request.Questions.Count is < 1 or > 500)
+        return Results.BadRequest(new { message = "Укажите название (до 120 символов), описание (до 500 символов) и от 1 до 500 вопросов." });
+
+    for (var index = 0; index < request.Questions.Count; index++)
+    {
+        var q = request.Questions[index];
+        if (string.IsNullOrWhiteSpace(q.Text) || q.Text.Length > 2000 || q.Type is not ("single" or "multi" or "text" or "image"))
+            return Results.BadRequest(new { message = $"Вопрос {index + 1}: проверьте текст и тип вопроса." });
+        if (q.Type == "text")
+        {
+            if (q.AcceptedTextAnswers is not { Length: > 0 } || q.AcceptedTextAnswers.Any(string.IsNullOrWhiteSpace))
+                return Results.BadRequest(new { message = $"Вопрос {index + 1}: добавьте хотя бы один допустимый текстовый ответ." });
+        }
+        else if (q.Options is not { Length: >= 2 } || q.Options.Any(string.IsNullOrWhiteSpace) || q.CorrectAnswers is not { Length: > 0 } ||
+                 q.CorrectAnswers.Any(answer => answer < 0 || answer >= q.Options.Length) || q.CorrectAnswers.Distinct().Count() != q.CorrectAnswers.Length ||
+                 ((q.Type is "single" or "image") && q.CorrectAnswers.Length != 1))
+            return Results.BadRequest(new { message = $"Вопрос {index + 1}: нужны минимум два варианта и правильные ответы. Для типа «один» укажите один ответ." });
+        if (!string.IsNullOrWhiteSpace(q.ImageUrl) && (!q.ImageUrl.StartsWith($"/uploads/{topicId}/", StringComparison.Ordinal) || q.ImageUrl.Contains("..", StringComparison.Ordinal)))
+            return Results.BadRequest(new { message = $"Вопрос {index + 1}: изображение должно быть файлом этой темы, загруженным через Excel/ZIP." });
+    }
+
+    topic.Title = request.Title.Trim();
+    topic.Description = request.Description?.Trim() ?? "";
+    topic.SortOrder = request.SortOrder;
+    db.Questions.RemoveRange(topic.Questions);
+    topic.Questions = request.Questions.Select((q, index) => new Question
+    {
+        TopicId = topicId, SortOrder = index, Type = q.Type, Text = q.Text.Trim(), Hint = string.IsNullOrWhiteSpace(q.Hint) ? null : q.Hint.Trim(),
+        Options = q.Type == "text" ? [] : q.Options!.Select(x => x.Trim()).ToArray(), CorrectAnswers = q.Type == "text" ? [] : q.CorrectAnswers!,
+        AcceptedTextAnswers = q.Type == "text" ? q.AcceptedTextAnswers!.Select(x => x.Trim()).ToArray() : [],
+        Explanation = q.Explanation?.Trim() ?? "", ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl.Trim()
+    }).ToList();
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(new { message = "Изменения теста сохранены" });
+}).RequireAuthorization("Teacher");
+
+app.MapDelete("/api/admin/topics/{topicId}", async (string topicId, AppDbContext db, CancellationToken ct) =>
+{
+    var topic = await db.Topics.SingleOrDefaultAsync(x => x.Id == topicId, ct);
+    if (topic is null) return Results.NotFound(new { message = "Тест не найден" });
+    topic.IsActive = false;
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(new { message = "Тест скрыт у студентов; история попыток сохранена" });
+}).RequireAuthorization("Teacher");
+
+app.MapPost("/api/admin/topics/{topicId}/restore", async (string topicId, AppDbContext db, CancellationToken ct) =>
+{
+    var topic = await db.Topics.SingleOrDefaultAsync(x => x.Id == topicId, ct);
+    if (topic is null) return Results.NotFound(new { message = "Тест не найден" });
+    topic.IsActive = true;
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(new { message = "Тест снова доступен студентам" });
+}).RequireAuthorization("Teacher");
 
 app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IWebHostEnvironment env, CancellationToken ct) =>
 {
@@ -210,7 +276,7 @@ app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IW
 
         var topic = await db.Topics.Include(x => x.Questions).FirstOrDefaultAsync(x => x.Id == topicId, ct);
         if (topic is null) { topic = new Topic { Id = topicId }; db.Topics.Add(topic); }
-        topic.Title = manifest.Topic.Title.Trim(); topic.Description = manifest.Topic.Description?.Trim() ?? ""; topic.SortOrder = manifest.Topic.SortOrder;
+        topic.Title = manifest.Topic.Title.Trim(); topic.Description = manifest.Topic.Description?.Trim() ?? ""; topic.SortOrder = manifest.Topic.SortOrder; topic.IsActive = true;
         db.Questions.RemoveRange(topic.Questions);
         topic.Questions = manifest.Questions.Select((q, index) => new Question
         {
@@ -281,6 +347,10 @@ static Task SignIn(HttpContext http, AppUser user) => http.SignInAsync(CookieAut
     ], CookieAuthenticationDefaults.AuthenticationScheme)));
 
 record TopicDto(string Id, string Title, string Description, int QuestionCount);
+record AdminTopicDto(string Id, string Title, string Description, int SortOrder, bool IsActive, List<AdminQuestionDto> Questions);
+record AdminQuestionDto(string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? ImageUrl);
+record UpdateTopicRequest(string Title, string? Description, int SortOrder, List<UpdateQuestionRequest>? Questions);
+record UpdateQuestionRequest(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? ImageUrl);
 record QuestionDto(int Id, string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? ImageUrl);
 record CreateAttemptRequest(string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers);
 record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect);

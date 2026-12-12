@@ -20,6 +20,7 @@ public static class SeedData
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.EnsureCreatedAsync();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Topics\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT TRUE");
 
         var migratedLaborTopic = await db.Topics.AnyAsync(x => x.Id == "labor");
         if (migratedLaborTopic)
