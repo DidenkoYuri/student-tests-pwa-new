@@ -39,17 +39,23 @@ function newQuestion() {
 }
 
 export default function AdminTestsPage({ onBack, onImport }) {
-  const [topics, setTopics] = useState([]);
+  const [topics, setTopics] = useState(null);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
+  const [loadError, setLoadError] = useState('');
 
   async function refreshTopics() {
-    const result = await api.adminTopics();
-    setTopics(result);
+    setLoadError('');
+    try {
+      setTopics(await api.adminTopics());
+    } catch (error) {
+      setTopics(null);
+      setLoadError(error.message || 'Не удалось загрузить список тестов.');
+    }
   }
 
-  useEffect(() => { refreshTopics().catch(error => setStatus(error.message)); }, []);
+  useEffect(() => { refreshTopics(); }, []);
 
   function edit(topic) {
     setStatus('');
@@ -126,6 +132,7 @@ export default function AdminTestsPage({ onBack, onImport }) {
       <button className="secondary-button" type="button" onClick={onImport}><Plus size={16}/> Загрузить через Excel</button>
     </div>
     {status && <p className="admin-status" role="status">{status}</p>}
+    {loadError && <div className="empty-history admin-load-error"><strong>Не удалось загрузить список тестов</strong><p>{loadError}. Проверьте, что запущен обновлённый API, затем повторите загрузку.</p><button className="text-button" type="button" onClick={refreshTopics}>Повторить</button></div>}
     {draft ? <form className="admin-test-editor" onSubmit={save}>
       <div className="admin-editor-heading"><div><span className="eyebrow muted">ТЕСТ · {draft.id}</span><h2>Редактирование</h2></div><button className="text-button" type="button" onClick={() => setDraft(null)}>Отмена</button></div>
       <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
@@ -148,7 +155,7 @@ export default function AdminTestsPage({ onBack, onImport }) {
       </div>
       <div className="admin-warning"><strong>Сохранение изменений</strong><span>Список вопросов теста будет заменён. История попыток студентов сохранится.</span></div>
       <button className="primary-button admin-save-button" type="submit" disabled={busy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
-    </form> : <div className="admin-test-list">{topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
+    </form> : <div className="admin-test-list">{topics === null ? null : topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
       <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>ID: {topic.id} · {topic.questions.length} вопросов</span>{!topic.isActive && <small>Скрыт у студентов</small>}</div>
       <div className="admin-test-card-actions">{topic.isActive ? <><button className="text-button" type="button" onClick={() => edit(topic)}>Редактировать</button><button className="icon-button admin-delete-button" type="button" aria-label={`Скрыть тест ${topic.title}`} disabled={busy} onClick={() => archive(topic)}><Trash2 size={17}/></button></> : <button className="text-button" type="button" disabled={busy} onClick={() => restore(topic)}><RotateCcw size={15}/> Восстановить</button>}</div>
     </article>)}</div>}
