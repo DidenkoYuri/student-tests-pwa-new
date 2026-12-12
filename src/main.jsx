@@ -39,6 +39,7 @@ const bank = {
 };
 
 const MEMORY_DISPLAY_SECONDS = 15;
+const TEST_DURATION_SECONDS = 20 * 60;
 
 function App() {
   const [page, setPage] = useState('home');
@@ -59,6 +60,9 @@ function App() {
   const [teacherAttempts, setTeacherAttempts] = useState([]);
   const [teacherStudents, setTeacherStudents] = useState([]);
   const [teacherStudentMessage, setTeacherStudentMessage] = useState('');
+  const [selectedTeacherStudent, setSelectedTeacherStudent] = useState(null);
+  const [studentAttempts, setStudentAttempts] = useState([]);
+  const [studentAttemptsBusy, setStudentAttemptsBusy] = useState(false);
   const [teacherSection, setTeacherSection] = useState('attempts');
   const [topicList, setTopicList] = useState(topics);
   const [apiOnline, setApiOnline] = useState(false);
@@ -70,6 +74,7 @@ function App() {
   const [answers, setAnswers] = useState([]);
   const [memoryChallenge, setMemoryChallenge] = useState(null);
   const [memorySeconds, setMemorySeconds] = useState(MEMORY_DISPLAY_SECONDS);
+  const [testSeconds, setTestSeconds] = useState(TEST_DURATION_SECONDS);
   const [recallFaces, setRecallFaces] = useState([]);
   const [recallPlates, setRecallPlates] = useState([]);
   const [importFile, setImportFile] = useState(null);
@@ -119,6 +124,31 @@ function App() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, [page]);
+  useEffect(() => {
+    if (page !== 'quiz' || !session || session.result) return undefined;
+    const deadline = Date.now() + TEST_DURATION_SECONDS * 1000;
+    const updateRemaining = () => setTestSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    updateRemaining();
+    const timer = window.setInterval(updateRemaining, 1000);
+    return () => window.clearInterval(timer);
+  }, [page, session?.result]);
+  useEffect(() => {
+    if (page !== 'quiz' || testSeconds !== 0 || !session) return;
+    const timedAnswers = [...answers];
+    if (timedAnswers.length <= session.index && current) {
+      const currentAnswer = current.type === 'text' ? typed : selected;
+      const hasAnswer = current.type === 'text' ? Boolean(typed.trim()) : selected.length > 0;
+      const isCorrect = current.type === 'text'
+        ? current.answerText.some(answer => normalize(answer) === normalize(typed))
+        : sameSet(selected, current.answer);
+      timedAnswers.push({ correct: hasAnswer && isCorrect, selected: currentAnswer, question: current });
+    }
+    while (timedAnswers.length < questions.length) {
+      timedAnswers.push({ correct: false, selected: [], question: questions[timedAnswers.length] });
+    }
+    setSession(value => ({ ...value, result: { correct: timedAnswers.filter(answer => answer.correct).length, count: questions.length, answers: timedAnswers, timeExpired: true } }));
+    setPage('recall');
+  }, [page, testSeconds]);
   const questions = useMemo(() => session ? session.questions : [], [session]);
   const current = questions[session?.index || 0];
   const currentTopic = topicList.find(item => item.id === session?.topicId) || topic;
@@ -142,7 +172,7 @@ function App() {
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
     setSession({ topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
     const memoryPool = await api.memory().catch(() => null);
-    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]);
+    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]);
     setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
   }
   async function submitAuth(event) {
@@ -166,6 +196,20 @@ function App() {
     } catch (error) {
       setTeacherStudentMessage(error.message || 'Не удалось удалить аккаунт.');
     }
+  }
+  async function openTeacherStudent(student) {
+    setSelectedTeacherStudent(student);
+    setStudentAttempts([]);
+    setTeacherStudentMessage('');
+    setStudentAttemptsBusy(true);
+    try { setStudentAttempts(await api.teacherStudentAttempts(student.id)); }
+    catch (error) { setTeacherStudentMessage(error.message || 'Не удалось загрузить результаты обучающегося.'); }
+    finally { setStudentAttemptsBusy(false); }
+  }
+  function closeTeacherStudent() {
+    setSelectedTeacherStudent(null);
+    setStudentAttempts([]);
+    setTeacherStudentMessage('');
   }
   async function logout() { await api.logout().catch(() => {}); setUser(null); setHistory([]); setTeacherAttempts([]); setPage('home'); }
   function submitAnswer() {
@@ -254,8 +298,8 @@ function App() {
       <aside className="desktop-sidebar">
         <span className="desktop-sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
         {user.role === 'teacher' ? <>
-          <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); }}><History size={19}/><span>Результаты</span></button>
-          <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'students' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
+          <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
+          <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'students' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           <button className={`desktop-sidebar-link ${page === 'adminTests' ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Управление тестами</span></button>
           <button className={`desktop-sidebar-link ${page === 'admin' ? 'active' : ''}`} onClick={() => setPage('admin')}><Upload size={19}/><span>Загрузка тестов</span></button>
         </> : <>
@@ -278,32 +322,42 @@ function App() {
 
       {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
-        <h1>{teacherSection === 'attempts' ? 'Результаты обучающихся' : 'Обучающиеся'}</h1>
-        <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
+        <h1>{teacherSection === 'attempts' ? 'Результаты обучающихся' : selectedTeacherStudent ? selectedTeacherStudent.displayName : 'Обучающиеся'}</h1>
+        <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : selectedTeacherStudent ? `Результаты обучающегося · ${studentAttempts.length} попыток` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
         <div className="teacher-actions">
           <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
           <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
-          <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); }}>Обновить</button>
+          <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">
-          <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => setTeacherSection('attempts')} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
-          <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => setTeacherSection('students')} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>
+          <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => { setTeacherSection('attempts'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
+          <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => { setTeacherSection('students'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>
         </div>
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
-        {teacherSection === 'attempts' ? <div className="teacher-attempt-list">{teacherAttempts.length === 0 ? <div className="empty-history"><strong>Пока нет результатов</strong><p>Здесь появятся попытки обучающихся после прохождения тестов.</p></div> : teacherAttempts.map(item => <article className="teacher-attempt-card" key={item.id}><div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div><div className="teacher-attempt-score"><b>{item.correctAnswers}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round(item.correctAnswers / item.totalQuestions * 100) : 0}%</strong></div>{(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && <div className="teacher-memory-score">Память: лица {item.memoryFacesCorrect ?? '—'}/5 · номера {item.memoryPlatesCorrect ?? '—'}/5</div>}{parseAnswerDetails(item.answerDetails).length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{parseAnswerDetails(item.answerDetails).map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ обучающегося: {answer.yourAnswer || 'Нет ответа'}</span>{!answer.isCorrect && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}</article>)}</div> : <div className="teacher-student-list">{teacherStudents.length === 0 ? <div className="empty-history"><strong>Пока нет зарегистрированных обучающихся</strong><p>Обучающиеся появятся здесь после создания аккаунта.</p></div> : teacherStudents.map(student => <article className="teacher-student-card" key={student.id}><div className="teacher-student-avatar">{student.displayName.slice(0, 1).toLocaleUpperCase('ru')}</div><div className="teacher-student-info"><strong>{student.displayName}</strong><span>Логин: {student.login}</span><small>Регистрация: {new Date(student.registeredAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></div><div className="teacher-student-attempts"><strong>{student.attemptCount}</strong><span>попыток</span></div><button className="teacher-student-delete" type="button" onClick={() => deleteStudent(student)}>Удалить</button></article>)}</div>}
-      </main>}
-
-      {page === 'profile' && <main className="profile-page"><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>{user.role === 'teacher' ? 'Преподаватель' : 'Мой профиль'}</h1><section className="profile-card"><span className="profile-avatar">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><strong>{user.displayName}</strong><span>{user.login}</span><small>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'}</small></section>{user.role === 'student' && <button className="primary-button" onClick={() => setPage('history')}>История моих тестов <ArrowRight size={18}/></button>}<button className="secondary-button logout-button" onClick={logout}>Выйти из аккаунта</button></main>}
+        {teacherSection === 'attempts' && <TeacherAttemptList items={teacherAttempts} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
+        {teacherSection === 'students' && !selectedTeacherStudent && <div className="teacher-student-list">{teacherStudents.length === 0 ? <div className="empty-history"><strong>Пока нет зарегистрированных обучающихся</strong><p>Обучающиеся появятся здесь после создания аккаунта.</p></div> : teacherStudents.map(student => <article className="teacher-student-card" key={student.id}>
+          <button className="teacher-student-open" type="button" onClick={() => openTeacherStudent(student)}>
+            <span className="teacher-student-avatar">{student.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span>
+            <span className="teacher-student-info"><strong>{student.displayName}</strong><span>Логин: {student.login}</span><small>Регистрация: {new Date(student.registeredAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
+            <span className="teacher-student-attempts"><strong>{student.attemptCount}</strong><span>попыток</span></span>
+          </button>
+          <button className="teacher-student-delete" type="button" onClick={() => deleteStudent(student)}>Удалить</button>
+        </article>)}</div>}
+        {teacherSection === 'students' && selectedTeacherStudent && <section className="teacher-student-history">
+          <button className="secondary-button" type="button" onClick={closeTeacherStudent}><ArrowLeft size={16}/> Все обучающиеся</button>
+          {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList items={studentAttempts} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
+        </section>}
+      </main>}      {page === 'profile' && <main className="profile-page"><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>{user.role === 'teacher' ? 'Преподаватель' : 'Мой профиль'}</h1><section className="profile-card"><span className="profile-avatar">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><strong>{user.displayName}</strong><span>{user.login}</span><small>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'}</small></section>{user.role === 'student' && <button className="primary-button" onClick={() => setPage('history')}>История моих тестов <ArrowRight size={18}/></button>}<button className="secondary-button logout-button" onClick={logout}>Выйти из аккаунта</button></main>}
 
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
         <section className="setting-section"><div className="setting-title"><strong>Сколько вопросов?</strong><span>В теме {topic.questionCount ?? bank[topic.id]?.length ?? 0}</span></div><div className="segmented">{[10, 15, 20, 'all'].map(n => <button key={n} className={count === n ? 'active' : ''} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</button>)}</div>{count !== 'all' && Number(count) > (topic.questionCount ?? bank[topic.id]?.length ?? 0) && <p className="field-note">Для этой темы доступно {topic.questionCount ?? bank[topic.id]?.length ?? 0} вопросов</p>}</section>
         <section className="setting-section"><div className="setting-title"><strong>Когда показать ответы?</strong></div><div className="radio-list">{[{ value: 'each', title: 'После каждого вопроса', detail: 'Учись на ходу, пока тема свежа' }, { value: 'end', title: 'В конце теста', detail: 'Проверь себя в экзаменационном режиме' }].map(opt => <button key={opt.value} className={`radio-card ${feedbackMode === opt.value ? 'selected' : ''}`} onClick={() => setFeedbackMode(opt.value)}><span className="radio-dot"/><span><strong>{opt.title}</strong><small>{opt.detail}</small></span></button>)}</div></section>
-        <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? bank[topic.id]?.length ?? 0) : Math.min(Number(count), topic.questionCount ?? bank[topic.id]?.length ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || bank[topic.id]?.length || 0, topic.questionCount ?? bank[topic.id]?.length ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
+        <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? bank[topic.id]?.length ?? 0) : Math.min(Number(count), topic.questionCount ?? bank[topic.id]?.length ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || bank[topic.id]?.length || 0, topic.questionCount ?? bank[topic.id]?.length ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><p className="test-time-limit">На прохождение вопросов даётся 20 минут. Задание на память оценивается отдельно.</p><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
       </main>}
 
       {page === 'memorize' && memoryChallenge && <main className="memory-page"><div className="memory-heading"><div><span className="eyebrow muted">ЭТАП 1 ИЗ 3 · ТРЕНИРОВКА ПАМЯТИ</span><h1>Запомните лица и номера</h1><p>После теста нужно будет узнать их снова.</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div><section className="memory-panel"><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div><div className="memory-note">Показ завершится автоматически</div></section></main>}
-      {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><span className="question-badge">{current.type === 'multi' ? 'Несколько ответов' : current.type === 'text' ? 'Свой ответ' : 'Один ответ'}</span></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
+      {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{current.type === 'multi' ? 'Несколько ответов' : current.type === 'text' ? 'Свой ответ' : 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
         {(current.type === 'image' || current.imageUrl) && <div className="question-illustration">{current.imageUrl ? <img src={current.imageUrl} alt="Иллюстрация к вопросу"/> : <div className="book-illustration"><BookOpen size={91} strokeWidth={1.15}/><span>✦</span></div>}</div>}
         <h1 className="question-title">{current.q}</h1>{current.hint && <p className="question-hint">{current.hint}</p>}
         {current.type === 'text' ? <div className="answer-input-wrap"><input value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => e.key === 'Enter' && !checked && submitAnswer()} placeholder="Введите ответ" disabled={checked}/><small>Регистр букв не важен</small></div> : <div className="answer-options">{current.options.map((option, i) => { const chosen = selected.includes(i); const correct = current.answer.includes(i); const reveal = checked; return <button key={option} className={`answer-option ${chosen ? 'chosen' : ''} ${reveal && correct ? 'is-correct' : ''} ${reveal && chosen && !correct ? 'is-wrong' : ''}`} onClick={() => toggleOption(i)}><span className={`option-mark ${current.type === 'multi' ? 'checkbox' : ''}`}>{reveal && correct ? <Check size={16}/> : chosen ? <span/> : null}</span><span>{option}</span></button>; })}</div>}
@@ -313,7 +367,7 @@ function App() {
 
       {page === 'recall' && memoryChallenge && <main className="memory-page recall-page"><div className="recall-header"><span className="eyebrow muted">ЭТАП 3 ИЗ 3 · ПРОВЕРКА ПАМЯТИ</span><h1>Кого и что вы запомнили?</h1><p>Выберите ровно 5 лиц и 5 автомобильных номеров, которые показывались перед тестом.</p></div><section className="recall-section"><div className="memory-section-title"><h2>Лица</h2><span>{recallFaces.length} / 5</span></div><div className="recall-faces">{memoryChallenge.faces.map(face => <button key={face.id} className={['recall-face-card', recallFaces.includes(face.id) ? 'selected' : ''].join(' ')} onClick={() => toggleRecall('face', face.id)} aria-pressed={recallFaces.includes(face.id)}><FacePortrait face={face}/><span className="recall-check">{recallFaces.includes(face.id) ? <Check size={15}/> : null}</span></button>)}</div></section><section className="recall-section"><div className="memory-section-title"><h2>Автомобильные номера</h2><span>{recallPlates.length} / 5</span></div><div className="recall-plates">{memoryChallenge.plates.map(plate => { const [letters, region] = plate.value.split(' '); return <button key={plate.id} className={['plate-card','recall-plate',recallPlates.includes(plate.id) ? 'selected' : ''].join(' ')} onClick={() => toggleRecall('plate', plate.id)} aria-pressed={recallPlates.includes(plate.id)}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></button>; })}</div></section><div className="memory-submit"><span>Выбрано лиц: {recallFaces.length}/5 · номеров: {recallPlates.length}/5</span><button className="primary-button" onClick={submitMemoryRecall} disabled={recallFaces.length !== 5 || recallPlates.length !== 5}>Проверить память <ArrowRight size={18}/></button></div></main>}
       {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ОТДЕЛЬНЫЙ ЭТАП · ПАМЯТЬ</span><h1>Результат запоминания</h1><p className="result-subtitle">Лица и номера оценены отдельно</p><div className="memory-score-list"><article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article><article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article></div><div className="result-actions"><button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button><button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
-      {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p><div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions"><button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button><button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
+      {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p>{session.result.timeExpired && <p className="test-time-expired">Время вышло — тест завершён автоматически.</p>}<div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions"><button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button><button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
 
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong><p className="review-explanation">{item.question.explanation}</p></article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
@@ -324,8 +378,32 @@ function App() {
   </div>;
 }
 
+function TeacherAttemptList({ items, emptyTitle, emptyText }) {
+  if (!items.length) return <div className="empty-history"><strong>{emptyTitle}</strong><p>{emptyText}</p></div>;
+  return <div className="teacher-attempt-list">{items.map(item => {
+    const answers = parseAnswerDetails(item.answerDetails);
+    return <article className="teacher-attempt-card" key={item.id}>
+      <div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>
+      <div className="teacher-attempt-score"><b>{item.correctAnswers}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round(item.correctAnswers / item.totalQuestions * 100) : 0}%</strong></div>
+      {(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && <div className="teacher-memory-score">Память: лица {item.memoryFacesCorrect ?? '—'}/5 · номера {item.memoryPlatesCorrect ?? '—'}/5</div>}
+      {answers.length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{answers.map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ обучающегося: {answer.yourAnswer || 'Нет ответа'}</span>{!answer.isCorrect && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}
+    </article>;
+  })}</div>;
+}
+
 function normalize(value) { return String(value || '').trim().toLocaleLowerCase('ru').replace(/[.,!?;:]+$/g, '').replace(/ё/g, 'е'); }
 function sameSet(a, b) { return a.length === b.length && a.every(item => b.includes(item)); }
-function parseAnswerDetails(value) { try { const parsed = JSON.parse(value || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; } }
+function parseAnswerDetails(value) {
+  try {
+    const parsed = JSON.parse(value || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map(item => ({
+      question: item.question ?? item.Question ?? '',
+      yourAnswer: item.yourAnswer ?? item.YourAnswer ?? '',
+      correctAnswer: item.correctAnswer ?? item.CorrectAnswer ?? '',
+      isCorrect: item.isCorrect ?? item.IsCorrect ?? false,
+    }));
+  } catch { return []; }
+}
 
 createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);

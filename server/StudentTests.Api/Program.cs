@@ -384,7 +384,7 @@ app.MapPost("/api/attempts", async (CreateAttemptRequest request, AppDbContext d
         StudentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!),
         MemoryFacesCorrect = request.MemoryFacesCorrect,
         MemoryPlatesCorrect = request.MemoryPlatesCorrect,
-        AnswerDetails = JsonSerializer.Serialize(request.Answers ?? [])
+        AnswerDetails = JsonSerializer.Serialize(request.Answers ?? [], new JsonSerializerOptions(JsonSerializerDefaults.Web))
     };
     db.Attempts.Add(attempt);
     await db.SaveChangesAsync(ct);
@@ -405,6 +405,18 @@ app.MapGet("/api/teacher/attempts", async (AppDbContext db, CancellationToken ct
         .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
             x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
         .ToListAsync(ct))).RequireAuthorization("Teacher");
+
+app.MapGet("/api/teacher/students/{studentId}/attempts", async (string studentId, AppDbContext db, CancellationToken ct) =>
+{
+    if (!Guid.TryParse(studentId, out var id)) return Results.BadRequest(new { message = "Некорректный идентификатор обучающегося" });
+    if (!await db.Users.AnyAsync(user => user.Id == id && user.Role == "student", ct)) return Results.NotFound(new { message = "Обучающийся не найден" });
+    var attempts = await db.Attempts.AsNoTracking().Where(attempt => attempt.StudentId == id)
+        .OrderByDescending(attempt => attempt.CompletedAt).Take(500)
+        .Select(x => new TeacherAttemptDto(x.Id, x.Student!.DisplayName, x.Student!.Login,
+            x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
+        .ToListAsync(ct);
+    return Results.Ok(attempts);
+}).RequireAuthorization("Teacher");
 
 app.MapGet("/api/teacher/students", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(await db.Users.AsNoTracking().Where(x => x.Role == "student").OrderByDescending(x => x.CreatedAt)
