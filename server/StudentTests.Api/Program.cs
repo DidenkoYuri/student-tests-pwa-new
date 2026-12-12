@@ -29,6 +29,23 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
     options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     options.SlidingExpiration = true;
     options.ExpireTimeSpan = TimeSpan.FromDays(14);
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var claim = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(claim, out var userId))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            return;
+        }
+
+        var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+        if (!await db.Users.AnyAsync(user => user.Id == userId, context.HttpContext.RequestAborted))
+        {
+            context.RejectPrincipal();
+            await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+        }
+    };
     options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
     options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
 });
@@ -334,6 +351,20 @@ app.MapGet("/api/teacher/students", async (AppDbContext db, CancellationToken ct
         .Select(x => new TeacherStudentDto(x.Id.ToString(), x.DisplayName, x.Login, x.CreatedAt,
             db.Attempts.Count(attempt => attempt.StudentId == x.Id)))
         .ToListAsync(ct))).RequireAuthorization("Teacher");
+
+app.MapDelete("/api/teacher/students/{studentId}", async (string studentId, AppDbContext db, CancellationToken ct) =>
+{
+    if (!Guid.TryParse(studentId, out var id)) return Results.BadRequest(new { message = "Некорректный идентификатор студента" });
+    var student = await db.Users.SingleOrDefaultAsync(x => x.Id == id && x.Role == "student", ct);
+    if (student is null) return Results.NotFound(new { message = "Студент не найден" });
+
+    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+    var deletedAttempts = await db.Attempts.Where(attempt => attempt.StudentId == id).ExecuteDeleteAsync(ct);
+    db.Users.Remove(student);
+    await db.SaveChangesAsync(ct);
+    await transaction.CommitAsync(ct);
+    return Results.Ok(new { message = "Аккаунт и его попытки удалены", deletedAttempts });
+}).RequireAuthorization("Teacher");
 
 await SeedData.InitializeAsync(app);
 await AuthSetup.InitializeAsync(app);

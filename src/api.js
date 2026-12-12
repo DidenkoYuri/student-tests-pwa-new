@@ -24,6 +24,7 @@ export const api = {
   attempts: () => request('/attempts'),
   teacherAttempts: () => request('/teacher/attempts'),
   teacherStudents: () => request('/teacher/students'),
+  deleteTeacherStudent: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' }),
   adminTopics: () => request('/admin/topics'),
   updateTopic: (topicId, topic) => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'PUT', body: JSON.stringify(topic) }),
   archiveTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'DELETE' }),

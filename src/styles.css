@@ -105,4 +105,161 @@
 .template-download{display:flex;align-items:center;justify-content:space-between;margin:0 0 16px;padding:12px 14px;border:1px solid #D5DDE9;border-radius:12px;background:#F1F4F9;color:#283C5F;font-size:13px;font-weight:700;text-decoration:none}
 .auth-page{display:flex;flex-direction:column;align-items:stretch;justify-content:center;min-height:calc(100dvh - 76px);padding:28px 24px}.auth-page>.brand-mark{align-self:flex-start;margin-bottom:20px}.auth-page h1,.teacher-page h1,.profile-page h1{margin:8px 0;font:800 28px var(--serif);color:var(--ink)}.auth-intro{margin:0 0 21px;color:#718078;font-size:14px;line-height:1.55}.auth-form{display:flex;flex-direction:column;gap:14px}.auth-form label{display:flex;flex-direction:column;gap:7px;color:var(--ink);font-size:13px;font-weight:700}.auth-form input{width:100%;padding:13px;border:1px solid #E2E8F0;border-radius:12px;background:white;font:inherit}.auth-form .primary-button{position:static;margin-top:3px}.auth-message{margin:0;padding:10px 12px;border-radius:10px;background:#fff0ed;color:#a34132;font-size:13px}.auth-switch{margin:17px auto 0;border:0;background:none;color:var(--accent);font-size:13px;font-weight:700}.auth-teacher-note{margin-top:24px;color:#85918c;text-align:center;font-size:11px;line-height:1.5}.teacher-page,.profile-page{padding:24px 20px 34px;overflow:auto}.teacher-page .history-intro{margin:4px 0 14px}.teacher-actions{display:flex;gap:9px;margin:12px 0 17px}.teacher-actions .secondary-button{position:static;min-height:42px;padding:9px 12px;font-size:12px}.teacher-attempt-list{display:flex;flex-direction:column;gap:10px}.teacher-attempt-card{padding:13px;border:1px solid #e3ebe7;border-radius:14px;background:white}.teacher-attempt-head{display:flex;justify-content:space-between;gap:10px}.teacher-attempt-head>div{display:flex;flex-direction:column;gap:3px;min-width:0}.teacher-attempt-head strong{font:800 14px var(--serif);color:var(--ink)}.teacher-attempt-head span,.teacher-attempt-head time{color:#7b8982;font-size:10px;overflow-wrap:anywhere}.teacher-attempt-head time{text-align:right;white-space:nowrap}.teacher-attempt-score{display:flex;align-items:center;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid #EEF0F4}.teacher-attempt-score>b{font:800 19px var(--serif);color:var(--accent);white-space:nowrap}.teacher-attempt-score>b small{font-size:12px;color:#8b9892}.teacher-attempt-score>span{flex:1;color:#596b63;font-size:12px}.teacher-attempt-score>strong{font-size:13px;color:var(--ink)}.teacher-memory-score{margin-top:8px;color:#74837b;font-size:11px}.profile-card{display:flex;flex-direction:column;align-items:center;gap:7px;margin:23px 0;padding:24px 14px;border:1px solid #e3ebe7;border-radius:16px;background:#fbfdfc}.profile-avatar{display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:#E9EEF6;color:var(--accent);font:800 24px var(--serif)}.profile-card strong{margin-top:4px;font:800 18px var(--serif);color:var(--ink)}.profile-card>span:not(.profile-avatar),.profile-card small{color:#78877f;font-size:12px}.profile-page>.primary-button,.profile-page>.secondary-button{position:static;margin-top:12px}.logout-button{width:100%}.history-detail .memory-history{color:#455D82;font-size:10px}
 .teacher-section-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 16px;padding:4px;border-radius:12px;background:#F1F4F9}.teacher-section-tabs button{min-height:40px;border:0;border-radius:9px;background:transparent;color:#68778C;font:700 13px inherit;cursor:pointer}.teacher-section-tabs button.active{background:#fff;color:#283C5F;box-shadow:0 1px 5px #283c5f18}.teacher-section-tabs button span{display:inline-grid;place-items:center;min-width:20px;height:20px;margin-left:4px;padding:0 5px;border-radius:10px;background:#E9EEF6;color:#283C5F;font-size:11px}.teacher-student-list{display:flex;flex-direction:column;gap:9px}.teacher-student-card{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid #e3e8ef;border-radius:14px;background:#fff}.teacher-student-avatar{display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;border-radius:50%;background:#E9EEF6;color:#283C5F;font-size:16px;font-weight:800}.teacher-student-info{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}.teacher-student-info strong{overflow-wrap:anywhere;color:var(--ink);font:800 14px var(--serif)}.teacher-student-info span,.teacher-student-info small{color:#78877f;font-size:11px;overflow-wrap:anywhere}.teacher-student-attempts{display:flex;flex-direction:column;align-items:center;min-width:48px;color:#68778C}.teacher-student-attempts strong{color:#283C5F;font-size:17px}.teacher-student-attempts span{font-size:9px}.teacher-section-tabs button{font:inherit;font-size:13px;font-weight:700}
-.admin-tests-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}.admin-tests-actions .secondary-button,.admin-add-question{position:static;min-height:40px;padding:9px 12px;font-size:12px}.admin-test-list{display:flex;flex-direction:column;gap:9px}.admin-test-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #e3e8ef;border-radius:14px;background:#fff}.admin-test-card.archived{background:#f5f6f8;opacity:.78}.admin-test-card-copy{display:flex;flex-direction:column;gap:4px;min-width:0}.admin-test-card-copy strong{color:var(--ink);font:800 15px var(--serif);overflow-wrap:anywhere}.admin-test-card-copy span,.admin-test-card-copy small{color:#78877f;font-size:11px;overflow-wrap:anywhere}.admin-test-card-copy small{color:#986044}.admin-test-card-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.admin-test-card-actions .text-button{display:inline-flex;align-items:center;gap:5px;font-size:12px}.admin-delete-button{position:static;width:36px;height:36px;color:#a34132}.admin-test-editor{display:flex;flex-direction:column;gap:13px;margin-top:12px}.admin-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.admin-editor-heading h2{margin:4px 0 0;color:var(--ink);font:800 20px var(--serif)}.admin-label textarea,.admin-label select{width:100%;padding:11px 12px;border:1px solid #dfe5ed;border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:13px;resize:vertical}.admin-label small{color:#78877f;font-size:10px;font-weight:400;line-height:1.4}.admin-editor-questions{display:flex;flex-direction:column;gap:10px}.admin-editor-questions>h3{margin:4px 0;color:var(--ink);font:800 17px var(--serif)}.admin-question-editor{display:flex;flex-direction:column;gap:11px;min-width:0;margin:0;padding:13px;border:1px solid #dfe5ed;border-radius:14px;background:#fafbfd}.admin-question-heading{display:flex;align-items:center;justify-content:space-between;color:#283C5F}.admin-question-heading .icon-button{position:static;width:34px;height:34px;color:#a34132}.admin-test-editor .admin-add-question{align-self:flex-start}.admin-save-button{position:static;margin-top:4px}.admin-test-editor .text-button{position:static}
+.admin-tests-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}.admin-tests-actions .secondary-button,.admin-add-question{position:static;min-height:40px;padding:9px 12px;font-size:12px}.admin-test-list{display:flex;flex-direction:column;gap:9px}.admin-test-card{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px;border:1px solid #e3e8ef;border-radius:14px;background:#fff}.admin-test-card.archived{background:#f5f6f8;opacity:.78}.admin-test-card-copy{display:flex;flex-direction:column;gap:4px;min-width:0}.admin-test-card-copy strong{color:var(--ink);font:800 15px var(--serif);overflow-wrap:anywhere}.admin-test-card-copy span,.admin-test-card-copy small{color:#78877f;font-size:11px;overflow-wrap:anywhere}.admin-test-card-copy small{color:#986044}.admin-test-card-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}.admin-test-card-actions .text-button{display:inline-flex;align-items:center;gap:5px;font-size:12px}.admin-delete-button{position:static;width:36px;height:36px;color:#a34132}.admin-test-editor{display:flex;flex-direction:column;gap:13px;margin-top:12px}.admin-editor-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}.admin-editor-heading h2{margin:4px 0 0;color:var(--ink);font:800 20px var(--serif)}.admin-label textarea,.admin-label select{width:100%;padding:11px 12px;border:1px solid #dfe5ed;border-radius:11px;background:#fff;color:var(--ink);font:inherit;font-size:13px;resize:vertical}.admin-label small{color:#78877f;font-size:10px;font-weight:400;line-height:1.4}.admin-editor-questions{display:flex;flex-direction:column;gap:10px}.admin-editor-questions>h3{margin:4px 0;color:var(--ink);font:800 17px var(--serif)}.admin-question-editor{display:flex;flex-direction:column;gap:11px;min-width:0;margin:0;padding:13px;border:1px solid #dfe5ed;border-radius:14px;background:#fafbfd}.admin-question-heading{display:flex;align-items:center;justify-content:space-between;color:#283C5F}.admin-question-heading .icon-button{position:static;width:34px;height:34px;color:#a34132}.admin-test-editor .admin-add-question{align-self:flex-start}.admin-save-button{position:static;margin-top:4px}.admin-test-editor .text-button{position:static}.teacher-student-delete{flex-shrink:0;padding:8px 10px;border:1px solid #e8c9c4;border-radius:9px;background:#fff;color:#a34132;font:700 11px inherit;cursor:pointer}.teacher-student-delete:disabled{opacity:.5}
+.teacher-student-delete{font-family:inherit}
+.teacher-student-delete{font-size:11px;font-weight:700}
+
+.desktop-sidebar{display:none}
+@media (min-width: 1024px){
+  .app-shell{min-height:100dvh;padding:24px;align-items:stretch;background:radial-gradient(ellipse at 50% 0%,#E9EEF6 0,transparent 52%),#f4f7f6}
+  .app-frame{display:grid;grid-template-columns:248px minmax(0,1fr);grid-template-rows:76px minmax(0,1fr);width:min(100%,1520px);height:calc(100dvh - 48px);min-height:640px;max-height:1100px;border-radius:26px}
+  .topbar{grid-column:1/-1;grid-row:1;height:76px;padding:0 32px}
+  .topbar .back-button{display:none}
+  .brand{font-size:18px;gap:11px}
+  .brand-mark{width:36px;height:36px;border-radius:11px}
+  .profile-button{width:40px;height:40px;font-size:14px}
+  .desktop-sidebar{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:7px;min-height:0;padding:27px 16px 18px;border-right:1px solid #E9EDF3;background:#FBFCFE}
+  .desktop-sidebar-label{margin:0 10px 12px;color:#8A97A6;font-size:10px;font-weight:800;letter-spacing:1px}
+  .desktop-sidebar-link{display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:11px;background:transparent;color:#65748A;text-align:left;font-size:13px;font-weight:650;transition:background .15s,color .15s}
+  .desktop-sidebar-link:hover{background:#F0F3F8;color:#283C5F}
+  .desktop-sidebar-link.active{background:#E9EEF6;color:#283C5F}
+  .desktop-sidebar-link.active svg{stroke-width:2.4}
+  .desktop-sidebar-account{display:flex;align-items:center;gap:11px;margin-top:auto;padding:14px 8px 3px;border-top:1px solid #E8ECF2}
+  .desktop-sidebar-account>span{display:grid;place-items:center;width:38px;height:38px;flex-shrink:0;border-radius:50%;background:#E9EEF6;color:#283C5F;font-weight:800}
+  .desktop-sidebar-account>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .desktop-sidebar-account strong{overflow:hidden;color:#283C5F;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+  .desktop-sidebar-account small{color:#8793A2;font-size:10px}
+  .app-frame>main{grid-column:2;grid-row:2;width:100%;min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+  .app-frame>.auth-page{grid-column:1/-1;grid-row:2;justify-self:center;align-self:center;width:min(100%,560px);min-height:0;margin:auto;padding:48px 56px}
+  .auth-page h1{font-size:36px}
+  .auth-intro{font-size:15px}
+  .auth-form{gap:17px}
+  .auth-form label{font-size:14px}
+  .auth-form input{padding:15px 16px;font-size:15px}
+  .auth-form .primary-button{width:100%;height:54px}
+  .auth-switch{font-size:14px}
+  .home-page{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-content:start;gap:0 22px;padding:40px clamp(34px,4vw,70px) 48px}
+  .welcome-card,.home-page>.feedback-card,.section-heading,.topic-list,.continue-card{grid-column:1/-1}
+  .welcome-card{min-height:250px;padding:36px 40px;border-radius:24px}
+  .welcome-card h1{font-size:40px;line-height:1.13}
+  .welcome-card p{font-size:14px;line-height:1.6}
+  .welcome-art{width:190px;height:190px;right:36px;bottom:22px;transform:scale(1.1)}
+  .section-heading{margin:38px 0 17px}
+  .section-heading h2{font-size:25px}
+  .eyebrow{font-size:10px}
+  .topic-count{font-size:12px}
+  .topic-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .topic-card{min-height:94px;padding:16px 17px;border-radius:17px;gap:14px}
+  .topic-icon{width:48px;height:48px}
+  .topic-copy strong{font-size:15px}
+  .topic-copy small{font-size:11px}
+  .topic-meta small{font-size:10px}
+  .continue-card{min-height:76px;margin-top:22px;padding:16px 18px;border:1px solid #EDF0F4}
+  .continue-card strong{font-size:13px}
+  .continue-card p{font-size:11px}
+  .continue-icon{width:40px;height:40px}
+  .continue-card>button{width:36px;height:36px}
+  .setup-page{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;gap:0 26px;width:min(100%,1120px);margin:0 auto;padding:42px clamp(38px,5vw,76px) 48px}
+  .page-kicker,.setup-page h1,.setup-intro,.selected-topic,.setup-summary{grid-column:1/-1}
+  .setup-page h1{margin-top:24px;font-size:36px;line-height:1.2}
+  .setup-intro{margin:8px 0 24px;font-size:15px}
+  .selected-topic{padding:18px 20px;border-radius:18px}
+  .selected-topic strong{font-size:15px}
+  .selected-topic small{font-size:10px}
+  .setting-section{margin-top:28px}
+  .setting-title strong{font-size:16px}
+  .setting-title span{font-size:11px}
+  .segmented{gap:9px}
+  .segmented button{height:48px;font-size:14px}
+  .radio-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .radio-card{min-height:67px;padding:14px;font-size:14px}
+  .radio-card strong{font-size:13px}
+  .radio-card small{font-size:11px}
+  .setup-summary{padding:25px 0 17px;font-size:11px}
+  .setup-page>.primary-button{grid-column:2;justify-self:end;width:min(100%,340px);height:56px;font-size:15px}
+  .quiz-page{width:min(100%,1160px);margin:0 auto;padding:42px clamp(40px,5vw,84px) 48px}
+  .quiz-top .eyebrow{font-size:10px}
+  .quiz-top>div>strong{font-size:14px}
+  .question-badge{padding:8px 12px;font-size:11px}
+  .progress-track{height:7px;margin:20px 0 34px}
+  .question-title{max-width:1000px;margin-bottom:12px;font-size:clamp(32px,3vw,43px);line-height:1.23}
+  .question-hint{font-size:15px}
+  .question-illustration{margin:6px auto 22px}
+  .question-illustration img{max-height:360px}
+  .answer-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:24px}
+  .answer-option{min-height:74px;padding:16px 18px;border-radius:15px;font-size:15px;line-height:1.45}
+  .option-mark{width:21px;height:21px;flex:0 0 21px}
+  .feedback-card{margin-top:20px;padding:17px 19px}
+  .quiz-bottom{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:32px}
+  .quiz-bottom .primary-button{width:auto;min-width:220px;height:56px;padding:0 30px;font-size:15px}
+  .quiet-note,.end-mode-note{font-size:12px}
+  .result-page,.review-page,.history-page{width:min(100%,1120px);margin:0 auto;padding:42px clamp(38px,5vw,76px) 48px}
+  .result-page h1,.review-page h1,.history-page h1{font-size:38px}
+  .history-page .history-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .history-card{min-height:90px;padding:17px}
+  .history-detail strong{font-size:15px}
+  .history-page .history-cta{max-width:340px;margin:26px auto 0}
+  .teacher-page{width:min(100%,1280px);margin:0 auto;padding:38px clamp(34px,4vw,66px) 48px}
+  .teacher-page h1,.profile-page h1{font-size:36px}
+  .teacher-page .history-intro{font-size:14px}
+  .teacher-actions{flex-wrap:wrap;gap:11px;margin:20px 0 22px}
+  .teacher-actions .secondary-button{min-height:46px;padding:11px 16px;font-size:13px}
+  .teacher-section-tabs{max-width:500px;margin-bottom:20px}
+  .teacher-section-tabs button{min-height:46px;font-size:14px}
+  .teacher-attempt-list,.teacher-student-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+  .teacher-attempt-card,.teacher-student-card{padding:16px;border-radius:16px}
+  .teacher-attempt-head strong,.teacher-student-info strong{font-size:15px}
+  .teacher-attempt-head span,.teacher-attempt-head time,.teacher-student-info span,.teacher-student-info small{font-size:11px}
+  .teacher-attempt-score>span{font-size:14px}
+  .teacher-memory-score{font-size:12px}
+  .teacher-answer-details{font-size:13px}
+  .teacher-student-attempts strong{font-size:20px}
+  .teacher-student-delete{padding:9px 12px;font-size:12px}
+  .admin-page{width:min(100%,1160px);margin:0 auto;padding:38px clamp(34px,4vw,66px) 48px}
+  .admin-page h1{font-size:36px}
+  .admin-intro{font-size:15px}
+  .admin-tests-actions{gap:11px;margin:20px 0 22px}
+  .admin-tests-actions .secondary-button{min-height:46px;padding:11px 16px;font-size:13px}
+  .admin-test-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .admin-test-card{min-height:92px;padding:17px;border-radius:16px}
+  .admin-test-card-copy strong{font-size:17px}
+  .admin-test-card-copy span,.admin-test-card-copy small{font-size:12px}
+  .admin-test-editor{max-width:980px;gap:17px;margin:22px auto 0}
+  .admin-test-editor .admin-label{font-size:14px}
+  .admin-test-editor .admin-label input,.admin-test-editor .admin-label textarea,.admin-test-editor .admin-label select{padding:13px 15px;font-size:14px}
+  .admin-question-editor{padding:18px 20px;border-radius:17px}
+  .admin-editor-questions>h3{font-size:20px}
+  .admin-add-question{min-height:46px!important;font-size:13px!important}
+  .admin-save-button{width:min(100%,340px);height:56px;margin-left:auto;font-size:15px}
+  .admin-format{margin-top:34px;padding-top:24px}
+  .admin-format h2{font-size:21px}
+  .admin-format p{font-size:14px}
+  .admin-upload{padding:30px;font-size:15px}
+  .admin-warning,.admin-status{padding:15px 17px;font-size:13px}
+  .profile-page{width:min(100%,820px);margin:0 auto;padding:42px 56px 50px}
+  .profile-card{padding:34px 20px;border-radius:20px}
+  .profile-avatar{width:72px;height:72px;font-size:30px}
+  .profile-card strong{font-size:21px}
+  .profile-card>span:not(.profile-avatar),.profile-card small{font-size:14px}
+  .logout-button{max-width:360px}
+  .memory-page,.recall-page{width:min(100%,1200px);margin:0 auto;padding:34px 48px 44px}
+  .memory-heading h1,.recall-header h1{font-size:34px}
+  .memory-heading p,.recall-header p{font-size:15px}
+  .memory-panel,.recall-section{padding:24px 28px;border-radius:20px}
+  .memorize-faces{gap:14px}
+  .memory-face-card{max-width:220px}
+  .memory-section-title h2{font-size:21px}
+  .memorize-plates{gap:12px}
+  .memory-note{font-size:14px}
+  .recall-faces{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}
+  .recall-plates{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+  .memory-submit{position:static;margin:24px 0 0;padding:0;background:transparent}
+  .memory-submit .primary-button{width:min(100%,360px);height:56px;margin-left:auto;font-size:15px}
+  .result-actions{gap:16px}
+  .bottom-nav{display:none}
+}
+@media (min-width: 1400px){
+  .topic-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .teacher-attempt-list{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .teacher-student-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
