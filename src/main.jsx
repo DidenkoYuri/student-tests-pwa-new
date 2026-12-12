@@ -147,7 +147,7 @@ function App() {
         ? await api.register({ displayName: authName, login: authLogin, password: authPassword })
         : await api.login({ login: authLogin, password: authPassword });
       setUser(account); setPage(account.role === 'teacher' ? 'teacher' : 'home'); setAuthPassword('');
-    } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
+    } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : error.message.startsWith('Проверьте имя и логин') ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
     finally { setAuthBusy(false); }
   }
   async function deleteStudent(student) {

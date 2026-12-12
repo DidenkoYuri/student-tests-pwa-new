@@ -80,7 +80,8 @@ app.MapPost("/api/auth/register", async (RegisterRequest request, AppDbContext d
 {
     var login = request.Login.Trim().ToLowerInvariant();
     var name = request.DisplayName.Trim();
-    var minimumPasswordLength = app.Environment.IsDevelopment() ? 4 : 8;
+    // Keep student password requirements the same locally and in production.
+    var minimumPasswordLength = 4;
     if (name.Length is < 2 or > 120 || login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+-]+$") || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
         return Results.BadRequest(new { message = $"Проверьте имя и логин (3–80 букв, цифр или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
     if (await db.Users.AnyAsync(x => x.Login == login || x.Email == login, ct)) return Results.Conflict(new { message = "Такой логин уже занят" });
