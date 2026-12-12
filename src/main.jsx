@@ -67,7 +67,7 @@ function App() {
   const [checked, setChecked] = useState(false);
   const [answers, setAnswers] = useState([]);
   const [memoryChallenge, setMemoryChallenge] = useState(null);
-  const [memorySeconds, setMemorySeconds] = useState(120);
+  const [memorySeconds, setMemorySeconds] = useState(15);
   const [recallFaces, setRecallFaces] = useState([]);
   const [recallPlates, setRecallPlates] = useState([]);
   const [importFile, setImportFile] = useState(null);
