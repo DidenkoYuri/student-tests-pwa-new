@@ -38,6 +38,8 @@ const bank = {
   ],
 };
 
+const MEMORY_DISPLAY_SECONDS = 15;
+
 function App() {
   const [page, setPage] = useState('home');
   const [user, setUser] = useState(null);
@@ -67,7 +69,7 @@ function App() {
   const [checked, setChecked] = useState(false);
   const [answers, setAnswers] = useState([]);
   const [memoryChallenge, setMemoryChallenge] = useState(null);
-  const [memorySeconds, setMemorySeconds] = useState(15);
+  const [memorySeconds, setMemorySeconds] = useState(MEMORY_DISPLAY_SECONDS);
   const [recallFaces, setRecallFaces] = useState([]);
   const [recallPlates, setRecallPlates] = useState([]);
   const [importFile, setImportFile] = useState(null);
@@ -140,7 +142,7 @@ function App() {
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
     setSession({ topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
     const memoryPool = await api.memory().catch(() => null);
-    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(120); setRecallFaces([]); setRecallPlates([]);
+    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]);
     setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
   }
   async function submitAuth(event) {
@@ -182,7 +184,11 @@ function App() {
     }
     setSession(s => ({ ...s, index: s.index + 1 })); setSelected([]); setTyped(''); setChecked(false);
   }
-  function toggleOption(index) { if (checked) return; setSelected(prev => prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]); }
+  function toggleOption(index) {
+    if (checked) return;
+    if (current.type !== 'multi') { setSelected([index]); return; }
+    setSelected(prev => prev.includes(index) ? prev.filter(i => i !== index) : [...prev, index]);
+  }
   function toggleRecall(kind, id) {
     const setter = kind === 'face' ? setRecallFaces : setRecallPlates;
     setter(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 5 ? [...current, id] : current);
