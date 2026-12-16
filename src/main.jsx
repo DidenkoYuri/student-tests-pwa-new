@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, GraduationCap, History, Home, RotateCcw, Scale, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
@@ -11,6 +11,11 @@ const topics = [
   { id: 'criminal', title: 'Уголовный кодекс', icon: Scale, color: 'mint', description: 'Преступление, вина и уголовная ответственность' },
   { id: 'civil', title: 'Гражданское право', icon: BookOpen, color: 'lavender', description: 'Сделки, обязательства и собственность' },
   { id: 'admin', title: 'Административное право', icon: CircleHelp, color: 'peach', description: 'Правонарушения и ответственность' },
+];
+
+const mobileDownloads = [
+  { platform: 'Android', description: 'Установка приложения из APK', url: import.meta.env.VITE_ANDROID_DOWNLOAD_URL?.trim() },
+  { platform: 'iOS', description: 'Приложение для iPhone', url: import.meta.env.VITE_IOS_DOWNLOAD_URL?.trim() },
 ];
 
 const bank = {
@@ -288,11 +293,12 @@ function App() {
       <header className="topbar">
         {user && !['home','teacher'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(user.role === 'teacher' ? 'teacher' : 'home')} aria-label="Назад"><ArrowLeft size={21}/></button>}
         <a className="brand" href="#home" onClick={e => { e.preventDefault(); backToHome(); }}><span className="brand-mark"><GraduationCap size={19}/></span><span>практика</span></a>
+        {authChecked && <button className={`mobile-header-link ${!user ? 'guest-link' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={17}/> <span>Приложение</span></button>}
         {user && <button className="profile-button" onClick={() => setPage('profile')} aria-label="Личный кабинет">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</button>}
       </header>
 
       {!authChecked && <main className="auth-page"><span className="brand-mark"><GraduationCap size={20}/></span><p>Проверяем вход…</p></main>}
-      {authChecked && !user && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Ваше имя<input autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} required minLength={2} maxLength={120} placeholder="Имя Фамилия"/></label>}<label>Логин<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Например, преподаватель"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
+      {authChecked && !user && page !== 'mobile' && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Ваше имя<input autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} required minLength={2} maxLength={120} placeholder="Имя Фамилия"/></label>}<label>Логин<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Например, преподаватель"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
 
       {authChecked && user && <>
       <aside className="desktop-sidebar">
@@ -307,8 +313,10 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'history' ? 'active' : ''}`} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button>
           <button className={`desktop-sidebar-link ${page === 'profile' ? 'active' : ''}`} onClick={() => setPage('profile')}><GraduationCap size={19}/><span>Профиль</span></button>
         </>}
+        <button className={`desktop-sidebar-link ${page === 'mobile' ? 'active' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={19}/><span>Мобильное приложение</span></button>
         <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'}</small></div></div>
       </aside>
+      {page === 'mobile' && <MobileDownloads/>}
       {page === 'home' && <main className="home-page">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
@@ -374,8 +382,25 @@ function App() {
       {page === 'home' && <nav className="bottom-nav"><button className={tab === 'tests' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><GraduationCap size={20}/><span>Тесты</span></button><button className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button></nav>}
       {page === 'history' && <main className="history-page"><span className="eyebrow muted">ТВОЙ ПРОГРЕСС</span><h1>История тестов</h1><p className="history-intro">Каждая попытка приближает к цели.</p><div className="history-list">{history.length === 0 ? <div className="empty-history"><span><History size={25}/></span><strong>Пока здесь тихо</strong><p>Заверши первый тест — и результаты появятся здесь.</p><button className="text-button" onClick={() => { setTab('tests'); setPage('home'); }}>Выбрать тему <ArrowRight size={16}/></button></div> : history.map((entry, i) => { const item = topicList.find(t => t.id === entry.topic) || topics.find(t => t.id === entry.topic) || topics[0]; const Icon = item.icon || BookOpen; return <article className="history-card" key={entry.id || i}><span className={`history-topic-icon ${item.color || 'mint'}`}><Icon size={19}/></span><div className="history-detail"><strong>{item.title}</strong><span>{entry.date} · {entry.count} вопросов</span><small>{entry.mode}</small></div><div className="history-score"><strong>{entry.correct}<small>/{entry.count}</small></strong><span>верно</span></div></article>; })}</div>{history.length > 0 && <button className="history-cta" onClick={() => { setTab('tests'); setPage('home'); }}>Пройти новый тест <ArrowRight size={17}/></button>}</main>}
       </>}
+      {authChecked && !user && page === 'mobile' && <MobileDownloads/>}
     </div>
   </div>;
+}
+
+function MobileDownloads() {
+  return <main className="mobile-download-page">
+    <span className="eyebrow muted">ПРАКТИКА НА ТЕЛЕФОНЕ</span>
+    <h1>Мобильное приложение</h1>
+    <p>Выберите версию для своего телефона.</p>
+    <div className="mobile-download-list">{mobileDownloads.map(({ platform, description, url }) => {
+      const available = Boolean(url && /^https:\/\//i.test(url));
+      return <section className="mobile-download-card" key={platform}>
+        <span className="mobile-download-icon"><Smartphone size={24}/></span>
+        <div><h2>{platform}</h2><p>{description}</p></div>
+        {available ? <a className="mobile-download-action" href={url}><Download size={17}/> Скачать</a> : <span className="mobile-download-pending">Скоро</span>}
+      </section>;
+    })}</div>
+  </main>;
 }
 
 function TeacherAttemptList({ items, emptyTitle, emptyText }) {

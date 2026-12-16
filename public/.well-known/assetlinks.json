@@ -1,0 +1,13 @@
+[
+  {
+    "relation": ["delegate_permission/common.get_login_creds"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "ru.profpractica.mobile",
+      "sha256_cert_fingerprints": [
+        "53:67:16:7E:FD:5B:22:33:53:BB:70:E4:A4:B2:F1:87:9D:0B:BB:B4:EA:6A:18:24:35:DA:54:B9:64:B5:D8:D9",
+        "EE:55:D6:FE:64:F5:BB:A4:F9:33:B9:48:84:8D:0B:DD:A3:14:8C:8E:CB:D1:96:E2:73:4D:31:CF:88:FD:3F:BF"
+      ]
+    }
+  }
+]

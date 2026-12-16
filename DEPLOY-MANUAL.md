@@ -1,5 +1,57 @@
 # Ручная публикация на VPS
 
+## Ссылки на мобильное приложение
+
+Перед сборкой укажите адреса загрузки в локальном `.env.local` в корне проекта.
+
+```text
+VITE_ANDROID_DOWNLOAD_URL=https://profpractica.ru/downloads/app.apk
+VITE_IOS_DOWNLOAD_URL=
+```
+
+Это пример адреса APK. Укажите фактический HTTPS-адрес файла после его размещения. Пустая ссылка отображается как «Скоро». Для iOS укажите ссылку на доступную установку, когда она появится. Затем выполните `npm run build` и опубликуйте `dist` обычным способом. APK нужно разместить по указанному адресу отдельно.
+
+## Android Autofill
+
+Файл `public/.well-known/assetlinks.json` содержит пакет Android и SHA-256 сертификата подписи APK. При смене ключа подписи обновите отпечаток. Для выдачи файла добавьте в HTTPS-блок Nginx точный маршрут.
+
+```nginx
+location = /.well-known/assetlinks.json {
+    default_type application/json;
+    try_files $uri =404;
+}
+```
+
+После сборки передайте файл на VPS из PowerShell.
+
+```powershell
+scp .\dist\.well-known\assetlinks.json root@179.66.185.66:/var/www/student-tests-pwa-new/.well-known/
+```
+
+На VPS выполните `nginx -t && systemctl reload nginx`, затем `curl -i https://profpractica.ru/.well-known/assetlinks.json`. Ожидается HTTP 200 и JSON.
+
+## AASA для iOS
+
+Файл `public/.well-known/apple-app-site-association` копируется Vite в `dist/.well-known/`. Пока список `webcredentials.apps` пуст. Для подключения iOS добавьте туда идентификатор приложения в формате `AppIDPrefix.BundleID`, полученный от разработчика iOS. В приложении нужен Associated Domains `webcredentials:profpractica.ru`.
+
+При ручной отправке сборки убедитесь, что скрытая папка `.well-known` тоже передана. Например, из корня проекта в PowerShell:
+
+```powershell
+ssh root@179.66.185.66 "mkdir -p /var/www/student-tests-pwa-new/.well-known"
+scp .\dist\.well-known\apple-app-site-association root@179.66.185.66:/var/www/student-tests-pwa-new/.well-known/
+```
+
+В HTTPS-блок Nginx для `profpractica.ru` добавьте точный location, чтобы общий запрет доступа к скрытым файлам не мешал выдаче AASA.
+
+```nginx
+location = /.well-known/apple-app-site-association {
+    default_type application/json;
+    try_files $uri =404;
+}
+```
+
+После изменения конфигурации выполните на VPS `nginx -t && systemctl reload nginx`. Проверьте выдачу командой `curl -i https://profpractica.ru/.well-known/apple-app-site-association`. Ожидается HTTP 200 и JSON.
+
 Исходники остаются на компьютере и в GitHub. На VPS передаются только `dist`, Docker-образ API и `compose.production.yml`.
 
 ## Домен
