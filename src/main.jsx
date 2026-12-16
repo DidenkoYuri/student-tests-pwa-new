@@ -384,11 +384,27 @@ function App() {
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong><p className="review-explanation">{item.question.explanation}</p></article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
       {page === 'home' && <nav className="bottom-nav"><button className={tab === 'tests' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><GraduationCap size={20}/><span>Тесты</span></button><button className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button></nav>}
-      {page === 'history' && <main className="history-page"><span className="eyebrow muted">ТВОЙ ПРОГРЕСС</span><h1>История тестов</h1><p className="history-intro">Каждая попытка приближает к цели.</p><div className="history-list">{history.length === 0 ? <div className="empty-history"><span><History size={25}/></span><strong>Пока здесь тихо</strong><p>Заверши первый тест — и результаты появятся здесь.</p><button className="text-button" onClick={() => { setTab('tests'); setPage('home'); }}>Выбрать тему <ArrowRight size={16}/></button></div> : history.map((entry, i) => { const item = topicList.find(t => t.id === entry.topic) || topics.find(t => t.id === entry.topic) || topics[0]; const Icon = item.icon || BookOpen; return <article className="history-card" key={entry.id || i}><span className={`history-topic-icon ${item.color || 'mint'}`}><Icon size={19}/></span><div className="history-detail"><strong>{item.title}</strong><span>{entry.date} · {entry.count} вопросов</span><small>{entry.mode}</small></div><div className="history-score"><strong>{entry.correct}<small>/{entry.count}</small></strong><span>верно</span></div></article>; })}</div>{history.length > 0 && <button className="history-cta" onClick={() => { setTab('tests'); setPage('home'); }}>Пройти новый тест <ArrowRight size={17}/></button>}</main>}
+      {page === 'history' && <HistoryPage history={history} topics={topicList} onStart={() => { setTab('tests'); setPage('home'); }}/>}
       </>}
       {authChecked && !user && page === 'mobile' && <MobileDownloads/>}
     </div>
   </div>;
+}
+
+function HistoryPage({ history, topics, onStart }) {
+  return <main className="history-page history-layout">
+    <div className="profile-breadcrumb"><span>История</span><span>Личный кабинет</span></div>
+    <h1>История</h1>
+    {history.length ? <div className="history-table-wrap"><table className="history-table">
+      <thead><tr><th>Дата</th><th>Тема</th><th>Режим</th><th>Результат</th></tr></thead>
+      <tbody>{history.map((entry, index) => {
+        const topic = topics.find(item => item.id === entry.topic) || { title: entry.topic };
+        const percent = entry.count ? Math.round(entry.correct / entry.count * 100) : 0;
+        return <tr key={entry.id || index}><td>{entry.date}</td><td><strong>{topic.title}</strong></td><td>{entry.mode}</td><td><strong className="history-percent">{percent}%</strong></td></tr>;
+      })}</tbody>
+    </table></div> : <div className="empty-history"><span><History size={25}/></span><strong>История пока пуста</strong><p>Завершите первый тест, и результат появится здесь.</p><button className="text-button" onClick={onStart}>Выбрать тему <ArrowRight size={16}/></button></div>}
+    {history.length > 0 && <button className="history-cta" onClick={onStart}>Пройти новый тест <ArrowRight size={17}/></button>}
+  </main>;
 }
 
 function ProfilePage({ user, history, topics, theme, onThemeChange, textSize, onTextSizeChange, onLogout, onHistory }) {
