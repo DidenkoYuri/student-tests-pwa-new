@@ -85,6 +85,7 @@ function App() {
   const [testSeconds, setTestSeconds] = useState(TEST_DURATION_SECONDS);
   const [recallFaces, setRecallFaces] = useState([]);
   const [recallPlates, setRecallPlates] = useState([]);
+  const [recallStep, setRecallStep] = useState('faces');
   const [importFile, setImportFile] = useState(null);
   const [importStatus, setImportStatus] = useState('');
   const [importBusy, setImportBusy] = useState(false);
@@ -180,7 +181,7 @@ function App() {
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
     setSession({ topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
     const memoryPool = await api.memory().catch(() => null);
-    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]);
+    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
     setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
   }
   async function submitAuth(event) {
@@ -312,7 +313,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'adminTests' ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Управление тестами</span></button>
           <button className={`desktop-sidebar-link ${page === 'admin' ? 'active' : ''}`} onClick={() => setPage('admin')}><Upload size={19}/><span>Загрузка тестов</span></button>
         </> : <>
-          <button className={`desktop-sidebar-link ${page === 'home' ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
+          <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'history' ? 'active' : ''}`} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button>
           <button className={`desktop-sidebar-link ${page === 'profile' ? 'active' : ''}`} onClick={() => setPage('profile')}><GraduationCap size={19}/><span>Профиль</span></button>
         </>}
@@ -377,7 +378,7 @@ function App() {
         <div className="quiz-bottom">{session.mode === 'each' && !checked && <><span className="quiet-note">Не торопись — ты справишься</span><button className="primary-button" onClick={submitAnswer} disabled={current.type === 'text' ? !typed.trim() : !selected.length}>Подтвердить <ArrowRight size={19}/></button></>}{session.mode === 'each' && checked ? <button className="primary-button" onClick={() => goNext()}>{session.index + 1 === questions.length ? 'К результатам' : 'Дальше'} <ArrowRight size={19}/></button> : session.mode === 'end' ? <><div className="end-mode-note">Ответ можно будет посмотреть после теста</div><button className="primary-button" onClick={submitAnswer} disabled={current.type === 'text' ? !typed.trim() : !selected.length}>{session.index + 1 === questions.length ? 'Завершить тест' : 'Подтвердить'} <ArrowRight size={19}/></button></> : null}</div>
       </main>}
 
-      {page === 'recall' && memoryChallenge && <main className="memory-page recall-page"><div className="recall-header"><span className="eyebrow muted">ЭТАП 3 ИЗ 3 · ПРОВЕРКА ПАМЯТИ</span><h1>Кого и что вы запомнили?</h1><p>Выберите ровно 5 лиц и 5 автомобильных номеров, которые показывались перед тестом.</p></div><section className="recall-section"><div className="memory-section-title"><h2>Лица</h2><span>{recallFaces.length} / 5</span></div><div className="recall-faces">{memoryChallenge.faces.map(face => <button key={face.id} className={['recall-face-card', recallFaces.includes(face.id) ? 'selected' : ''].join(' ')} onClick={() => toggleRecall('face', face.id)} aria-pressed={recallFaces.includes(face.id)}><FacePortrait face={face}/><span className="recall-check">{recallFaces.includes(face.id) ? <Check size={15}/> : null}</span></button>)}</div></section><section className="recall-section"><div className="memory-section-title"><h2>Автомобильные номера</h2><span>{recallPlates.length} / 5</span></div><div className="recall-plates">{memoryChallenge.plates.map(plate => { const [letters, region] = plate.value.split(' '); return <button key={plate.id} className={['plate-card','recall-plate',recallPlates.includes(plate.id) ? 'selected' : ''].join(' ')} onClick={() => toggleRecall('plate', plate.id)} aria-pressed={recallPlates.includes(plate.id)}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></button>; })}</div></section><div className="memory-submit"><span>Выбрано лиц: {recallFaces.length}/5 · номеров: {recallPlates.length}/5</span><button className="primary-button" onClick={submitMemoryRecall} disabled={recallFaces.length !== 5 || recallPlates.length !== 5}>Проверить память <ArrowRight size={18}/></button></div></main>}
+      {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={submitMemoryRecall}/>}
       {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ОТДЕЛЬНЫЙ ЭТАП · ПАМЯТЬ</span><h1>Результат запоминания</h1><p className="result-subtitle">Лица и номера оценены отдельно</p><div className="memory-score-list"><article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article><article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article></div><div className="result-actions"><button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button><button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
       {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p>{session.result.timeExpired && <p className="test-time-expired">Время вышло — тест завершён автоматически.</p>}<div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions"><button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button><button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
 
@@ -389,6 +390,26 @@ function App() {
       {authChecked && !user && page === 'mobile' && <MobileDownloads/>}
     </div>
   </div>;
+}
+
+function MemoryRecall({ challenge, step, faces, plates, onToggle, onNext, onBack, onSubmit }) {
+  const isFaces = step === 'faces';
+  const selected = isFaces ? faces : plates;
+  return <main className="memory-recall-layout">
+    <div className="profile-breadcrumb"><span>Главная　/　Память</span><span>Личный кабинет</span></div>
+    <div className="recall-title"><h1>{isFaces ? 'Какие лица вы видели?' : 'Какие номера вы видели?'}</h1><span>Выбрано {selected.length} из 5</span></div>
+    <section className="recall-board" aria-label={isFaces ? 'Выбор лиц' : 'Выбор номеров'}>
+      <div className={`recall-grid ${isFaces ? 'recall-grid-faces' : 'recall-grid-plates'}`}>
+        {isFaces ? challenge.faces.map(face => <button key={face.id} type="button" className={`recall-tile ${faces.includes(face.id) ? 'selected' : ''}`} aria-label={`Лицо ${challenge.faces.indexOf(face) + 1}`} aria-pressed={faces.includes(face.id)} onClick={() => onToggle('face', face.id)}><FacePortrait face={face}/></button>) : challenge.plates.map(plate => {
+          const [letters, region] = plate.value.split(' ');
+          return <button key={plate.id} type="button" className={`recall-tile ${plates.includes(plate.id) ? 'selected' : ''}`} aria-pressed={plates.includes(plate.id)} onClick={() => onToggle('plate', plate.id)}><span className="plate-card"><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></span></button>;
+        })}
+      </div>
+    </section>
+    <div className="recall-actions">{!isFaces && <button className="recall-back" onClick={onBack}><ArrowLeft size={16}/> К лицам</button>}
+      <button className="recall-next" disabled={selected.length !== 5} onClick={isFaces ? onNext : onSubmit}>{isFaces ? 'К выбору номеров' : 'Завершить тест'} <ArrowRight size={17}/></button>
+    </div>
+  </main>;
 }
 
 function HistoryPage({ history, topics, onStart }) {

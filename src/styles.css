@@ -332,3 +332,28 @@
   .history-layout h1{font-size:34px}.history-table td{height:60px}
 }
 @media(max-width:600px){.history-table th,.history-table td{padding:10px 8px;font-size:11px}.history-table th:nth-child(3),.history-table td:nth-child(3){display:none}}
+.memory-recall-layout{flex:1;padding:20px;overflow:auto;background:#EFF1F8}
+.recall-title{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0}
+.recall-title h1{margin:0;color:#182840;font:800 27px/1.2 var(--serif);letter-spacing:-.8px}
+.recall-title>span{padding:6px 9px;border-radius:8px;background:#E1E9FC;color:#3657C9;font-size:11px;font-weight:700;white-space:nowrap}
+.recall-board{padding:14px;border:1px solid #DEE5F0;border-radius:15px;background:#FAFAFB}
+.recall-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.recall-tile{display:flex;align-items:center;justify-content:center;min-width:0;min-height:60px;padding:5px;border:1px solid transparent;border-radius:10px;background:transparent}
+.recall-tile.selected{border-color:#4263D6;background:#E1E9FC}
+.recall-tile .face-portrait{display:block;width:100%;max-width:70px;aspect-ratio:6/7;object-fit:cover;border-radius:8px}
+.recall-tile .plate-card{width:100%;min-width:0;min-height:28px;padding:2px 3px;gap:2px;font-size:clamp(7px,2.1vw,13px);border:1px solid #283C5F;border-radius:4px;background:white}
+.recall-tile .plate-mark{font-size:5px}.recall-tile .plate-region{font-size:.8em;padding-left:2px}.recall-tile .plate-region small{font-size:.55em}
+.recall-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:18px}
+.recall-next,.recall-back{display:flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border:0;border-radius:9px;font-size:13px;font-weight:700}
+.recall-next{background:#405FD0;color:white}.recall-next:disabled{opacity:.5;cursor:default}.recall-back{background:#E1E9FC;color:#3657C9}
+@media(min-width:700px){.recall-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}}
+@media(min-width:1024px){
+  .app-shell:has(.memory-recall-layout){padding:0;background:#EFF1F8}
+  .app-frame:has(.memory-recall-layout){width:100%;max-width:none;height:100dvh;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none;background:#EFF1F8;grid-template-columns:220px minmax(0,1fr);grid-template-rows:58px minmax(0,1fr)}
+  .app-frame:has(.memory-recall-layout) .topbar{grid-column:1;grid-row:1;height:58px;padding:0 16px;background:#FAFAFB;border:0}
+  .app-frame:has(.memory-recall-layout) .topbar .profile-button,.app-frame:has(.memory-recall-layout) .topbar .mobile-header-link{display:none}
+  .app-frame:has(.memory-recall-layout) .desktop-sidebar{grid-column:1;grid-row:2;padding:20px 14px;background:#FAFAFB}
+  .app-frame:has(.memory-recall-layout) .desktop-sidebar-label{display:none}
+  .app-frame>.memory-recall-layout{grid-column:2;grid-row:1/3;width:100%;min-height:0;padding:24px 36px}
+  .recall-title{margin:28px 0 20px}.recall-title h1{font-size:34px}.recall-board{padding:18px}.recall-tile{min-height:86px}.recall-tile .face-portrait{max-width:76px}.recall-tile .plate-card{font-size:clamp(10px,1.15vw,19px);min-height:37px}.recall-actions{margin-top:24px}
+}
