@@ -62,6 +62,9 @@ function App() {
   const [count, setCount] = useState(10);
   const [feedbackMode, setFeedbackMode] = useState('each');
   const [history, setHistory] = useState([]);
+  const [profileTheme, setProfileTheme] = useState(() => localStorage.getItem('profileTheme') || 'system');
+  const [profileTextSize, setProfileTextSize] = useState(() => localStorage.getItem('profileTextSize') || 'system');
+  useEffect(() => { localStorage.setItem('profileTheme', profileTheme); localStorage.setItem('profileTextSize', profileTextSize); }, [profileTheme, profileTextSize]);
   const [teacherAttempts, setTeacherAttempts] = useState([]);
   const [teacherStudents, setTeacherStudents] = useState([]);
   const [teacherStudentMessage, setTeacherStudentMessage] = useState('');
@@ -288,7 +291,7 @@ function App() {
     finally { setMemoryImportBusy(false); }
   }
 
-  return <div className="app-shell">
+  return <div className="app-shell" data-theme={profileTheme} data-text-size={profileTextSize}>
     <div className="app-frame">
       <header className="topbar">
         {user && !['home','teacher'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(user.role === 'teacher' ? 'teacher' : 'home')} aria-label="Назад"><ArrowLeft size={21}/></button>}
@@ -355,7 +358,8 @@ function App() {
           <button className="secondary-button" type="button" onClick={closeTeacherStudent}><ArrowLeft size={16}/> Все обучающиеся</button>
           {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList items={studentAttempts} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
         </section>}
-      </main>}      {page === 'profile' && <main className="profile-page"><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>{user.role === 'teacher' ? 'Преподаватель' : 'Мой профиль'}</h1><section className="profile-card"><span className="profile-avatar">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><strong>{user.displayName}</strong><span>{user.login}</span><small>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'}</small></section>{user.role === 'student' && <button className="primary-button" onClick={() => setPage('history')}>История моих тестов <ArrowRight size={18}/></button>}<button className="secondary-button logout-button" onClick={logout}>Выйти из аккаунта</button></main>}
+      </main>}
+      {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} theme={profileTheme} onThemeChange={setProfileTheme} textSize={profileTextSize} onTextSizeChange={setProfileTextSize} onLogout={logout} onHistory={() => setPage('history')}/>}
 
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
@@ -385,6 +389,32 @@ function App() {
       {authChecked && !user && page === 'mobile' && <MobileDownloads/>}
     </div>
   </div>;
+}
+
+function ProfilePage({ user, history, topics, theme, onThemeChange, textSize, onTextSizeChange, onLogout, onHistory }) {
+  const scored = history.filter(item => item.count > 0);
+  const memory = history.filter(item => item.faces != null && item.plates != null);
+  const average = (items, score) => items.length ? `${Math.round(items.reduce((sum, item) => sum + score(item), 0) / items.length * 100)}%` : '—';
+  const initials = user.displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru');
+  return <main className="profile-page profile-layout">
+    <div className="profile-breadcrumb"><span>Профиль</span><span>Личный кабинет</span></div>
+    <h1>Профиль</h1>
+    <div className="profile-grid">
+      <section className="profile-panel">
+        <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'} · {user.login}</p></div></div>
+        {user.role === 'student' && <><h3>Средние результаты</h3>
+          <div className="profile-row"><span>Память</span><strong>{average(memory, item => (item.faces + item.plates) / 10)}</strong></div>
+          <div className="profile-row"><span>Тесты по темам</span><strong>{average(scored, item => item.correct / item.count)}</strong></div>
+          <button className="profile-settings-button" onClick={onHistory}>История тестов <ArrowRight size={16}/></button>
+        </>}
+      </section>
+      <section className="profile-panel"><h3>Оформление</h3>
+        <label className="profile-row"><span>Тема</span><select value={theme} onChange={event => onThemeChange(event.target.value)}><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+        <label className="profile-row"><span>Размер текста</span><select value={textSize} onChange={event => onTextSizeChange(event.target.value)}><option value="system">Системный</option><option value="large">Крупный</option></select></label>
+        <button className="profile-settings-button" onClick={onLogout}>Выйти из аккаунта</button>
+      </section>
+    </div>
+  </main>;
 }
 
 function MobileDownloads() {
