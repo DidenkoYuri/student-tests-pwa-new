@@ -11,8 +11,20 @@ using System.Text.RegularExpressions;
 using System.Security.Claims;
 using StudentTests.Api.Data;
 using StudentTests.Api.Models;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "ПрофПрактика API", Version = "v1" });
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http, Scheme = "bearer",
+        Description = "Access token мобильного приложения"
+    });
+    options.OperationFilter<AuthorizedOperationFilter>();
+});
 var connectionString = builder.Configuration.GetConnectionString("Postgres")
     ?? Environment.GetEnvironmentVariable("DATABASE_URL")
     ?? "Host=localhost;Port=5432;Database=student_tests;Username=student_tests;Password=student_tests_dev";
@@ -66,6 +78,20 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
+app.UseSwagger(options =>
+{
+    options.RouteTemplate = "api/swagger/{documentName}/swagger.json";
+    options.PreSerializeFilters.Add((document, request) =>
+    {
+        document.Servers = [new OpenApiServer { Url = "/" }];
+    });
+});
+app.UseSwaggerUI(options =>
+{
+    options.RoutePrefix = "api/swagger";
+    options.SwaggerEndpoint("/api/swagger/v1/swagger.json", "ПрофПрактика API v1");
+    options.DocumentTitle = "ПрофПрактика API";
+});
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,5 +1,13 @@
 # Ручная публикация на VPS
 
+## Swagger UI
+
+После публикации API и веб-сборки интерфейс доступен по адресу
+`https://profpractica.ru/swagger/`. Описание OpenAPI находится по адресу
+`https://profpractica.ru/api/swagger/v1/swagger.json`. Nginx должен передавать
+`/api/` на API, а веб-сборку выдавать из корня сайта. Для локального API
+Swagger UI открывается по адресу `http://localhost:5080/api/swagger/`.
+
 ## Ссылки на мобильное приложение
 
 Перед сборкой укажите адреса загрузки в локальном `.env.local` в корне проекта.
