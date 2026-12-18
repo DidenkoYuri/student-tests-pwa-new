@@ -53,3 +53,14 @@ public sealed class AppUser
     public string Role { get; set; } = "student";
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+public sealed class MobileSession
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public AppUser User { get; set; } = null!;
+    public string AccessHash { get; set; } = "";
+    public string RefreshHash { get; set; } = "";
+    public DateTimeOffset AccessExpiresAt { get; set; }
+    public DateTimeOffset RefreshExpiresAt { get; set; }
+}

@@ -26,6 +26,18 @@ public static class AuthSetup
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Users\" ALTER COLUMN \"Login\" SET NOT NULL");
         await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Users_Email\" ON \"Users\" (\"Email\")");
         await db.Database.ExecuteSqlRawAsync("CREATE UNIQUE INDEX IF NOT EXISTS \"IX_Users_Login\" ON \"Users\" (\"Login\")");
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE IF NOT EXISTS "MobileSessions" (
+                "Id" uuid PRIMARY KEY,
+                "UserId" uuid NOT NULL REFERENCES "Users"("Id") ON DELETE CASCADE,
+                "AccessHash" text NOT NULL,
+                "RefreshHash" text NOT NULL,
+                "AccessExpiresAt" timestamptz NOT NULL,
+                "RefreshExpiresAt" timestamptz NOT NULL
+            );
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_MobileSessions_AccessHash" ON "MobileSessions" ("AccessHash");
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_MobileSessions_RefreshHash" ON "MobileSessions" ("RefreshHash");
+            """);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"StudentId\" uuid NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryFacesCorrect\" integer NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryPlatesCorrect\" integer NULL");

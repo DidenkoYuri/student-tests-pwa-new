@@ -9,6 +9,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     public DbSet<Question> Questions => Set<Question>();
     public DbSet<Attempt> Attempts => Set<Attempt>();
     public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<MobileSession> MobileSessions => Set<MobileSession>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -30,5 +31,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
         modelBuilder.Entity<AppUser>().Property(x => x.Role).HasMaxLength(20);
         modelBuilder.Entity<AppUser>().HasIndex(x => x.Email).IsUnique();
         modelBuilder.Entity<AppUser>().HasIndex(x => x.Login).IsUnique();
+        modelBuilder.Entity<MobileSession>().HasKey(x => x.Id);
+        modelBuilder.Entity<MobileSession>().HasIndex(x => x.AccessHash).IsUnique();
+        modelBuilder.Entity<MobileSession>().HasIndex(x => x.RefreshHash).IsUnique();
+        modelBuilder.Entity<MobileSession>().HasOne(x => x.User).WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
     }
 }

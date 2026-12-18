@@ -21,7 +21,18 @@ var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
 dataSourceBuilder.EnableDynamicJson();
 var dataSource = dataSourceBuilder.Build();
 builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(dataSource));
-builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme).AddCookie(options =>
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultScheme = "SessionOrMobile";
+    options.DefaultChallengeScheme = "SessionOrMobile";
+    options.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+    options.DefaultSignOutScheme = CookieAuthenticationDefaults.AuthenticationScheme;
+}).AddPolicyScheme("SessionOrMobile", null, options =>
+{
+    options.ForwardDefaultSelector = context => context.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)
+        ? MobileTokens.Scheme : CookieAuthenticationDefaults.AuthenticationScheme;
+}).AddScheme<AuthenticationSchemeOptions, MobileBearerHandler>(MobileTokens.Scheme, _ => { })
+.AddCookie(options =>
 {
     options.Cookie.Name = "student-tests-session";
     options.Cookie.HttpOnly = true;
@@ -105,6 +116,48 @@ app.MapPost("/api/auth/login", async (LoginRequest request, AppDbContext db, Htt
 });
 
 app.MapPost("/api/auth/logout", async (HttpContext http) => { await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme); return Results.NoContent(); }).RequireAuthorization();
+
+app.MapPost("/api/auth/mobile/login", async (LoginRequest request, AppDbContext db, CancellationToken ct) =>
+{
+    if (string.IsNullOrWhiteSpace(request.Login) || string.IsNullOrEmpty(request.Password))
+        return Results.BadRequest(new { message = "Укажите логин и пароль" });
+    var login = request.Login.Trim().ToLowerInvariant();
+    var user = await db.Users.SingleOrDefaultAsync(x => x.Login == login || x.Email == login, ct);
+    if (user is null || new PasswordHasher<AppUser>().VerifyHashedPassword(user, user.PasswordHash, request.Password) == PasswordVerificationResult.Failed)
+        return Results.Json(new { message = "Логин или пароль неверны" }, statusCode: StatusCodes.Status401Unauthorized);
+    var (session, response) = MobileTokens.Create(user.Id);
+    db.MobileSessions.Add(session);
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(response);
+});
+
+app.MapPost("/api/auth/mobile/refresh", async (MobileRefreshRequest request, AppDbContext db, CancellationToken ct) =>
+{
+    if (string.IsNullOrEmpty(request.RefreshToken) || request.RefreshToken.Length != 64) return Results.Unauthorized();
+    var hash = MobileTokens.Hash(request.RefreshToken);
+    var now = DateTimeOffset.UtcNow;
+    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+    var existing = await db.MobileSessions.AsNoTracking().SingleOrDefaultAsync(x => x.RefreshHash == hash && x.RefreshExpiresAt > now, ct);
+    if (existing is null) return Results.Unauthorized();
+    // Consume the old refresh token once, even when two requests arrive together.
+    var removed = await db.MobileSessions.Where(x => x.Id == existing.Id && x.RefreshHash == hash)
+        .ExecuteDeleteAsync(ct);
+    if (removed != 1) return Results.Unauthorized();
+    var (session, response) = MobileTokens.Create(existing.UserId);
+    db.MobileSessions.Add(session);
+    await db.SaveChangesAsync(ct);
+    await transaction.CommitAsync(ct);
+    return Results.Ok(response);
+});
+
+app.MapPost("/api/auth/mobile/logout", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
+{
+    var header = http.Request.Headers.Authorization.ToString();
+    if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return Results.Unauthorized();
+    var hash = MobileTokens.Hash(header[7..].Trim());
+    await db.MobileSessions.Where(x => x.AccessHash == hash).ExecuteDeleteAsync(ct);
+    return Results.NoContent();
+}).RequireAuthorization();
 
 app.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToken ct) =>
 {
@@ -460,6 +513,7 @@ record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAn
 record AttemptDto(int Id, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect);
 record RegisterRequest(string DisplayName, string Login, string Password);
 record LoginRequest(string Login, string Password);
+record MobileRefreshRequest(string RefreshToken);
 record UserDto(string Id, string DisplayName, string Login, string Role);
 record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
 record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount);
