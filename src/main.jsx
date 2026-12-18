@@ -17,7 +17,7 @@ const topics = [
 ];
 
 const mobileDownloads = [
-  { platform: 'Android', description: 'Установка приложения из APK', url: import.meta.env.VITE_ANDROID_DOWNLOAD_URL?.trim() },
+  { platform: 'Android', description: 'Установка приложения из APK', url: import.meta.env.VITE_ANDROID_DOWNLOAD_URL?.trim() || '/downloads/ProfPractica-0.1.4-1004-b7324c3.apk' },
   { platform: 'iOS', description: 'Приложение для iPhone', url: import.meta.env.VITE_IOS_DOWNLOAD_URL?.trim() },
 ];
 
@@ -463,7 +463,7 @@ function MobileDownloads() {
     <h1>Мобильное приложение</h1>
     <p>Выберите версию для своего телефона.</p>
     <div className="mobile-download-list">{mobileDownloads.map(({ platform, description, url }) => {
-      const available = Boolean(url && /^https:\/\//i.test(url));
+      const available = Boolean(url && (/^https:\/\//i.test(url) || /^\/downloads\//.test(url)));
       return <section className="mobile-download-card" key={platform}>
         <span className="mobile-download-icon"><Smartphone size={24}/></span>
         <div><h2>{platform}</h2><p>{description}</p></div>
