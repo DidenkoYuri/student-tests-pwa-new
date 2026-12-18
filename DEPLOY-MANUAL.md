@@ -2,6 +2,27 @@
 
 ## Swagger UI
 
+В файле `/opt/student-tests-pwa/.env` на VPS задайте два значения
+перед запуском API. Используйте отдельный длинный случайный пароль.
+Не добавляйте этот файл в Git.
+
+```dotenv
+SWAGGER_USERNAME=swagger
+SWAGGER_PASSWORD=ЗАМЕНИТЕ_НА_СЛУЧАЙНЫЙ_ПАРОЛЬ
+```
+
+Для генерации пароля на VPS можно выполнить `openssl rand -hex 24`.
+После загрузки новой версии образа и compose-файла пересоздайте API
+через `docker compose -p student-tests-prod -f compose.production.yml up -d api`.
+Браузер запросит логин и пароль при открытии Swagger. Передайте их коллеге
+по защищённому каналу. Без настроенных переменных в production документация
+отключена. В режиме Development без переменных она доступна локально.
+
+В списке Servers доступны `https://profpractica.ru` и
+`http://localhost:5080`. Второй адрес работает на компьютере, где запущен API.
+Пароль документации защищает UI и JSON. Для защищённых методов API
+по-прежнему требуется авторизация приложения.
+
 После публикации API и веб-сборки интерфейс доступен по адресу
 `https://profpractica.ru/swagger/`. Описание OpenAPI находится по адресу
 `https://profpractica.ru/api/swagger/v1/swagger.json`. Nginx должен передавать

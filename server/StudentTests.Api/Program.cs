@@ -78,12 +78,50 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
 
 var app = builder.Build();
+// Protect both the Swagger UI and its OpenAPI document.
+var swaggerUser = app.Configuration["Swagger:Username"];
+var swaggerPassword = app.Configuration["Swagger:Password"];
+if (!app.Environment.IsDevelopment() && (string.IsNullOrWhiteSpace(swaggerUser) || string.IsNullOrWhiteSpace(swaggerPassword)))
+    app.Logger.LogWarning("Swagger credentials are not configured; documentation is disabled.");
+app.Use(async (context, next) =>
+{
+    if (!context.Request.Path.StartsWithSegments("/api/swagger")) { await next(); return; }
+    if (string.IsNullOrWhiteSpace(swaggerUser) || string.IsNullOrWhiteSpace(swaggerPassword))
+    {
+        if (app.Environment.IsDevelopment()) { await next(); return; }
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    var header = context.Request.Headers.Authorization.ToString();
+    var valid = false;
+    if (header.StartsWith("Basic ", StringComparison.OrdinalIgnoreCase))
+    {
+        try
+        {
+            var supplied = Convert.FromBase64String(header[6..].Trim());
+            var expected = System.Text.Encoding.UTF8.GetBytes(swaggerUser + ":" + swaggerPassword);
+            valid = CryptographicOperations.FixedTimeEquals(SHA256.HashData(supplied), SHA256.HashData(expected));
+        }
+        catch (FormatException) { }
+    }
+    if (!valid)
+    {
+        context.Response.Headers.WWWAuthenticate = "Basic realm=\"Swagger\", charset=\"UTF-8\"";
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+    context.Response.Headers.CacheControl = "no-store";
+    await next();
+});
 app.UseSwagger(options =>
 {
     options.RouteTemplate = "api/swagger/{documentName}/swagger.json";
     options.PreSerializeFilters.Add((document, request) =>
     {
-        document.Servers = [new OpenApiServer { Url = "/" }];
+        document.Servers = [
+            new OpenApiServer { Url = "https://profpractica.ru", Description = "Рабочий VPS" },
+            new OpenApiServer { Url = "http://localhost:5080", Description = "Локальный API" }
+        ];
     });
 });
 app.UseSwaggerUI(options =>

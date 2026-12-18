@@ -25,6 +25,8 @@ services:
       Teacher__Email: ${TEACHER_EMAIL:-}
       Teacher__Password: ${TEACHER_PASSWORD:-}
       Teacher__Name: ${TEACHER_NAME:-Преподаватель}
+      Swagger__Username: ${SWAGGER_USERNAME:-}
+      Swagger__Password: ${SWAGGER_PASSWORD:-}
     ports:
       - "127.0.0.1:5080:8080"
     depends_on:
