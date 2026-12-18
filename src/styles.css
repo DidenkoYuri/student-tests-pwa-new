@@ -368,3 +368,6 @@
 .admin-memory-faces button,.admin-memory-plates button{display:grid;place-items:center;padding:5px;border:0;border-radius:7px;background:#FFF0EC;color:#A34132}
 .admin-memory-faces button{position:absolute;top:10px;right:10px}
 .admin-memory-plates article{display:flex;align-items:center;justify-content:space-between;gap:5px;font-size:12px}
+.admin-question-image{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:12px;border:1px solid #DEE5F0;border-radius:12px;background:#F7F9FC}
+.admin-question-image img{display:block;max-width:100%;max-height:220px;object-fit:contain;border-radius:9px}
+.admin-question-image input{max-width:100%}

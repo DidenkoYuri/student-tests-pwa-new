@@ -279,13 +279,37 @@ app.MapGet("/api/admin/topics", async (AppDbContext db, CancellationToken ct) =>
             q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList())));
 }).RequireAuthorization("Teacher");
 
+app.MapPost("/api/admin/question-images", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+{
+    if (!request.HasFormContentType || request.ContentLength is > 5_100_000)
+        return Results.BadRequest(new { message = "Передайте изображение до 5 МБ." });
+    var file = (await request.ReadFormAsync(ct)).Files.GetFile("image");
+    if (file is null || file.Length is < 12 or > 5_000_000)
+        return Results.BadRequest(new { message = "Выберите изображение до 5 МБ." });
+    var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+    await using var source = file.OpenReadStream();
+    var signature = new byte[12];
+    await source.ReadExactlyAsync(signature, ct);
+    if (!QuestionImages.Matches(extension, signature))
+        return Results.BadRequest(new { message = "Поддерживаются JPG, PNG, WEBP и GIF." });
+    var dir = Path.Combine(MemoryPoolStore.Root(env), "questions");
+    Directory.CreateDirectory(dir);
+    var name = Guid.NewGuid().ToString("N") + extension;
+    await using (var target = File.Create(Path.Combine(dir, name)))
+    {
+        await target.WriteAsync(signature, ct);
+        await source.CopyToAsync(target, ct);
+    }
+    return Results.Ok(new { imageUrl = "/uploads/questions/" + name });
+}).RequireAuthorization("Teacher");
+
 app.MapPost("/api/admin/topics", async (UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
 {
     var error = ValidateNewTopic(request);
     if (error is not null) return Results.BadRequest(new { message = error });
     var topicId = Guid.NewGuid().ToString("N");
-    if (request.Questions!.Any(q => !string.IsNullOrWhiteSpace(q.ImageUrl)))
-        return Results.BadRequest(new { message = "Для нового теста с изображениями используйте импорт Excel/ZIP." });
+    if (request.Questions!.Any(q => !QuestionImages.AllowedUrl(q.ImageUrl)))
+        return Results.BadRequest(new { message = "Загрузите изображение через редактор." });
     var topic = new Topic
     {
         Id = topicId, Title = request.Title.Trim(), Description = request.Description?.Trim() ?? "",
@@ -297,7 +321,7 @@ app.MapPost("/api/admin/topics", async (UpdateTopicRequest request, AppDbContext
             Options = q.Type == "text" ? [] : q.Options!.Select(x => x.Trim()).ToArray(),
             CorrectAnswers = q.Type == "text" ? [] : q.CorrectAnswers!,
             AcceptedTextAnswers = q.Type == "text" ? q.AcceptedTextAnswers!.Select(x => x.Trim()).ToArray() : [],
-            Explanation = q.Explanation?.Trim() ?? ""
+            Explanation = q.Explanation?.Trim() ?? "", ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl
         }).ToList()
     };
     db.Topics.Add(topic);
@@ -326,7 +350,7 @@ app.MapPut("/api/admin/topics/{topicId}", async (string topicId, UpdateTopicRequ
                  q.CorrectAnswers.Any(answer => answer < 0 || answer >= q.Options.Length) || q.CorrectAnswers.Distinct().Count() != q.CorrectAnswers.Length ||
                  ((q.Type is "single" or "image") && q.CorrectAnswers.Length != 1))
             return Results.BadRequest(new { message = $"Вопрос {index + 1}: нужны минимум два варианта и правильные ответы. Для типа «один» укажите один ответ." });
-        if (!string.IsNullOrWhiteSpace(q.ImageUrl) && (!q.ImageUrl.StartsWith($"/uploads/{topicId}/", StringComparison.Ordinal) || q.ImageUrl.Contains("..", StringComparison.Ordinal)))
+        if (!QuestionImages.AllowedUrl(q.ImageUrl) && (!q.ImageUrl!.StartsWith($"/uploads/{topicId}/", StringComparison.Ordinal) || q.ImageUrl.Contains("..", StringComparison.Ordinal)))
             return Results.BadRequest(new { message = $"Вопрос {index + 1}: изображение должно быть файлом этой темы, загруженным через Excel/ZIP." });
     }
 

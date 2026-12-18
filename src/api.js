@@ -39,6 +39,14 @@ export const api = {
   deleteTeacherStudent: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' }),
   adminTopics: () => request('/admin/topics'),
   createTopic: topic => request('/admin/topics', { method: 'POST', body: JSON.stringify(topic) }),
+  uploadQuestionImage: file => {
+    const body = new FormData();
+    body.append('image', file);
+    return fetch(`${API_BASE}/api/admin/question-images`, { method: 'POST', body }).then(async response => {
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || `API ${response.status}`);
+      return response.json();
+    });
+  },
   updateTopic: (topicId, topic) => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'PUT', body: JSON.stringify(topic) }),
   archiveTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'DELETE' }),
   restoreTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}/restore`, { method: 'POST' }),

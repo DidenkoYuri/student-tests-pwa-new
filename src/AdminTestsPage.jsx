@@ -44,6 +44,7 @@ export default function AdminTestsPage({ onBack, onImport }) {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [imageBusy, setImageBusy] = useState(false);
 
   async function refreshTopics() {
     setLoadError('');
@@ -75,6 +76,17 @@ export default function AdminTestsPage({ onBack, onImport }) {
 
   function updateQuestion(index, changes) {
     setDraft(current => ({ ...current, questions: current.questions.map((question, i) => i === index ? { ...question, ...changes } : question) }));
+  }
+
+  async function uploadImage(index, file) {
+    if (!file) return;
+    setImageBusy(true); setStatus('');
+    try {
+      if (file.size > 5_000_000) throw new Error('Изображение должно быть не больше 5 МБ.');
+      const result = await api.uploadQuestionImage(file);
+      updateQuestion(index, { imageUrl: result.imageUrl });
+    } catch (error) { setStatus(error.message || 'Не удалось загрузить изображение.'); }
+    finally { setImageBusy(false); }
   }
 
   async function save(event) {
@@ -147,9 +159,9 @@ export default function AdminTestsPage({ onBack, onImport }) {
       <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
       <label className="admin-label">Порядок показа<input type="number" value={draft.sortOrder} onChange={event => setDraft({ ...draft, sortOrder: event.target.value })}/></label>
       <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>
-        {draft.questions.map((question, index) => <fieldset className="admin-question-editor" key={index}>
+        {draft.questions.map((question, index) => <fieldset className="admin-question-editor" key={index} disabled={imageBusy}>
           <div className="admin-question-heading"><strong>Вопрос {index + 1}</strong><button className="icon-button" type="button" aria-label={`Удалить вопрос ${index + 1}`} onClick={() => setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}><Trash2 size={17}/></button></div>
-          <label className="admin-label">Тип<select value={question.type} onChange={event => updateQuestion(index, { type: event.target.value })}><option value="single">Один вариант</option><option value="multi">Несколько вариантов</option><option value="text">Ввод текста</option><option value="image" disabled={!draft.id}>Вопрос с изображением</option></select></label>
+          <label className="admin-label">Тип<select value={question.type} onChange={event => updateQuestion(index, { type: event.target.value })}><option value="single">Один вариант</option><option value="multi">Несколько вариантов</option><option value="text">Ввод текста</option><option value="image">Вопрос с изображением</option></select></label>
           <label className="admin-label">Текст вопроса<textarea rows="3" required maxLength={2000} value={question.text} onChange={event => updateQuestion(index, { text: event.target.value })}/></label>
           <label className="admin-label">Подсказка<input value={question.hint} onChange={event => updateQuestion(index, { hint: event.target.value })}/></label>
           {question.type === 'text' ? <label className="admin-label">Допустимые ответы <small>Разделяйте ответы точкой с запятой или новой строкой</small><textarea rows="2" value={question.acceptedText} onChange={event => updateQuestion(index, { acceptedText: event.target.value })}/></label> : <>
@@ -157,12 +169,15 @@ export default function AdminTestsPage({ onBack, onImport }) {
             <label className="admin-label">Правильные варианты <small>Укажите буквы A–E; несколько букв разделите точкой с запятой</small><input value={question.correctText} placeholder="Например: A; C" onChange={event => updateQuestion(index, { correctText: event.target.value })}/></label>
           </>}
           <label className="admin-label">Пояснение<textarea rows="2" value={question.explanation} onChange={event => updateQuestion(index, { explanation: event.target.value })}/></label>
-          {draft.id && <label className="admin-label">Путь к изображению<input value={question.imageUrl} placeholder="/uploads/topic/image.png" onChange={event => updateQuestion(index, { imageUrl: event.target.value })}/><small>Чтобы загрузить новый файл, используйте Excel/ZIP.</small></label>}
+          {question.type === 'image' && <div className="admin-question-image">
+            <label className="admin-label">{question.imageUrl ? 'Заменить изображение' : 'Загрузить изображение'}<input type="file" accept=".jpg,.jpeg,.png,.webp,.gif" disabled={imageBusy} onChange={event => { const file = event.target.files?.[0]; event.target.value = ''; uploadImage(index, file); }}/><small>JPG, PNG, WEBP или GIF до 5 МБ.</small></label>
+            {question.imageUrl && <><img src={question.imageUrl} alt="Предпросмотр вопроса"/><button className="text-button" type="button" onClick={() => updateQuestion(index, { imageUrl: '' })}><Trash2 size={16}/> Убрать изображение</button></>}
+          </div>}
         </fieldset>)}
-        <button className="secondary-button admin-add-question" type="button" onClick={() => setDraft({ ...draft, questions: [...draft.questions, newQuestion()] })}><Plus size={17}/> Добавить вопрос</button>
+        <button className="secondary-button admin-add-question" type="button" disabled={imageBusy} onClick={() => setDraft({ ...draft, questions: [...draft.questions, newQuestion()] })}><Plus size={17}/> Добавить вопрос</button>
       </div>
       <div className="admin-warning"><strong>Сохранение теста</strong><span>{draft.id ? 'Список вопросов теста будет заменён. История попыток студентов сохранится.' : 'После сохранения тест станет доступен студентам.'}</span></div>
-      <button className="primary-button admin-save-button" type="submit" disabled={busy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
+      <button className="primary-button admin-save-button" type="submit" disabled={busy || imageBusy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
     </form> : <div className="admin-test-list">{topics === null ? null : topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
       <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>ID: {topic.id} · {topic.questions.length} вопросов</span>{!topic.isActive && <small>Скрыт у студентов</small>}</div>
       <div className="admin-test-card-actions">{topic.isActive ? <><button className="text-button" type="button" onClick={() => edit(topic)}>Редактировать</button><button className="icon-button admin-delete-button" type="button" aria-label={`Скрыть тест ${topic.title}`} disabled={busy} onClick={() => archive(topic)}><Trash2 size={17}/></button></> : <button className="text-button" type="button" disabled={busy} onClick={() => restore(topic)}><RotateCcw size={15}/> Восстановить</button>}</div>
