@@ -5,6 +5,7 @@ import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
 import AdminTestsPage from './AdminTestsPage';
+import AdminMemoryPage from './AdminMemoryPage';
 import './styles.css';
 
 const topics = [
@@ -312,6 +313,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'students' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           <button className={`desktop-sidebar-link ${page === 'adminTests' ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Управление тестами</span></button>
           <button className={`desktop-sidebar-link ${page === 'admin' ? 'active' : ''}`} onClick={() => setPage('admin')}><Upload size={19}/><span>Загрузка тестов</span></button>
+          <button className={`desktop-sidebar-link ${page === 'adminMemory' ? 'active' : ''}`} onClick={() => setPage('adminMemory')}><History size={19}/><span>Управление памятью</span></button>
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'history' ? 'active' : ''}`} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button>
@@ -330,6 +332,7 @@ function App() {
       </main>}
 
       {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
+      {page === 'adminMemory' && user.role === 'teacher' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
       {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
@@ -339,6 +342,7 @@ function App() {
         <div className="teacher-actions">
           <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
           <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
+          <button className="secondary-button" onClick={() => setPage('adminMemory')}>Управление памятью</button>
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">

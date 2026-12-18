@@ -68,6 +68,11 @@ export default function AdminTestsPage({ onBack, onImport }) {
     });
   }
 
+  function create() {
+    setStatus('');
+    setDraft({ id: null, title: '', description: '', sortOrder: (topics || []).length + 1, questions: [newQuestion()] });
+  }
+
   function updateQuestion(index, changes) {
     setDraft(current => ({ ...current, questions: current.questions.map((question, i) => i === index ? { ...question, ...changes } : question) }));
   }
@@ -78,15 +83,17 @@ export default function AdminTestsPage({ onBack, onImport }) {
     setBusy(true);
     setStatus('');
     try {
-      await api.updateTopic(draft.id, {
+      const payload = {
         title: draft.title,
         description: draft.description,
         sortOrder: Number(draft.sortOrder) || 0,
         questions: draft.questions.map(toQuestionPayload),
-      });
+      };
+      if (draft.id) await api.updateTopic(draft.id, payload);
+      else await api.createTopic(payload);
       await refreshTopics();
       setDraft(null);
-      setStatus('Изменения сохранены.');
+      setStatus(draft.id ? 'Изменения сохранены.' : 'Новый тест создан.');
     } catch (error) {
       setStatus(error.message || 'Не удалось сохранить тест.');
     } finally {
@@ -128,20 +135,21 @@ export default function AdminTestsPage({ onBack, onImport }) {
     <h1>Управление тестами</h1>
     <p className="admin-intro">Редактируйте вопросы, добавляйте новые или скрывайте тесты у студентов.</p>
     <div className="admin-tests-actions">
+      <button className="secondary-button" type="button" onClick={create} disabled={busy}><Plus size={16}/> Создать тест</button>
       <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={16}/> В кабинет</button>
       <button className="secondary-button" type="button" onClick={onImport}><Plus size={16}/> Загрузить через Excel</button>
     </div>
     {status && <p className="admin-status" role="status">{status}</p>}
     {loadError && <div className="empty-history admin-load-error"><strong>Не удалось загрузить список тестов</strong><p>{loadError}. Проверьте, что запущен обновлённый API, затем повторите загрузку.</p><button className="text-button" type="button" onClick={refreshTopics}>Повторить</button></div>}
     {draft ? <form className="admin-test-editor" onSubmit={save}>
-      <div className="admin-editor-heading"><div><span className="eyebrow muted">ТЕСТ · {draft.id}</span><h2>Редактирование</h2></div><button className="text-button" type="button" onClick={() => setDraft(null)}>Отмена</button></div>
+      <div className="admin-editor-heading"><div><span className="eyebrow muted">{draft.id ? `ТЕСТ · ${draft.id}` : 'НОВЫЙ ТЕСТ'}</span><h2>{draft.id ? 'Редактирование' : 'Создание теста'}</h2></div><button className="text-button" type="button" onClick={() => setDraft(null)}>Отмена</button></div>
       <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
       <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
       <label className="admin-label">Порядок показа<input type="number" value={draft.sortOrder} onChange={event => setDraft({ ...draft, sortOrder: event.target.value })}/></label>
       <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>
         {draft.questions.map((question, index) => <fieldset className="admin-question-editor" key={index}>
           <div className="admin-question-heading"><strong>Вопрос {index + 1}</strong><button className="icon-button" type="button" aria-label={`Удалить вопрос ${index + 1}`} onClick={() => setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}><Trash2 size={17}/></button></div>
-          <label className="admin-label">Тип<select value={question.type} onChange={event => updateQuestion(index, { type: event.target.value })}><option value="single">Один вариант</option><option value="multi">Несколько вариантов</option><option value="text">Ввод текста</option><option value="image">Вопрос с изображением</option></select></label>
+          <label className="admin-label">Тип<select value={question.type} onChange={event => updateQuestion(index, { type: event.target.value })}><option value="single">Один вариант</option><option value="multi">Несколько вариантов</option><option value="text">Ввод текста</option><option value="image" disabled={!draft.id}>Вопрос с изображением</option></select></label>
           <label className="admin-label">Текст вопроса<textarea rows="3" required maxLength={2000} value={question.text} onChange={event => updateQuestion(index, { text: event.target.value })}/></label>
           <label className="admin-label">Подсказка<input value={question.hint} onChange={event => updateQuestion(index, { hint: event.target.value })}/></label>
           {question.type === 'text' ? <label className="admin-label">Допустимые ответы <small>Разделяйте ответы точкой с запятой или новой строкой</small><textarea rows="2" value={question.acceptedText} onChange={event => updateQuestion(index, { acceptedText: event.target.value })}/></label> : <>
@@ -149,11 +157,11 @@ export default function AdminTestsPage({ onBack, onImport }) {
             <label className="admin-label">Правильные варианты <small>Укажите буквы A–E; несколько букв разделите точкой с запятой</small><input value={question.correctText} placeholder="Например: A; C" onChange={event => updateQuestion(index, { correctText: event.target.value })}/></label>
           </>}
           <label className="admin-label">Пояснение<textarea rows="2" value={question.explanation} onChange={event => updateQuestion(index, { explanation: event.target.value })}/></label>
-          <label className="admin-label">Путь к изображению<input value={question.imageUrl} placeholder="/uploads/topic/image.png" onChange={event => updateQuestion(index, { imageUrl: event.target.value })}/><small>Чтобы загрузить новый файл, используйте Excel/ZIP.</small></label>
+          {draft.id && <label className="admin-label">Путь к изображению<input value={question.imageUrl} placeholder="/uploads/topic/image.png" onChange={event => updateQuestion(index, { imageUrl: event.target.value })}/><small>Чтобы загрузить новый файл, используйте Excel/ZIP.</small></label>}
         </fieldset>)}
         <button className="secondary-button admin-add-question" type="button" onClick={() => setDraft({ ...draft, questions: [...draft.questions, newQuestion()] })}><Plus size={17}/> Добавить вопрос</button>
       </div>
-      <div className="admin-warning"><strong>Сохранение изменений</strong><span>Список вопросов теста будет заменён. История попыток студентов сохранится.</span></div>
+      <div className="admin-warning"><strong>Сохранение теста</strong><span>{draft.id ? 'Список вопросов теста будет заменён. История попыток студентов сохранится.' : 'После сохранения тест станет доступен студентам.'}</span></div>
       <button className="primary-button admin-save-button" type="submit" disabled={busy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
     </form> : <div className="admin-test-list">{topics === null ? null : topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
       <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>ID: {topic.id} · {topic.questions.length} вопросов</span>{!topic.isActive && <small>Скрыт у студентов</small>}</div>

@@ -15,6 +15,17 @@ async function request(path, options) {
 export const api = {
   topics: () => request('/topics'),
   memory: () => request('/memory-items'),
+  adminMemory: () => request('/admin/memory'),
+  addMemoryPlate: value => request('/admin/memory/plates', { method: 'POST', body: JSON.stringify({ value }) }),
+  addMemoryFace: file => {
+    const body = new FormData();
+    body.append('image', file);
+    return fetch(`${API_BASE}/api/admin/memory/faces`, { method: 'POST', body }).then(async response => {
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || `API ${response.status}`);
+      return response.json();
+    });
+  },
+  deleteMemoryItem: (kind, id) => request(`/admin/memory/${kind}/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   me: () => request('/auth/me'),
   passwordPolicy: () => request('/auth/password-policy'),
   login: credentials => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
@@ -27,6 +38,7 @@ export const api = {
   teacherStudentAttempts: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}/attempts`),
   deleteTeacherStudent: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' }),
   adminTopics: () => request('/admin/topics'),
+  createTopic: topic => request('/admin/topics', { method: 'POST', body: JSON.stringify(topic) }),
   updateTopic: (topicId, topic) => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'PUT', body: JSON.stringify(topic) }),
   archiveTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'DELETE' }),
   restoreTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}/restore`, { method: 'POST' }),

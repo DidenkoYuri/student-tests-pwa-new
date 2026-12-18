@@ -166,6 +166,97 @@ app.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToke
     return Results.Text(await File.ReadAllTextAsync(file, ct), "application/json");
 });
 
+app.MapGet("/api/admin/memory", async (IWebHostEnvironment env, CancellationToken ct) =>
+    Results.Ok(await MemoryPoolStore.Read(env, ct))).RequireAuthorization("Teacher");
+
+app.MapPost("/api/admin/memory/plates", async (MemoryPlateRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+{
+    var value = request.Value?.Trim().ToUpperInvariant();
+    if (!MemoryPoolStore.ValidPlate(value)) return Results.BadRequest(new { message = "Укажите номер в формате А123ВС 77." });
+    await MemoryPoolStore.Gate.WaitAsync(ct);
+    try
+    {
+        var pool = await MemoryPoolStore.Read(env, ct);
+        if (pool.Plates.Any(p => string.Equals(p.Value, value, StringComparison.OrdinalIgnoreCase)))
+            return Results.Conflict(new { message = "Такой номер уже добавлен." });
+        var plate = new MemoryPlate(Guid.NewGuid().ToString("N"), value!);
+        pool.Plates.Add(plate);
+        await MemoryPoolStore.Save(env, pool, ct);
+        return Results.Ok(plate);
+    }
+    finally { MemoryPoolStore.Gate.Release(); }
+}).RequireAuthorization("Teacher");
+
+app.MapPost("/api/admin/memory/faces", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+{
+    if (!request.HasFormContentType || request.ContentLength is > 5_100_000)
+        return Results.BadRequest(new { message = "Передайте фотографию до 5 МБ." });
+    var form = await request.ReadFormAsync(ct);
+    var file = form.Files.GetFile("image");
+    if (file is null || file.Length is < 1 or > 5_000_000)
+        return Results.BadRequest(new { message = "Выберите фотографию до 5 МБ." });
+    var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+    if (extension is not (".jpg" or ".jpeg" or ".png" or ".webp" or ".gif"))
+        return Results.BadRequest(new { message = "Поддерживаются JPG, PNG, WEBP и GIF." });
+    await using var source = file.OpenReadStream();
+    var signature = new byte[12];
+    var read = await source.ReadAtLeastAsync(signature, 12, throwOnEndOfStream: false, cancellationToken: ct);
+    var valid = read >= 12 && (extension switch
+    {
+        ".jpg" or ".jpeg" => signature[0] == 0xff && signature[1] == 0xd8 && signature[2] == 0xff,
+        ".png" => signature.AsSpan(0, 8).SequenceEqual(new byte[] { 137,80,78,71,13,10,26,10 }),
+        ".webp" => signature.AsSpan(0, 4).SequenceEqual("RIFF"u8) && signature.AsSpan(8, 4).SequenceEqual("WEBP"u8),
+        ".gif" => signature.AsSpan(0, 6).SequenceEqual("GIF87a"u8) || signature.AsSpan(0, 6).SequenceEqual("GIF89a"u8),
+        _ => false
+    });
+    if (!valid) return Results.BadRequest(new { message = "Содержимое файла не соответствует формату изображения." });
+    await MemoryPoolStore.Gate.WaitAsync(ct);
+    try
+    {
+        var pool = await MemoryPoolStore.Read(env, ct);
+        var id = Guid.NewGuid().ToString("N");
+        var name = id + extension;
+        var dir = Path.Combine(MemoryPoolStore.Root(env), "memory");
+        Directory.CreateDirectory(dir);
+        await using (var target = File.Create(Path.Combine(dir, name)))
+        {
+            await target.WriteAsync(signature.AsMemory(0, read), ct);
+            await source.CopyToAsync(target, ct);
+        }
+        var face = new MemoryFace(id, "/uploads/memory/" + name);
+        pool.Faces.Add(face);
+        await MemoryPoolStore.Save(env, pool, ct);
+        return Results.Ok(face);
+    }
+    finally { MemoryPoolStore.Gate.Release(); }
+}).RequireAuthorization("Teacher");
+
+app.MapDelete("/api/admin/memory/{kind}/{id}", async (string kind, string id, IWebHostEnvironment env, CancellationToken ct) =>
+{
+    if (kind is not ("faces" or "plates")) return Results.BadRequest();
+    await MemoryPoolStore.Gate.WaitAsync(ct);
+    try
+    {
+        var pool = await MemoryPoolStore.Read(env, ct);
+        var face = kind == "faces" ? pool.Faces.FirstOrDefault(x => x.Id == id) : null;
+        var removed = kind == "faces" ? pool.Faces.RemoveAll(x => x.Id == id) : pool.Plates.RemoveAll(x => x.Id == id);
+        if (removed == 0) return Results.NotFound(new { message = "Элемент не найден." });
+        await MemoryPoolStore.Save(env, pool, ct);
+        if (face is not null && face.ImageUrl.StartsWith("/uploads/memory/", StringComparison.Ordinal) &&
+            !pool.Faces.Any(x => x.ImageUrl == face.ImageUrl))
+        {
+            var name = face.ImageUrl["/uploads/memory/".Length..];
+            if (name == Path.GetFileName(name) && !name.Contains('\\') && name != "..")
+            {
+                var path = Path.Combine(MemoryPoolStore.Root(env), "memory", name);
+                if (File.Exists(path)) File.Delete(path);
+            }
+        }
+        return Results.NoContent();
+    }
+    finally { MemoryPoolStore.Gate.Release(); }
+}).RequireAuthorization("Teacher");
+
 app.MapGet("/api/topics", async (AppDbContext db, CancellationToken ct) =>
     Results.Ok(await db.Topics.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder)
         .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count))
@@ -186,6 +277,32 @@ app.MapGet("/api/admin/topics", async (AppDbContext db, CancellationToken ct) =>
     return Results.Ok(topics.Select(x => new AdminTopicDto(x.Id, x.Title, x.Description, x.SortOrder, x.IsActive,
         x.Questions.OrderBy(q => q.SortOrder).Select(q => new AdminQuestionDto(q.Type, q.Text, q.Hint, q.Options, q.CorrectAnswers,
             q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList())));
+}).RequireAuthorization("Teacher");
+
+app.MapPost("/api/admin/topics", async (UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
+{
+    var error = ValidateNewTopic(request);
+    if (error is not null) return Results.BadRequest(new { message = error });
+    var topicId = Guid.NewGuid().ToString("N");
+    if (request.Questions!.Any(q => !string.IsNullOrWhiteSpace(q.ImageUrl)))
+        return Results.BadRequest(new { message = "Для нового теста с изображениями используйте импорт Excel/ZIP." });
+    var topic = new Topic
+    {
+        Id = topicId, Title = request.Title.Trim(), Description = request.Description?.Trim() ?? "",
+        SortOrder = request.SortOrder, IsActive = true,
+        Questions = request.Questions!.Select((q, index) => new Question
+        {
+            TopicId = topicId, SortOrder = index, Type = q.Type, Text = q.Text.Trim(),
+            Hint = string.IsNullOrWhiteSpace(q.Hint) ? null : q.Hint.Trim(),
+            Options = q.Type == "text" ? [] : q.Options!.Select(x => x.Trim()).ToArray(),
+            CorrectAnswers = q.Type == "text" ? [] : q.CorrectAnswers!,
+            AcceptedTextAnswers = q.Type == "text" ? q.AcceptedTextAnswers!.Select(x => x.Trim()).ToArray() : [],
+            Explanation = q.Explanation?.Trim() ?? ""
+        }).ToList()
+    };
+    db.Topics.Add(topic);
+    await db.SaveChangesAsync(ct);
+    return Results.Created($"/api/admin/topics/{topicId}", new { id = topicId, message = "Тест создан" });
 }).RequireAuthorization("Teacher");
 
 app.MapPut("/api/admin/topics/{topicId}", async (string topicId, UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
@@ -495,6 +612,30 @@ await SeedData.InitializeAsync(app);
 await AuthSetup.InitializeAsync(app);
 app.Run();
 
+static string? ValidateNewTopic(UpdateTopicRequest request)
+{
+    if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 120 || (request.Description?.Length ?? 0) > 500 || request.Questions is null || request.Questions.Count is < 1 or > 500)
+        return "Укажите название (до 120 символов), описание (до 500 символов) и от 1 до 500 вопросов.";
+    for (var index = 0; index < request.Questions.Count; index++)
+    {
+        var q = request.Questions[index];
+        if (string.IsNullOrWhiteSpace(q.Text) || q.Text.Length > 2000 || q.Type is not ("single" or "multi" or "text" or "image"))
+            return $"Вопрос {index + 1}: проверьте текст и тип вопроса.";
+        if (q.Type == "text")
+        {
+            if (q.AcceptedTextAnswers is not { Length: > 0 } || q.AcceptedTextAnswers.Any(string.IsNullOrWhiteSpace))
+                return $"Вопрос {index + 1}: добавьте допустимый текстовый ответ.";
+        }
+        else if (q.Options is not { Length: >= 2 } || q.Options.Any(string.IsNullOrWhiteSpace) || q.CorrectAnswers is not { Length: > 0 } ||
+                 q.CorrectAnswers.Any(answer => answer < 0 || answer >= q.Options.Length) || q.CorrectAnswers.Distinct().Count() != q.CorrectAnswers.Length ||
+                 ((q.Type is "single" or "image") && q.CorrectAnswers.Length != 1))
+            return $"Вопрос {index + 1}: проверьте варианты и правильные ответы.";
+        if (q.Type == "image" && string.IsNullOrWhiteSpace(q.ImageUrl))
+            return $"Вопрос {index + 1}: добавьте изображение через импорт Excel/ZIP.";
+    }
+    return null;
+}
+
 static UserDto ToUserDto(AppUser user) => new(user.Id.ToString(), user.DisplayName, user.Login, user.Role);
 static Task SignIn(HttpContext http, AppUser user) => http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
     new ClaimsPrincipal(new ClaimsIdentity([
@@ -514,6 +655,7 @@ record AttemptDto(int Id, string TopicId, int TotalQuestions, int CorrectAnswers
 record RegisterRequest(string DisplayName, string Login, string Password);
 record LoginRequest(string Login, string Password);
 record MobileRefreshRequest(string RefreshToken);
+record MemoryPlateRequest(string Value);
 record UserDto(string Id, string DisplayName, string Login, string Role);
 record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
 record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount);
