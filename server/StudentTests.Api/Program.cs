@@ -318,9 +318,9 @@ app.MapPost("/api/admin/topics", async (UpdateTopicRequest request, AppDbContext
         {
             TopicId = topicId, SortOrder = index, Type = q.Type, Text = q.Text.Trim(),
             Hint = string.IsNullOrWhiteSpace(q.Hint) ? null : q.Hint.Trim(),
-            Options = q.Type == "text" ? [] : q.Options!.Select(x => x.Trim()).ToArray(),
-            CorrectAnswers = q.Type == "text" ? [] : q.CorrectAnswers!,
-            AcceptedTextAnswers = q.Type == "text" ? q.AcceptedTextAnswers!.Select(x => x.Trim()).ToArray() : [],
+            Options = q.Options?.Select(x => x.Trim()).ToArray() ?? [],
+            CorrectAnswers = q.CorrectAnswers ?? [],
+            AcceptedTextAnswers = q.AcceptedTextAnswers?.Select(x => x.Trim()).ToArray() ?? [],
             Explanation = q.Explanation?.Trim() ?? "", ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl
         }).ToList()
     };
@@ -339,17 +339,8 @@ app.MapPut("/api/admin/topics/{topicId}", async (string topicId, UpdateTopicRequ
     for (var index = 0; index < request.Questions.Count; index++)
     {
         var q = request.Questions[index];
-        if (string.IsNullOrWhiteSpace(q.Text) || q.Text.Length > 2000 || q.Type is not ("single" or "multi" or "text" or "image"))
-            return Results.BadRequest(new { message = $"Вопрос {index + 1}: проверьте текст и тип вопроса." });
-        if (q.Type == "text")
-        {
-            if (q.AcceptedTextAnswers is not { Length: > 0 } || q.AcceptedTextAnswers.Any(string.IsNullOrWhiteSpace))
-                return Results.BadRequest(new { message = $"Вопрос {index + 1}: добавьте хотя бы один допустимый текстовый ответ." });
-        }
-        else if (q.Options is not { Length: >= 2 } || q.Options.Any(string.IsNullOrWhiteSpace) || q.CorrectAnswers is not { Length: > 0 } ||
-                 q.CorrectAnswers.Any(answer => answer < 0 || answer >= q.Options.Length) || q.CorrectAnswers.Distinct().Count() != q.CorrectAnswers.Length ||
-                 ((q.Type is "single" or "image") && q.CorrectAnswers.Length != 1))
-            return Results.BadRequest(new { message = $"Вопрос {index + 1}: нужны минимум два варианта и правильные ответы. Для типа «один» укажите один ответ." });
+        var error = ValidateQuestion(q, index);
+        if (error is not null) return Results.BadRequest(new { message = error });
         if (!QuestionImages.AllowedUrl(q.ImageUrl) && (!q.ImageUrl!.StartsWith($"/uploads/{topicId}/", StringComparison.Ordinal) || q.ImageUrl.Contains("..", StringComparison.Ordinal)))
             return Results.BadRequest(new { message = $"Вопрос {index + 1}: изображение должно быть файлом этой темы, загруженным через Excel/ZIP." });
     }
@@ -361,8 +352,8 @@ app.MapPut("/api/admin/topics/{topicId}", async (string topicId, UpdateTopicRequ
     topic.Questions = request.Questions.Select((q, index) => new Question
     {
         TopicId = topicId, SortOrder = index, Type = q.Type, Text = q.Text.Trim(), Hint = string.IsNullOrWhiteSpace(q.Hint) ? null : q.Hint.Trim(),
-        Options = q.Type == "text" ? [] : q.Options!.Select(x => x.Trim()).ToArray(), CorrectAnswers = q.Type == "text" ? [] : q.CorrectAnswers!,
-        AcceptedTextAnswers = q.Type == "text" ? q.AcceptedTextAnswers!.Select(x => x.Trim()).ToArray() : [],
+        Options = q.Options?.Select(x => x.Trim()).ToArray() ?? [], CorrectAnswers = q.CorrectAnswers ?? [],
+        AcceptedTextAnswers = q.AcceptedTextAnswers?.Select(x => x.Trim()).ToArray() ?? [],
         Explanation = q.Explanation?.Trim() ?? "", ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl.Trim()
     }).ToList();
     await db.SaveChangesAsync(ct);
@@ -600,6 +591,20 @@ app.MapGet("/api/teacher/attempts", async (AppDbContext db, CancellationToken ct
             x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
         .ToListAsync(ct))).RequireAuthorization("Teacher");
 
+app.MapPost("/api/teacher/attempts/{id:int}/review", async (int id, ReviewAnswerRequest request, AppDbContext db, CancellationToken ct) =>
+{
+    var attempt = await db.Attempts.SingleOrDefaultAsync(x => x.Id == id, ct);
+    if (attempt is null) return Results.NotFound();
+    var answers = JsonSerializer.Deserialize<List<AttemptAnswerRequest>>(attempt.AnswerDetails, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
+    if (request.Index < 0 || request.Index >= answers.Count || !answers[request.Index].NeedsReview)
+        return Results.BadRequest(new { message = "Ответ не ожидает проверки." });
+    answers[request.Index] = answers[request.Index] with { IsCorrect = request.IsCorrect, NeedsReview = false };
+    attempt.CorrectAnswers = answers.Count(x => x.IsCorrect);
+    attempt.AnswerDetails = JsonSerializer.Serialize(answers, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    await db.SaveChangesAsync(ct);
+    return Results.Ok(new { message = "Ответ проверен." });
+}).RequireAuthorization("Teacher");
+
 app.MapGet("/api/teacher/students/{studentId}/attempts", async (string studentId, AppDbContext db, CancellationToken ct) =>
 {
     if (!Guid.TryParse(studentId, out var id)) return Results.BadRequest(new { message = "Некорректный идентификатор обучающегося" });
@@ -643,20 +648,40 @@ static string? ValidateNewTopic(UpdateTopicRequest request)
     for (var index = 0; index < request.Questions.Count; index++)
     {
         var q = request.Questions[index];
-        if (string.IsNullOrWhiteSpace(q.Text) || q.Text.Length > 2000 || q.Type is not ("single" or "multi" or "text" or "image"))
-            return $"Вопрос {index + 1}: проверьте текст и тип вопроса.";
-        if (q.Type == "text")
-        {
-            if (q.AcceptedTextAnswers is not { Length: > 0 } || q.AcceptedTextAnswers.Any(string.IsNullOrWhiteSpace))
-                return $"Вопрос {index + 1}: добавьте допустимый текстовый ответ.";
-        }
-        else if (q.Options is not { Length: >= 2 } || q.Options.Any(string.IsNullOrWhiteSpace) || q.CorrectAnswers is not { Length: > 0 } ||
-                 q.CorrectAnswers.Any(answer => answer < 0 || answer >= q.Options.Length) || q.CorrectAnswers.Distinct().Count() != q.CorrectAnswers.Length ||
-                 ((q.Type is "single" or "image") && q.CorrectAnswers.Length != 1))
-            return $"Вопрос {index + 1}: проверьте варианты и правильные ответы.";
-        if (q.Type == "image" && string.IsNullOrWhiteSpace(q.ImageUrl))
-            return $"Вопрос {index + 1}: добавьте изображение через импорт Excel/ZIP.";
+        var error = ValidateQuestion(q, index);
+        if (error is not null) return error;
     }
+    return null;
+}
+
+static string? ValidateQuestion(UpdateQuestionRequest q, int index)
+{
+    var prefix = $"Вопрос {index + 1}: ";
+    if (string.IsNullOrWhiteSpace(q.Text) || q.Text.Length > 2000 ||
+        q.Type is not ("single" or "multi" or "text" or "image" or "boolean" or "matching" or "order" or "gaps" or "number" or "essay"))
+        return prefix + "проверьте текст и тип.";
+    if (q.Type == "essay") return null;
+    if (q.Type is "text" or "gaps" or "number")
+    {
+        if (q.AcceptedTextAnswers is not { Length: > 0 } || q.AcceptedTextAnswers.Any(string.IsNullOrWhiteSpace))
+            return prefix + "добавьте ответы.";
+        if (q.Type == "gaps" && Regex.Matches(q.Text, "___").Count != q.AcceptedTextAnswers.Length)
+            return prefix + "число пропусков должно совпадать с числом ответов.";
+        if (q.Type == "number" && (q.AcceptedTextAnswers.Length > 2 ||
+            !double.TryParse(q.AcceptedTextAnswers[0].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number) ||
+            (q.AcceptedTextAnswers.Length == 2 && (!double.TryParse(q.AcceptedTextAnswers[1].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var tolerance) || !double.IsFinite(tolerance) || tolerance < 0))))
+            return prefix + "укажите число и неотрицательную погрешность.";
+        return null;
+    }
+    if (q.Options is not { Length: >= 2 } || q.Options.Any(string.IsNullOrWhiteSpace) || q.CorrectAnswers is not { Length: > 0 } ||
+        q.CorrectAnswers.Any(a => a < 0 || a >= q.Options.Length) || q.CorrectAnswers.Distinct().Count() != q.CorrectAnswers.Length ||
+        ((q.Type is "single" or "image" or "boolean") && q.CorrectAnswers.Length != 1))
+        return prefix + "проверьте варианты и правильные ответы.";
+    if (q.Type is "matching" or "order" && (q.CorrectAnswers.Length != q.Options.Length || !q.CorrectAnswers.SequenceEqual(Enumerable.Range(0, q.Options.Length))))
+        return prefix + "укажите элементы в правильном порядке.";
+    if (q.Type == "matching" && q.Options.Any(x => x.Split(" | ").Length != 2 || x.Split(" | ").Any(string.IsNullOrWhiteSpace)))
+        return prefix + "запишите пары в формате Термин | Определение.";
+    if (q.Type == "image" && string.IsNullOrWhiteSpace(q.ImageUrl)) return prefix + "загрузите изображение.";
     return null;
 }
 
@@ -674,7 +699,8 @@ record UpdateTopicRequest(string Title, string? Description, int SortOrder, List
 record UpdateQuestionRequest(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? ImageUrl);
 record QuestionDto(int Id, string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? ImageUrl);
 record CreateAttemptRequest(string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers);
-record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect);
+record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect, bool NeedsReview = false);
+record ReviewAnswerRequest(int Index, bool IsCorrect);
 record AttemptDto(int Id, string TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect);
 record RegisterRequest(string DisplayName, string Login, string Password);
 record LoginRequest(string Login, string Password);

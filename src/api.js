@@ -34,6 +34,7 @@ export const api = {
   questions: (topicId, count) => request(`/topics/${encodeURIComponent(topicId)}/questions?count=${count}`),
   attempts: () => request('/attempts'),
   teacherAttempts: () => request('/teacher/attempts'),
+  reviewAnswer: (id, index, isCorrect) => request(`/teacher/attempts/${id}/review`, { method: 'POST', body: JSON.stringify({ index, isCorrect }) }),
   teacherStudents: () => request('/teacher/students'),
   teacherStudentAttempts: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}/attempts`),
   deleteTeacherStudent: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' }),

@@ -6,6 +6,8 @@ import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
 import AdminTestsPage from './AdminTestsPage';
 import AdminMemoryPage from './AdminMemoryPage';
+import StructuredAnswer from './StructuredAnswer';
+import { questionTypes, structuredTypes, hasAnswer, evaluateAnswer, describeAnswer, correctDescription } from './questionTypes';
 import './styles.css';
 
 const topics = [
@@ -146,12 +148,9 @@ function App() {
     if (page !== 'quiz' || testSeconds !== 0 || !session) return;
     const timedAnswers = [...answers];
     if (timedAnswers.length <= session.index && current) {
-      const currentAnswer = current.type === 'text' ? typed : selected;
-      const hasAnswer = current.type === 'text' ? Boolean(typed.trim()) : selected.length > 0;
-      const isCorrect = current.type === 'text'
-        ? current.answerText.some(answer => normalize(answer) === normalize(typed))
-        : sameSet(selected, current.answer);
-      timedAnswers.push({ correct: hasAnswer && isCorrect, selected: currentAnswer, question: current });
+      const currentAnswer = ['text','number','essay'].includes(current.type) ? typed : selected;
+      const present = hasAnswer(current, typed, selected);
+      timedAnswers.push({ correct: present && evaluateAnswer(current, currentAnswer), selected: currentAnswer, question: current });
     }
     while (timedAnswers.length < questions.length) {
       timedAnswers.push({ correct: false, selected: [], question: questions[timedAnswers.length] });
@@ -163,9 +162,7 @@ function App() {
   const current = questions[session?.index || 0];
   const currentTopic = topicList.find(item => item.id === session?.topicId) || topic;
   const TopicIcon = topic.icon || BookOpen;
-  const answeredCorrectly = current && (current.type === 'text'
-    ? current.answerText.some(a => normalize(a) === normalize(typed))
-    : sameSet(selected, current.answer));
+  const answeredCorrectly = current && evaluateAnswer(current, ['text','number','essay'].includes(current.type) ? typed : selected);
 
   async function startTest() {
     const localSource = bank[topic.id] || [];
@@ -223,9 +220,10 @@ function App() {
   }
   async function logout() { await api.logout().catch(() => {}); setUser(null); setHistory([]); setTeacherAttempts([]); setPage('home'); }
   function submitAnswer() {
-    if (checked || (!selected.length && !typed.trim())) return;
-    const ok = current.type === 'text' ? current.answerText.some(a => normalize(a) === normalize(typed)) : sameSet(selected, current.answer);
-    const nextAnswers = [...answers, { correct: ok, selected: current.type === 'text' ? typed : selected, question: current }];
+    if (checked || !hasAnswer(current, typed, selected)) return;
+    const value = ['text','number','essay'].includes(current.type) ? typed : selected;
+    const ok = evaluateAnswer(current, value);
+    const nextAnswers = [...answers, { correct: ok, selected: value, question: current }];
     setAnswers(nextAnswers);
     if (session.mode === 'each') { setChecked(true); }
     else goNext(nextAnswers);
@@ -253,9 +251,10 @@ function App() {
     setSession(s => ({ ...s, result: { ...s.result, memory: { facesCorrect, platesCorrect } } }));
     const answerDetails = session.result.answers.map(entry => ({
       question: entry.question.q,
-      yourAnswer: entry.question.type === 'text' ? entry.selected : entry.selected.map(index => entry.question.options[index]).join(' · ') || 'Нет ответа',
-      correctAnswer: entry.question.type === 'text' ? entry.question.answerText.join(' / ') : entry.question.answer.map(index => entry.question.options[index]).join(' · '),
+      yourAnswer: describeAnswer(entry.question, entry.selected) || 'Нет ответа',
+      correctAnswer: correctDescription(entry.question),
       isCorrect: entry.correct,
+      needsReview: entry.question.type === 'essay' && typeof entry.selected === 'string' && Boolean(entry.selected.trim()),
     }));
     api.saveAttempt({ topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails }).then(item => {
       setHistory(current => [{ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: facesCorrect, plates: platesCorrect }, ...current]);
@@ -374,12 +373,12 @@ function App() {
       </main>}
 
       {page === 'memorize' && memoryChallenge && <main className="memory-page"><div className="memory-heading"><div><span className="eyebrow muted">ЭТАП 1 ИЗ 3 · ТРЕНИРОВКА ПАМЯТИ</span><h1>Запомните лица и номера</h1><p>После теста нужно будет узнать их снова.</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div><section className="memory-panel"><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div><div className="memory-note">Показ завершится автоматически</div></section></main>}
-      {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{current.type === 'multi' ? 'Несколько ответов' : current.type === 'text' ? 'Свой ответ' : 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
+{page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{questionTypes[current.type] || 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
         {(current.type === 'image' || current.imageUrl) && <div className="question-illustration">{current.imageUrl ? <img src={current.imageUrl} alt="Иллюстрация к вопросу"/> : <div className="book-illustration"><BookOpen size={91} strokeWidth={1.15}/><span>✦</span></div>}</div>}
         <h1 className="question-title">{current.q}</h1>{current.hint && <p className="question-hint">{current.hint}</p>}
-        {current.type === 'text' ? <div className="answer-input-wrap"><input value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => e.key === 'Enter' && !checked && submitAnswer()} placeholder="Введите ответ" disabled={checked}/><small>Регистр букв не важен</small></div> : <div className="answer-options">{current.options.map((option, i) => { const chosen = selected.includes(i); const correct = current.answer.includes(i); const reveal = checked; return <button key={option} className={`answer-option ${chosen ? 'chosen' : ''} ${reveal && correct ? 'is-correct' : ''} ${reveal && chosen && !correct ? 'is-wrong' : ''}`} onClick={() => toggleOption(i)}><span className={`option-mark ${current.type === 'multi' ? 'checkbox' : ''}`}>{reveal && correct ? <Check size={16}/> : chosen ? <span/> : null}</span><span>{option}</span></button>; })}</div>}
-        {checked && <div className={`feedback-card ${answeredCorrectly ? 'good' : 'try-again'}`}><span className="feedback-icon">{answeredCorrectly ? <CheckCircle2 size={19}/> : <CircleHelp size={19}/>}</span><div><strong>{answeredCorrectly ? 'Верно! Отличная работа.' : 'Почти! Разберёмся.'}</strong><p>{current.explanation}</p></div></div>}
-        <div className="quiz-bottom">{session.mode === 'each' && !checked && <><span className="quiet-note">Не торопись — ты справишься</span><button className="primary-button" onClick={submitAnswer} disabled={current.type === 'text' ? !typed.trim() : !selected.length}>Подтвердить <ArrowRight size={19}/></button></>}{session.mode === 'each' && checked ? <button className="primary-button" onClick={() => goNext()}>{session.index + 1 === questions.length ? 'К результатам' : 'Дальше'} <ArrowRight size={19}/></button> : session.mode === 'end' ? <><div className="end-mode-note">Ответ можно будет посмотреть после теста</div><button className="primary-button" onClick={submitAnswer} disabled={current.type === 'text' ? !typed.trim() : !selected.length}>{session.index + 1 === questions.length ? 'Завершить тест' : 'Подтвердить'} <ArrowRight size={19}/></button></> : null}</div>
+        {structuredTypes.includes(current.type) ? <StructuredAnswer question={current} selected={selected} typed={typed} setSelected={setSelected} setTyped={setTyped} disabled={checked}/> : current.type === 'text' ? <div className="answer-input-wrap"><input value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => e.key === 'Enter' && !checked && submitAnswer()} placeholder="Введите ответ" disabled={checked}/><small>Регистр букв не важен</small></div> : <div className="answer-options">{current.options.map((option, i) => { const chosen = selected.includes(i); const correct = current.answer.includes(i); const reveal = checked; return <button key={option} className={`answer-option ${chosen ? 'chosen' : ''} ${reveal && correct ? 'is-correct' : ''} ${reveal && chosen && !correct ? 'is-wrong' : ''}`} onClick={() => toggleOption(i)}><span className={`option-mark ${current.type === 'multi' ? 'checkbox' : ''}`}>{reveal && correct ? <Check size={16}/> : chosen ? <span/> : null}</span><span>{option}</span></button>; })}</div>}
+        {checked && <div className={`feedback-card ${answeredCorrectly ? 'good' : 'try-again'}`}><span className="feedback-icon">{answeredCorrectly ? <CheckCircle2 size={19}/> : <CircleHelp size={19}/>}</span><div><strong>{current.type === 'essay' ? 'Ответ проверит преподаватель' : answeredCorrectly ? 'Верно! Отличная работа.' : 'Почти! Разберёмся.'}</strong><p>{current.explanation}</p></div></div>}
+        <div className="quiz-bottom">{session.mode === 'each' && !checked && <><span className="quiet-note">Не торопись — ты справишься</span><button className="primary-button" onClick={submitAnswer} disabled={!hasAnswer(current, typed, selected)}>Подтвердить <ArrowRight size={19}/></button></>}{session.mode === 'each' && checked ? <button className="primary-button" onClick={() => goNext()}>{session.index + 1 === questions.length ? 'К результатам' : 'Дальше'} <ArrowRight size={19}/></button> : session.mode === 'end' ? <><div className="end-mode-note">Ответ можно будет посмотреть после теста</div><button className="primary-button" onClick={submitAnswer} disabled={!hasAnswer(current, typed, selected)}>{session.index + 1 === questions.length ? 'Завершить тест' : 'Подтвердить'} <ArrowRight size={19}/></button></> : null}</div>
       </main>}
 
       {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={submitMemoryRecall}/>}
@@ -475,14 +474,23 @@ function MobileDownloads() {
 }
 
 function TeacherAttemptList({ items, emptyTitle, emptyText }) {
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [reviewed, setReviewed] = useState({});
+  async function review(id, index, correct) {
+    try {
+      await api.reviewAnswer(id, index, correct);
+      setReviewed(old => ({ ...old, [`${id}:${index}`]: correct }));
+      setReviewMessage('Ответ проверен. Обновите список для пересчёта результата.');
+    } catch (error) { setReviewMessage(error.message); }
+  }
   if (!items.length) return <div className="empty-history"><strong>{emptyTitle}</strong><p>{emptyText}</p></div>;
-  return <div className="teacher-attempt-list">{items.map(item => {
+  return <div className="teacher-attempt-list">{reviewMessage && <p role="status">{reviewMessage}</p>}{items.map(item => {
     const answers = parseAnswerDetails(item.answerDetails);
     return <article className="teacher-attempt-card" key={item.id}>
       <div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>
-      <div className="teacher-attempt-score"><b>{item.correctAnswers}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round(item.correctAnswers / item.totalQuestions * 100) : 0}%</strong></div>
+      <div className="teacher-attempt-score"><b>{item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round((item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length) / item.totalQuestions * 100) : 0}%</strong></div>
       {(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && <div className="teacher-memory-score">Память: лица {item.memoryFacesCorrect ?? '—'}/5 · номера {item.memoryPlatesCorrect ?? '—'}/5</div>}
-      {answers.length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{answers.map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ обучающегося: {answer.yourAnswer || 'Нет ответа'}</span>{!answer.isCorrect && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}
+      {answers.length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{answers.map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ обучающегося: {answer.yourAnswer || 'Нет ответа'}</span>{answer.needsReview && reviewed[`${item.id}:${index}`] === undefined ? <div><button onClick={() => review(item.id, index, true)}>Зачесть</button> <button onClick={() => review(item.id, index, false)}>Не зачесть</button></div> : !answer.isCorrect && !answer.needsReview && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}
     </article>;
   })}</div>;
 }
@@ -498,6 +506,7 @@ function parseAnswerDetails(value) {
       yourAnswer: item.yourAnswer ?? item.YourAnswer ?? '',
       correctAnswer: item.correctAnswer ?? item.CorrectAnswer ?? '',
       isCorrect: item.isCorrect ?? item.IsCorrect ?? false,
+      needsReview: item.needsReview ?? item.NeedsReview ?? false,
     }));
   } catch { return []; }
 }
