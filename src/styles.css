@@ -373,3 +373,4 @@
 .admin-question-image input{max-width:100%}
 .structured-answer{line-height:2.5;color:var(--ink)}.structured-answer input{width:125px;margin:0 5px;padding:5px;border:1px solid #AAB8CF;border-radius:7px}
 .structured-list{display:grid;gap:9px}.structured-list>label,.structured-list>div{display:flex;align-items:center;gap:8px;padding:10px;border:1px solid #DEE5F0;border-radius:10px}.structured-list span{flex:1}.structured-list select,.structured-list button,.structured-essay{padding:9px;border:1px solid #CCD7E7;border-radius:8px;background:white;font:inherit}.structured-essay{width:100%;resize:vertical}
+.profile-account-footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)} .profile-account-footer .profile-settings-button{margin-top:0}
