@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, Folder, GraduationCap, History, Home, Info, Plus, RotateCcw, Scale, Smartphone, Sparkles, Upload, UserRound, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
@@ -50,6 +50,8 @@ const MEMORY_DISPLAY_SECONDS = 15;
 const TEST_DURATION_SECONDS = 20 * 60;
 
 function App() {
+  const [mobileHomeDialog, setMobileHomeDialog] = useState('');
+  const [standaloneMemory, setStandaloneMemory] = useState(false);
   const [page, setPage] = useState('home');
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -128,14 +130,14 @@ function App() {
       setMemorySeconds(remaining => {
         if (remaining <= 1) {
           window.clearInterval(timer);
-          setPage('quiz');
+          setPage(standaloneMemory ? 'recall' : 'quiz');
           return 0;
         }
         return remaining - 1;
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [page]);
+  }, [page, standaloneMemory]);
   useEffect(() => {
     if (page !== 'quiz' || !session || session.result) return undefined;
     const deadline = Date.now() + TEST_DURATION_SECONDS * 1000;
@@ -165,6 +167,7 @@ function App() {
   const answeredCorrectly = current && evaluateAnswer(current, ['text','number','essay'].includes(current.type) ? typed : selected);
 
   async function startTest() {
+    setStandaloneMemory(false);
     const localSource = bank[topic.id] || [];
     let source = localSource;
     if (apiOnline) {
@@ -181,6 +184,16 @@ function App() {
     const memoryPool = await api.memory().catch(() => null);
     setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
     setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
+  }
+
+  async function startMemoryPractice() {
+    setStandaloneMemory(true);
+    setSession(null);
+    const pool = await api.memory().catch(() => null);
+    setMemoryChallenge(createMemoryChallenge(pool));
+    setMemorySeconds(MEMORY_DISPLAY_SECONDS);
+    setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
+    setPage('memorize');
   }
   async function submitAuth(event) {
     event.preventDefault(); setAuthBusy(true); setAuthMessage('');
@@ -248,6 +261,11 @@ function App() {
   function submitMemoryRecall() {
     const facesCorrect = recallFaces.filter(id => memoryChallenge.targetFaces.includes(id)).length;
     const platesCorrect = recallPlates.filter(id => memoryChallenge.targetPlates.includes(id)).length;
+    if (standaloneMemory) {
+      setSession({ result: { memory: { facesCorrect, platesCorrect } } });
+      setPage('memoryResult');
+      return;
+    }
     setSession(s => ({ ...s, result: { ...s.result, memory: { facesCorrect, platesCorrect } } }));
     const answerDetails = session.result.answers.map(entry => ({
       question: entry.question.q,
@@ -323,11 +341,34 @@ function App() {
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
       {page === 'home' && <main className="home-page">
+        <div className="mobile-home">
+          <div className="mobile-home-title"><h1>Главная</h1><button className="mobile-home-round" onClick={() => setMobileHomeDialog('add')} aria-label="Добавить или выбрать тест"><Plus size={21}/></button></div>
+          <div className="mobile-home-heading"><h2>Тематические тесты</h2><button className="mobile-home-info" onClick={() => setMobileHomeDialog('info')} aria-label="Информация о тестах"><Info size={20}/></button></div>
+          {dataMessage && <p className="mobile-home-warning" role="status">{dataMessage}</p>}
+          <div className="mobile-home-list">
+            <button className="mobile-home-card" onClick={startMemoryPractice}><span className="mobile-home-icon"><UserRound size={19}/></span><span className="mobile-home-copy"><strong>Проверка памяти</strong><small>Лица и номера</small></span><ChevronRight size={17}/></button>
+            {topicList.map(item => <button className="mobile-home-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}>
+              <span className="mobile-home-icon"><Folder size={19}/></span>
+              <span className="mobile-home-copy"><strong>{item.title}</strong><small>{item.questionCount ?? bank[item.id]?.length ?? 0} вопросов</small></span><ChevronRight size={17}/>
+            </button>)}
+          </div>
+          <p className="mobile-home-note">Выберите тест, чтобы начать тренировку. Результаты прохождения доступны в истории.</p>
+          {mobileHomeDialog && <div className="mobile-home-overlay" onClick={() => setMobileHomeDialog('')}>
+            <section className="mobile-home-dialog" role="dialog" aria-modal="true" aria-label={mobileHomeDialog === 'info' ? 'О тестах' : 'Выбор теста'} onClick={event => event.stopPropagation()}>
+              <button className="mobile-home-close" onClick={() => setMobileHomeDialog('')} aria-label="Закрыть"><X size={20}/></button>
+              <h2>{mobileHomeDialog === 'info' ? 'О тестах' : 'Выберите тест'}</h2>
+              {mobileHomeDialog === 'info' ? <p>Откройте тему для учебного теста или выберите проверку памяти. Учебные результаты сохраняются в истории.</p> :
+                <><button onClick={() => { setMobileHomeDialog(''); startMemoryPractice(); }}>Проверка памяти</button>{topicList.map(item => <button key={item.id} onClick={() => { setMobileHomeDialog(''); setTopic(item); setPage('setup'); }}>{item.title}</button>)}</>}
+            </section>
+          </div>}
+        </div>
+        <div className="desktop-home-content">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
         <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? bank[item.id]?.length ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
         <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
+        </div>
       </main>}
 
       {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
@@ -382,12 +423,16 @@ function App() {
       </main>}
 
       {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={submitMemoryRecall}/>}
-      {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ОТДЕЛЬНЫЙ ЭТАП · ПАМЯТЬ</span><h1>Результат запоминания</h1><p className="result-subtitle">Лица и номера оценены отдельно</p><div className="memory-score-list"><article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article><article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article></div><div className="result-actions"><button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button><button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
+      {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ОТДЕЛЬНЫЙ ЭТАП · ПАМЯТЬ</span><h1>Результат запоминания</h1><p className="result-subtitle">Лица и номера оценены отдельно</p><div className="memory-score-list"><article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article><article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article></div><div className="result-actions">{!standaloneMemory && <button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
       {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p>{session.result.timeExpired && <p className="test-time-expired">Время вышло — тест завершён автоматически.</p>}<div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions"><button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button><button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
 
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong><p className="review-explanation">{item.question.explanation}</p></article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
-      {page === 'home' && <nav className="bottom-nav"><button className={tab === 'tests' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><GraduationCap size={20}/><span>Тесты</span></button><button className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button></nav>}
+      {user.role === 'student' && ['home','history','profile'].includes(page) && <nav className="bottom-nav mobile-student-nav">
+        <button className={page === 'home' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={20}/><span>Главная</span></button>
+        <button className={page === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={20}/><span>История</span></button>
+        <button className={page === 'profile' ? 'active' : ''} onClick={() => setPage('profile')}><UserRound size={20}/><span>Профиль</span></button>
+      </nav>}
       {page === 'history' && <HistoryPage history={history} topics={topicList} onStart={() => { setTab('tests'); setPage('home'); }}/>}
       </>}
       {authChecked && !user && page === 'mobile' && <MobileDownloads/>}
