@@ -75,7 +75,11 @@ builder.Services.AddAuthentication(options =>
     options.Events.OnRedirectToLogin = context => { context.Response.StatusCode = StatusCodes.Status401Unauthorized; return Task.CompletedTask; };
     options.Events.OnRedirectToAccessDenied = context => { context.Response.StatusCode = StatusCodes.Status403Forbidden; return Task.CompletedTask; };
 });
-builder.Services.AddAuthorization(options => options.AddPolicy("Teacher", policy => policy.RequireAuthenticatedUser().RequireRole("teacher")));
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("Teacher", policy => policy.RequireRole("teacher"));
+    options.AddPolicy("Developer", policy => policy.RequireRole("developer"));
+});
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? ["http://localhost:5173"])
     .AllowAnyHeader().AllowAnyMethod().AllowCredentials()));

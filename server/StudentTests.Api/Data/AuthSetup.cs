@@ -63,6 +63,26 @@ public static class AuthSetup
         var configuredLogin = app.Configuration["Teacher:Login"];
         if (string.IsNullOrWhiteSpace(configuredLogin)) configuredLogin = app.Configuration["Teacher:Email"];
         var login = configuredLogin?.Trim().ToLowerInvariant();
+        var developerLogin = app.Configuration["Developer:Login"]?.Trim().ToLowerInvariant();
+        var developerPassword = app.Configuration["Developer:Password"];
+        if (!string.IsNullOrWhiteSpace(developerLogin) || !string.IsNullOrWhiteSpace(developerPassword))
+        {
+            if (string.IsNullOrWhiteSpace(developerLogin) || string.IsNullOrWhiteSpace(developerPassword) || developerLogin == login)
+                throw new InvalidOperationException("Configure a separate developer login and password.");
+            var developer = await db.Users.SingleOrDefaultAsync(x => x.Login == developerLogin);
+            if (developer == null)
+            {
+                developer = new AppUser { Id = Guid.NewGuid(), Login = developerLogin, Email = developerLogin,
+                    Role = "developer", DisplayName = "Разработчик", CreatedAt = DateTimeOffset.UtcNow };
+                db.Users.Add(developer);
+            }
+            if (developer.Role != "developer") throw new InvalidOperationException("Developer login is already in use.");
+            var hasher = new PasswordHasher<AppUser>();
+            if (string.IsNullOrEmpty(developer.PasswordHash) ||
+                hasher.VerifyHashedPassword(developer, developer.PasswordHash, developerPassword) != PasswordVerificationResult.Success)
+                developer.PasswordHash = hasher.HashPassword(developer, developerPassword);
+            await db.SaveChangesAsync();
+        }
         var password = app.Configuration["Teacher:Password"];
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(password)) return;
         if (password.Length < 4) throw new InvalidOperationException("Teacher:Password must contain at least 4 characters.");

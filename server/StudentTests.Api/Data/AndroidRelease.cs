@@ -31,7 +31,7 @@ public static class AndroidRelease
             }
         }).WithSummary("Скачать актуальный APK");
 
-        app.MapPost("/api/admin/android-release", Upload).RequireAuthorization("Teacher")
+        app.MapPost("/api/admin/android-release", Upload).RequireAuthorization("Developer")
             .Accepts<Stream>("application/vnd.android.package-archive")
             .WithSummary("Опубликовать APK для Android");
     }

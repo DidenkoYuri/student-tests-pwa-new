@@ -49,6 +49,11 @@ const bank = {
 const MEMORY_DISPLAY_SECONDS = 15;
 const TEST_DURATION_SECONDS = 20 * 60;
 
+function accountHome(role) {
+  if (role === 'developer') return 'androidRelease';
+  return role === 'teacher' ? 'teacher' : 'home';
+}
+
 function App() {
   const [page, setPage] = useState('home');
   const [user, setUser] = useState(null);
@@ -95,7 +100,7 @@ function App() {
 
   useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
   useEffect(() => {
-    api.me().then(account => { setUser(account); setPage(account.role === 'teacher' ? 'teacher' : 'home'); }).catch(() => {}).finally(() => setAuthChecked(true));
+    api.me().then(account => { setUser(account); setPage(accountHome(account.role)); }).catch(() => {}).finally(() => setAuthChecked(true));
   }, []);
   useEffect(() => { api.passwordPolicy().then(policy => setPasswordMinLength(policy.studentMinLength)).catch(() => {}); }, []);
   useEffect(() => {
@@ -203,7 +208,7 @@ function App() {
       const account = authMode === 'register'
         ? await api.register({ displayName: authName, login: authLogin, password: authPassword })
         : await api.login({ login: authLogin, password: authPassword });
-      setUser(account); setPage(account.role === 'teacher' ? 'teacher' : 'home'); setAuthPassword('');
+      setUser(account); setPage(accountHome(account.role)); setAuthPassword('');
     } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : error.message.startsWith('Проверьте имя и логин') ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
     finally { setAuthBusy(false); }
   }
@@ -280,7 +285,7 @@ function App() {
     }).catch(() => setDataMessage('Не удалось сохранить результат в историю.'));
     setPage('memoryResult');
   }
-  function backToHome() { setSession(null); setPage(user?.role === 'teacher' ? 'teacher' : 'home'); setTab('tests'); }
+  function backToHome() { setSession(null); setPage(accountHome(user?.role)); setTab('tests'); }
   async function uploadPackage(event) {
     event.preventDefault();
     if (!importFile) { setImportStatus('Выберите ZIP-файл.'); return; }
@@ -314,7 +319,7 @@ function App() {
   return <div className="app-shell" data-theme="light" data-text-size="large">
     <div className="app-frame">
       <header className="topbar">
-        {user && !['home','teacher'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(user.role === 'teacher' ? 'teacher' : 'home')} aria-label="Назад"><ArrowLeft size={21}/></button>}
+        {user && !['home','teacher','androidRelease'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(accountHome(user.role))} aria-label="Назад"><ArrowLeft size={21}/></button>}
         <a className="brand" href="#home" onClick={e => { e.preventDefault(); backToHome(); }}><span className="brand-mark"><GraduationCap size={19}/></span><span>практика</span></a>
         {authChecked && <button className={`mobile-header-link ${!user ? 'guest-link' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={17}/> <span>Приложение</span></button>}
         {user && <button className="profile-button" onClick={() => setPage('profile')} aria-label="Личный кабинет">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</button>}
@@ -326,7 +331,7 @@ function App() {
       {authChecked && user && <>
       <aside className="desktop-sidebar">
         <span className="desktop-sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
-        {user.role === 'teacher' ? <>
+        {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : user.role === 'teacher' ? <>
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'students' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           <button className={`desktop-sidebar-link ${page === 'adminTests' ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Управление тестами</span></button>
@@ -338,7 +343,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'profile' ? 'active' : ''}`} onClick={() => setPage('profile')}><GraduationCap size={19}/><span>Профиль</span></button>
         </>}
         <button className={`desktop-sidebar-link ${page === 'mobile' ? 'active' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={19}/><span>Мобильное приложение</span></button>
-        <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'}</small></div></div>
+        <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{({teacher: 'Преподаватель', developer: 'Разработчик', student: 'Обучающийся'})[user.role]}</small></div></div>
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
       {page === 'home' && <main className="home-page">
@@ -350,7 +355,7 @@ function App() {
       </main>}
 
       {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
-      {page === 'androidRelease' && user.role === 'teacher' && <AndroidReleasePage/>}
+      {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'adminMemory' && user.role === 'teacher' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
@@ -361,7 +366,6 @@ function App() {
         <div className="teacher-actions">
           <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
           <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
-          <button className="secondary-button" onClick={() => setPage('androidRelease')}><Upload size={16}/> Опубликовать APK</button>
           <button className="secondary-button" onClick={() => setPage('adminMemory')}>Управление памятью</button>
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
@@ -462,7 +466,7 @@ function ProfilePage({ user, history, topics, onLogout, onHistory }) {
     <h1>Профиль</h1>
     <div className="profile-grid">
       <section className="profile-panel">
-        <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'} · {user.login}</p></div></div>
+        <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{({teacher: 'Преподаватель', developer: 'Разработчик', student: 'Обучающийся'})[user.role]} · {user.login}</p></div></div>
         {user.role === 'student' && <><h3>Средние результаты</h3>
           <div className="profile-row"><span>Память</span><strong>{average(memory, item => item.topic ? (item.faces + item.plates) / 10 : item.faces / item.count)}</strong></div>
           <div className="profile-row"><span>Тесты по темам</span><strong>{average(scored, item => item.correct / item.count)}</strong></div>
@@ -474,7 +478,7 @@ function ProfilePage({ user, history, topics, onLogout, onHistory }) {
   </main>;
 }
 
-function AndroidReleasePage() {
+function AndroidReleasePage({ onLogout }) {
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -502,13 +506,13 @@ function AndroidReleasePage() {
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   }
-  return <main className="mobile-download-page"><h1>Публикация APK</h1>
+  return <main className="mobile-download-page"><h1>Кабинет разработчика</h1><h2>Публикация APK</h2>
     <p>Новая сборка заменит текущую версию для скачивания.</p>
     <form className="auth-form" onSubmit={publish}>
       <label>Файл Android до 24 МиБ<input type="file" accept=".apk" required disabled={busy}
         onChange={event => { setFile(event.target.files[0]); setMessage(''); }}/></label>
       <button className="primary-button" disabled={!file || busy}>{busy ? 'Загрузка…' : 'Опубликовать APK'}</button>
-    </form><p role="status">{message}</p>
+    </form><p role="status">{message}</p><button className="profile-settings-button" onClick={onLogout}>Выйти из аккаунта</button>
   </main>;
 }
 
