@@ -154,6 +154,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 Directory.CreateDirectory(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads"));
 app.UseStaticFiles();
+AndroidRelease.Map(app);
 
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 {

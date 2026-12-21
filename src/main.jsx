@@ -350,6 +350,7 @@ function App() {
       </main>}
 
       {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
+      {page === 'androidRelease' && user.role === 'teacher' && <AndroidReleasePage/>}
       {page === 'adminMemory' && user.role === 'teacher' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
@@ -360,6 +361,7 @@ function App() {
         <div className="teacher-actions">
           <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
           <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
+          <button className="secondary-button" onClick={() => setPage('androidRelease')}><Upload size={16}/> Опубликовать APK</button>
           <button className="secondary-button" onClick={() => setPage('adminMemory')}>Управление памятью</button>
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
@@ -472,7 +474,50 @@ function ProfilePage({ user, history, topics, onLogout, onHistory }) {
   </main>;
 }
 
+function AndroidReleasePage() {
+  const [file, setFile] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function publish(event) {
+    event.preventDefault();
+    if (!file || busy) return;
+    if (file.size > 24 * 1024 * 1024 || !file.name.toLowerCase().endsWith('.apk')) {
+      setMessage('Выберите файл .apk размером до 24 МиБ.');
+      return;
+    }
+    const form = event.currentTarget;
+    setBusy(true);
+    setMessage('');
+    try {
+      const response = await fetch('/api/admin/android-release', {
+        method: 'POST', headers: { 'Content-Type': 'application/vnd.android.package-archive' }, body: file
+      });
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        throw new Error(error?.message || `Ошибка загрузки (${response.status})`);
+      }
+      setMessage(`Опубликован ${file.name}. Файл доступен в разделе «Мобильное приложение».`);
+      setFile(null);
+      form.reset();
+    } catch (error) { setMessage(error.message); }
+    finally { setBusy(false); }
+  }
+  return <main className="mobile-download-page"><h1>Публикация APK</h1>
+    <p>Новая сборка заменит текущую версию для скачивания.</p>
+    <form className="auth-form" onSubmit={publish}>
+      <label>Файл Android до 24 МиБ<input type="file" accept=".apk" required disabled={busy}
+        onChange={event => { setFile(event.target.files[0]); setMessage(''); }}/></label>
+      <button className="primary-button" disabled={!file || busy}>{busy ? 'Загрузка…' : 'Опубликовать APK'}</button>
+    </form><p role="status">{message}</p>
+  </main>;
+}
+
 function MobileDownloads() {
+  const [published, setPublished] = useState(false);
+  useEffect(() => {
+    fetch('/api/mobile/android/status', { cache: 'no-store' }).then(response => response.json())
+      .then(data => setPublished(data.published === true)).catch(() => {});
+  }, []);
   return <main className="mobile-download-page">
     <span className="eyebrow muted">ПРАКТИКА НА ТЕЛЕФОНЕ</span>
     <h1>Мобильное приложение</h1>
@@ -482,7 +527,7 @@ function MobileDownloads() {
       return <section className="mobile-download-card" key={platform}>
         <span className="mobile-download-icon"><Smartphone size={24}/></span>
         <div><h2>{platform}</h2><p>{description}</p></div>
-        {available ? <a className="mobile-download-action" href={url}><Download size={17}/> Скачать</a> : <span className="mobile-download-pending">Скоро</span>}
+        {available ? <a className="mobile-download-action" href={platform === 'Android' && published ? '/api/mobile/android/download' : url}><Download size={17}/> Скачать</a> : <span className="mobile-download-pending">Скоро</span>}
       </section>;
     })}</div>
   </main>;
