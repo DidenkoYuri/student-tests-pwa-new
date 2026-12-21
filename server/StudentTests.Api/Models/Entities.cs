@@ -29,8 +29,10 @@ public sealed class Question
 public sealed class Attempt
 {
     public int Id { get; set; }
-    public string TopicId { get; set; } = "";
-    public Topic Topic { get; set; } = null!;
+    public string? TopicId { get; set; }
+    public Guid? ClientAttemptId { get; set; }
+    public string? PayloadHash { get; set; }
+    public Topic? Topic { get; set; }
     public int TotalQuestions { get; set; }
     public int CorrectAnswers { get; set; }
     public string FeedbackMode { get; set; } = "each";

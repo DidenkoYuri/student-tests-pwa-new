@@ -38,7 +38,16 @@ public static class AuthSetup
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_MobileSessions_AccessHash" ON "MobileSessions" ("AccessHash");
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_MobileSessions_RefreshHash" ON "MobileSessions" ("RefreshHash");
             """);
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "Attempts" ALTER COLUMN "TopicId" DROP NOT NULL;
+            ALTER TABLE "Attempts" ADD COLUMN IF NOT EXISTS "ClientAttemptId" uuid;
+            ALTER TABLE "Attempts" ADD COLUMN IF NOT EXISTS "PayloadHash" text;
+            """);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"StudentId\" uuid NULL");
+        await db.Database.ExecuteSqlRawAsync("""
+            CREATE UNIQUE INDEX IF NOT EXISTS "IX_Attempts_StudentId_ClientAttemptId"
+            ON "Attempts" ("StudentId", "ClientAttemptId");
+            """);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryFacesCorrect\" integer NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryPlatesCorrect\" integer NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"AnswerDetails\" jsonb NOT NULL DEFAULT '[]'::jsonb");

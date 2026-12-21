@@ -109,7 +109,7 @@ function App() {
     });
   }, []);
   useEffect(() => {
-    if (page !== 'history' || user?.role !== 'student') return;
+    if (!['history', 'profile'].includes(page) || user?.role !== 'student') return;
     api.attempts().then(remote => {
       setHistory(remote.map(item => ({ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: item.memoryFacesCorrect, plates: item.memoryPlatesCorrect })));
     }).catch(() => {});
@@ -161,6 +161,24 @@ function App() {
   const TopicIcon = topic.icon || BookOpen;
   const answeredCorrectly = current && evaluateAnswer(current, ['text','number','essay'].includes(current.type) ? typed : selected);
 
+  useEffect(() => {
+    if (user?.role !== 'student') return;
+    const prefix = 'pending-attempt:' + user.id + ':';
+    async function retryPending() {
+      for (const key of Object.keys(localStorage).filter(key => key.startsWith(prefix))) {
+        try {
+          const saved = localStorage.getItem(key);
+          if (!saved) continue;
+          await api.saveAttempt(JSON.parse(saved));
+          localStorage.removeItem(key);
+        } catch { /* Keep the same payload for the next connection. */ }
+      }
+    }
+    retryPending();
+    window.addEventListener('online', retryPending);
+    return () => window.removeEventListener('online', retryPending);
+  }, [user?.id]);
+
   async function startTest() {
     const localSource = bank[topic.id] || [];
     let source = localSource;
@@ -174,7 +192,7 @@ function App() {
     }
     const shuffled = [...source].sort(() => Math.random() - 0.5);
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
-    setSession({ topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
+    setSession({ clientAttemptId: crypto.randomUUID(), topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
     const memoryPool = await api.memory().catch(() => null);
     setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
     setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
@@ -253,7 +271,11 @@ function App() {
       isCorrect: entry.correct,
       needsReview: entry.question.type === 'essay' && typeof entry.selected === 'string' && Boolean(entry.selected.trim()),
     }));
-    api.saveAttempt({ topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails }).then(item => {
+    const payload = { clientAttemptId: session.clientAttemptId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails };
+    const pendingKey = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
+    try { localStorage.setItem(pendingKey, JSON.stringify(payload)); } catch { /* Storage may be full. */ }
+    api.saveAttempt(payload).then(item => {
+      localStorage.removeItem(pendingKey);
       setHistory(current => [{ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: facesCorrect, plates: platesCorrect }, ...current]);
     }).catch(() => setDataMessage('Не удалось сохранить результат в историю.'));
     setPage('memoryResult');
@@ -419,7 +441,7 @@ function HistoryPage({ history, topics, onStart }) {
     {history.length ? <div className="history-table-wrap"><table className="history-table">
       <thead><tr><th>Дата</th><th>Тема</th><th>Режим</th><th>Результат</th></tr></thead>
       <tbody>{history.map((entry, index) => {
-        const topic = topics.find(item => item.id === entry.topic) || { title: entry.topic };
+        const topic = topics.find(item => item.id === entry.topic) || { title: entry.topic ?? "Проверка памяти" };
         const percent = entry.count ? Math.round(entry.correct / entry.count * 100) : 0;
         return <tr key={entry.id || index}><td>{entry.date}</td><td><strong>{topic.title}</strong></td><td>{entry.mode}</td><td><strong className="history-percent">{percent}%</strong></td></tr>;
       })}</tbody>
@@ -429,8 +451,8 @@ function HistoryPage({ history, topics, onStart }) {
 }
 
 function ProfilePage({ user, history, topics, onLogout, onHistory }) {
-  const scored = history.filter(item => item.count > 0);
-  const memory = history.filter(item => item.faces != null && item.plates != null);
+  const scored = history.filter(item => item.topic && item.count > 0);
+  const memory = history.filter(item => item.faces != null && (item.plates != null || !item.topic));
   const average = (items, score) => items.length ? `${Math.round(items.reduce((sum, item) => sum + score(item), 0) / items.length * 100)}%` : '—';
   const initials = user.displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru');
   return <main className="profile-page profile-layout">
@@ -440,7 +462,7 @@ function ProfilePage({ user, history, topics, onLogout, onHistory }) {
       <section className="profile-panel">
         <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{user.role === 'teacher' ? 'Преподаватель' : 'Обучающийся'} · {user.login}</p></div></div>
         {user.role === 'student' && <><h3>Средние результаты</h3>
-          <div className="profile-row"><span>Память</span><strong>{average(memory, item => (item.faces + item.plates) / 10)}</strong></div>
+          <div className="profile-row"><span>Память</span><strong>{average(memory, item => item.topic ? (item.faces + item.plates) / 10 : item.faces / item.count)}</strong></div>
           <div className="profile-row"><span>Тесты по темам</span><strong>{average(scored, item => item.correct / item.count)}</strong></div>
           <button className="profile-settings-button" onClick={onHistory}>История тестов <ArrowRight size={16}/></button>
         </>}
