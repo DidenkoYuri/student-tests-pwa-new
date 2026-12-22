@@ -61,7 +61,6 @@ function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [inviteCode, setInviteCode] = useState('');
-  const [authName, setAuthName] = useState('');
   const [authLogin, setAuthLogin] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [passwordMinLength, setPasswordMinLength] = useState(4);
@@ -208,10 +207,10 @@ function App() {
     event.preventDefault(); setAuthBusy(true); setAuthMessage('');
     try {
       const account = authMode === 'register'
-        ? await api.register({ inviteCode: inviteCode.trim(), displayName: authName, login: authLogin, password: authPassword })
+        ? await api.register({ inviteCode: inviteCode.trim(), login: authLogin, password: authPassword })
         : await api.login({ login: authLogin, password: authPassword });
       setUser(account); setPage(accountHome(account.role)); setAuthPassword(''); setInviteCode('');
-    } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : error.message.startsWith('Проверьте имя и логин') ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
+    } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : authMode === 'register' && !(error instanceof TypeError) ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
     finally { setAuthBusy(false); }
   }
   async function deleteStudent(student) {
@@ -328,7 +327,7 @@ function App() {
       </header>
 
       {!authChecked && <main className="auth-page"><span className="brand-mark"><GraduationCap size={20}/></span><p>Проверяем вход…</p></main>}
-      {authChecked && !user && page !== 'mobile' && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Ваше имя<input autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} required minLength={2} maxLength={120} placeholder="Имя Фамилия"/></label>}{authMode === 'register' && <label>Код учебной группы<input required value={inviteCode} onChange={e => setInviteCode(e.target.value)} placeholder="Код от преподавателя" autoCapitalize="characters" spellCheck={false}/></label>}<label>Логин<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Например, преподаватель"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
+      {authChecked && !user && page !== 'mobile' && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Код учебной группы<input required value={inviteCode} onChange={e => setInviteCode(e.target.value)} placeholder="Код от преподавателя" autoCapitalize="characters" spellCheck={false}/></label>}<label>{authMode === 'register' ? 'Логин (имя в приложении)' : 'Логин'}<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Например, преподаватель"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
 
       {authChecked && user && <>
       <aside className="desktop-sidebar">
