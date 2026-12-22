@@ -378,3 +378,4 @@
 @media (max-width: 1023px) {
   .profile-panel .profile-settings-button { width: 100%; justify-content: center; }
 }
+.teacher-bulk-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0}.teacher-bulk-actions label,.student-select{display:flex;align-items:center;gap:8px}.student-select{flex-shrink:0}.student-select input,.teacher-bulk-actions input{width:20px;height:20px;accent-color:#283C5F}.teacher-bulk-actions button:disabled{opacity:.5;cursor:not-allowed}

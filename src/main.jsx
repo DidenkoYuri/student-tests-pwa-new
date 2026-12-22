@@ -74,6 +74,8 @@ function App() {
   const [teacherAttempts, setTeacherAttempts] = useState([]);
   const [teacherStudents, setTeacherStudents] = useState([]);
   const [teacherStudentMessage, setTeacherStudentMessage] = useState('');
+  const [checkedStudents, setCheckedStudents] = useState([]);
+  const [deletingStudents, setDeletingStudents] = useState(false);
   const [selectedTeacherStudent, setSelectedTeacherStudent] = useState(null);
   const [studentAttempts, setStudentAttempts] = useState([]);
   const [studentAttemptsBusy, setStudentAttemptsBusy] = useState(false);
@@ -213,12 +215,30 @@ function App() {
     } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : authMode === 'register' && !(error instanceof TypeError) ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
     finally { setAuthBusy(false); }
   }
+  async function deleteSelectedStudents() {
+    const ids = [...checkedStudents];
+    if (!ids.length || !window.confirm(`Удалить выбранные аккаунты (${ids.length}) и всю их историю? Это действие необратимо.`)) return;
+    setDeletingStudents(true);
+    setTeacherStudentMessage('');
+    const results = await Promise.allSettled(ids.map(id => api.deleteTeacherStudent(id)));
+    const deleted = ids.filter((id, index) => results[index].status === 'fulfilled');
+    setTeacherStudents(current => current.filter(student => !deleted.includes(student.id)));
+    setCheckedStudents(current => current.filter(id => !deleted.includes(id)));
+    setTeacherStudentMessage(`Удалено студентов: ${deleted.length} из ${ids.length}.` +
+      (deleted.length < ids.length ? ' Неудалённые аккаунты остались отмеченными.' : ''));
+    api.teacherAttempts().then(setTeacherAttempts).catch(() => {});
+    setDeletingStudents(false);
+  }
+  function toggleStudent(id) {
+    setCheckedStudents(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
+  }
   async function deleteStudent(student) {
     if (!window.confirm(`Удалить аккаунт обучающегося «${student.displayName}» и всю его историю попыток? Это действие необратимо.`)) return;
     setTeacherStudentMessage('');
     try {
       const result = await api.deleteTeacherStudent(student.id);
       setTeacherStudents(current => current.filter(item => item.id !== student.id));
+      setCheckedStudents(current => current.filter(id => id !== student.id));
       setTeacherStudentMessage(`Аккаунт «${student.displayName}» и его история удалены. Удалено попыток: ${result.deletedAttempts}.`);
       api.teacherAttempts().then(setTeacherAttempts).catch(() => {});
     } catch (error) {
@@ -378,7 +398,17 @@ function App() {
         </div>
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
         {teacherSection === 'attempts' && <TeacherAttemptList items={teacherAttempts} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
+        {teacherSection === 'students' && !selectedTeacherStudent && teacherStudents.length > 0 && <div className="teacher-bulk-actions">
+          <label><input type="checkbox" checked={teacherStudents.every(s => checkedStudents.includes(s.id))} disabled={deletingStudents}
+            onChange={e => setCheckedStudents(e.target.checked ? teacherStudents.map(s => s.id) : [])}/> Выбрать всех</label>
+          <button className="teacher-student-delete" disabled={!checkedStudents.length || deletingStudents} onClick={deleteSelectedStudents}>
+            {deletingStudents ? 'Удаление…' : `Удалить выбранных (${checkedStudents.length})`}
+          </button>
+        </div>}
         {teacherSection === 'students' && !selectedTeacherStudent && <div className="teacher-student-list">{teacherStudents.length === 0 ? <div className="empty-history"><strong>Пока нет зарегистрированных обучающихся</strong><p>Обучающиеся появятся здесь после создания аккаунта.</p></div> : teacherStudents.map(student => <article className="teacher-student-card" key={student.id}>
+          <label className="student-select"><input type="checkbox" aria-label={`Выбрать ${student.displayName}`}
+            checked={checkedStudents.includes(student.id)} disabled={deletingStudents}
+            onChange={() => toggleStudent(student.id)}/></label>
           <button className="teacher-student-open" type="button" onClick={() => openTeacherStudent(student)}>
             <span className="teacher-student-avatar">{student.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span>
             <span className="teacher-student-info"><strong>{student.displayName}</strong><span>{student.groupName || "Без группы"} · {student.login}</span><small>Регистрация: {new Date(student.registeredAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
