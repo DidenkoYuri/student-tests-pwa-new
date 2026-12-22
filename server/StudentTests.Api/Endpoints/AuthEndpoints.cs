@@ -106,8 +106,8 @@ internal static class AuthEndpoints
         var login = displayName.ToLowerInvariant();
         // Keep student password requirements the same locally and in production.
         var minimumPasswordLength = 4;
-        if (login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+-]+$") || string.IsNullOrEmpty(request.Password) || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
-            return Results.BadRequest(new { code = "invalid_request", message = $"Проверьте логин (3–80 букв, цифр или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
+        if (login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+ -]+$") || string.IsNullOrEmpty(request.Password) || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
+            return Results.BadRequest(new { code = "invalid_request", message = $"Проверьте логин (3–80 символов, буквы, цифры, пробелы или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
         if (string.IsNullOrWhiteSpace(request.InviteCode))
             return Results.BadRequest(new ApiError("invite_required", "Введите код приглашения от преподавателя."));
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
