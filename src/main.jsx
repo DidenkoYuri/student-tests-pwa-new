@@ -470,7 +470,9 @@ function ProfilePage({ user, history, topics, onLogout, onHistory }) {
     <div className="profile-grid">
       <section className="profile-panel">
         <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{({teacher: 'Преподаватель', developer: 'Разработчик', student: 'Обучающийся'})[user.role]} · {user.login}</p></div></div>
-        {user.role === 'student' && <><h3>Средние результаты</h3>
+        {user.role === 'student' && <>
+          <div className="profile-row"><span>Учебная группа</span><strong>{user.groupName || 'Без группы'}</strong></div>
+          <h3>Средние результаты</h3>
           <div className="profile-row"><span>Память</span><strong>{average(memory, item => item.topic ? (item.faces + item.plates) / 10 : item.faces / item.count)}</strong></div>
           <div className="profile-row"><span>Тесты по темам</span><strong>{average(scored, item => item.correct / item.count)}</strong></div>
           <button className="profile-settings-button" onClick={onHistory}>История тестов <ArrowRight size={16}/></button>

@@ -37,6 +37,7 @@ services:
     networks: [app]
     volumes:
       - student-tests-uploads:/app/wwwroot/uploads
+      - student-tests-keys:/app/private-keys
 
 networks:
   app:
@@ -44,3 +45,4 @@ networks:
 volumes:
   student-tests-db:
   student-tests-uploads:
+  student-tests-keys:

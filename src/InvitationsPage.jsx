@@ -6,6 +6,7 @@ export default function InvitationsPage() {
   const [code, setCode] = useState('');
   const [groups, setGroups] = useState([]);
   const [message, setMessage] = useState('');
+  const [visible, setVisible] = useState({});
   const [busy, setBusy] = useState(false);
   async function refresh() { setGroups(await api.invitations()); }
   useEffect(() => { refresh().catch(e => setMessage(e.message)); }, []);
@@ -14,6 +15,13 @@ export default function InvitationsPage() {
     try { await action(); setCode(''); setMessage(notice); await refresh(); }
     catch (e) { setMessage(e.message); }
     finally { setBusy(false); }
+  }
+  async function showCode(id) {
+    if (visible[id]) { setVisible(current => ({ ...current, [id]: null })); return; }
+    try {
+      const result = await api.groupCode(id);
+      setVisible(current => ({ ...current, [id]: result.code }));
+    } catch (e) { setMessage(e.message); }
   }
   return <main className="teacher-page"><h1>Учебные группы</h1>
     <form className="auth-form" onSubmit={event => {
@@ -27,6 +35,8 @@ export default function InvitationsPage() {
     </form><p role="status">{message}</p>
     {groups.map(g => <article key={g.id} className="teacher-student-card"><strong>{g.groupName}</strong> · {g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}
       <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>
+      {g.active && <button className="text-button" disabled={busy} onClick={() => showCode(g.id)}>{visible[g.id] ? 'Скрыть код' : 'Показать код'}</button>}
+      {visible[g.id] && <input readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
       {g.active && <button className="text-button" disabled={busy} onClick={() => update(() => api.revokeInvitation(g.id), 'Регистрация по коду закрыта.')}>Отключить код</button>}
     </article>)}
   </main>;

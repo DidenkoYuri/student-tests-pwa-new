@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -14,6 +15,10 @@ using StudentTests.Api.Models;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+var keyDirectory = Path.Combine(builder.Environment.ContentRootPath, "private-keys");
+Directory.CreateDirectory(keyDirectory);
+builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(keyDirectory))
+    .SetApplicationName("StudentTests");
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
@@ -167,9 +172,17 @@ app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
     return Results.Ok(new { status = "ok", database = databaseAvailable ? "connected" : "unavailable" });
 }).WithSummary("Состояние сервера").Produces<HealthInfo>(200).Produces<ApiError>(500);
 
-app.MapGet("/api/auth/me", (ClaimsPrincipal principal) => Results.Ok(new UserDto(
-    principal.FindFirstValue(ClaimTypes.NameIdentifier)!, principal.FindFirstValue(ClaimTypes.Name)!,
-    principal.FindFirstValue("login") ?? principal.FindFirstValue(ClaimTypes.Email)!, principal.FindFirstValue(ClaimTypes.Role)!))).RequireAuthorization().WithSummary("Текущий аккаунт").Produces<UserDto>(200).Produces<ApiError>(401).Produces<ApiError>(500);
+app.MapGet("/api/auth/me", async (ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+{
+    var id = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
+    var group = await db.Database.SqlQuery<string>($"""
+        SELECT g.name AS "Value" FROM study_groups g
+        JOIN "Users" u ON u."StudyGroupId"=g.id WHERE u."Id"={id}
+        """).ToListAsync(ct);
+    return Results.Ok(new UserDto(id.ToString(), principal.FindFirstValue(ClaimTypes.Name)!,
+        principal.FindFirstValue("login") ?? principal.FindFirstValue(ClaimTypes.Email)!,
+        principal.FindFirstValue(ClaimTypes.Role)!, group.FirstOrDefault()));
+}).RequireAuthorization().WithSummary("Текущий аккаунт").Produces<UserDto>(200).Produces<ApiError>(401).Produces<ApiError>(500);
 
 app.MapGet("/api/auth/password-policy", (IWebHostEnvironment env) => Results.Ok(new
 {
@@ -857,7 +870,7 @@ record RegisterRequest(string Login, string Password, string InviteCode);
 record LoginRequest(string Login, string Password);
 record MobileRefreshRequest(string RefreshToken);
 record MemoryPlateRequest(string Value);
-record UserDto(string Id, string DisplayName, string Login, string Role);
+record UserDto(string Id, string DisplayName, string Login, string Role, string? GroupName = null);
 record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
 record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount, Guid? GroupId, string? GroupName);
 record ImportManifest(ImportTopic? Topic, List<ImportQuestion>? Questions, ImportMemory? Memory);

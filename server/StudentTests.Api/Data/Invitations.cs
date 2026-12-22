@@ -3,11 +3,12 @@ using System.Text;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Microsoft.AspNetCore.DataProtection;
 
 namespace StudentTests.Api.Data;
 
 public sealed record GroupInvitation(string GroupName, string Code);
-public sealed record GroupStatus(Guid Id, string GroupName, bool Active);
+public sealed record GroupStatus(Guid Id, string GroupName, bool Active, string? Code = null);
 
 public static class Invitations
 {
@@ -19,6 +20,7 @@ public static class Invitations
             id uuid PRIMARY KEY, teacher_id uuid NOT NULL, name text NOT NULL,
             digest text UNIQUE, UNIQUE (teacher_id, name)
         );
+        ALTER TABLE study_groups ADD COLUMN IF NOT EXISTS protected_code text;
         ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "StudyGroupId" uuid REFERENCES study_groups(id);
         """);
 
@@ -33,18 +35,19 @@ public static class Invitations
     public static void Map(WebApplication app)
     {
         var routes = app.MapGroup("/api/teacher/invitations").RequireAuthorization("Teacher");
-        routes.MapPost("", async (GroupInvitation request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        routes.MapPost("", async (GroupInvitation request, ClaimsPrincipal user, AppDbContext db, IDataProtectionProvider protection, CancellationToken ct) =>
         {
             var name = request.GroupName?.Trim();
             var code = request.Code?.Trim();
             if (string.IsNullOrEmpty(name) || name.Length > 120 || string.IsNullOrEmpty(code) || code.Length > 64)
                 return Results.BadRequest(new { message = "Укажите название группы и код длиной до 64 символов." });
             var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var encrypted = protection.CreateProtector("StudyGroupCodes.v1").Protect(code);
             try
             {
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT INTO study_groups(id,teacher_id,name,digest) VALUES ({Guid.NewGuid()},{teacher},{name},{Digest(code)})
-                    ON CONFLICT (teacher_id,name) DO UPDATE SET digest=EXCLUDED.digest
+                    INSERT INTO study_groups(id,teacher_id,name,digest,protected_code) VALUES ({Guid.NewGuid()},{teacher},{name},{Digest(code)},{encrypted})
+                    ON CONFLICT (teacher_id,name) DO UPDATE SET digest=EXCLUDED.digest, protected_code=EXCLUDED.protected_code
                     """, ct);
             }
             catch (PostgresException e) when (e.SqlState == "23505")
@@ -61,11 +64,24 @@ public static class Invitations
                 FROM study_groups WHERE teacher_id={teacher} ORDER BY name
                 """).ToListAsync(ct);
         }).WithSummary("Учебные группы преподавателя");
+        routes.MapGet("/{id:guid}/code", async (Guid id, ClaimsPrincipal user, AppDbContext db,
+            IDataProtectionProvider protection, HttpResponse response, CancellationToken ct) =>
+        {
+            var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var values = await db.Database.SqlQuery<string>($"""
+                SELECT protected_code AS "Value" FROM study_groups
+                WHERE id={id} AND teacher_id={teacher} AND protected_code IS NOT NULL
+                """).ToListAsync(ct);
+            if (values.Count == 0) return Results.NotFound(new { message = "Код недоступен. Задайте новый код группы." });
+            response.Headers.CacheControl = "no-store";
+            try { return Results.Ok(new { code = protection.CreateProtector("StudyGroupCodes.v1").Unprotect(values[0]) }); }
+            catch (CryptographicException) { return Results.Conflict(new { message = "Ключ изменился. Задайте новый код группы." }); }
+        }).WithSummary("Показать код своей группы");
         routes.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var count = await db.Database.ExecuteSqlInterpolatedAsync(
-                $"UPDATE study_groups SET digest=NULL WHERE id={id} AND teacher_id={teacher}", ct);
+                $"UPDATE study_groups SET digest=NULL, protected_code=NULL WHERE id={id} AND teacher_id={teacher}", ct);
             return count == 0 ? Results.NotFound() : Results.NoContent();
         }).WithSummary("Отключить регистрацию по коду группы");
     }
