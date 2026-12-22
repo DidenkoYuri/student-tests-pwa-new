@@ -77,6 +77,21 @@ public static class Invitations
             try { return Results.Ok(new { code = protection.CreateProtector("StudyGroupCodes.v1").Unprotect(values[0]) }); }
             catch (CryptographicException) { return Results.Conflict(new { message = "Ключ изменился. Задайте новый код группы." }); }
         }).WithSummary("Показать код своей группы");
+        routes.MapDelete("/{id:guid}/group", async (Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var owned = await db.Database.SqlQuery<Guid>($"""
+                SELECT id AS "Value" FROM study_groups WHERE id={id} AND teacher_id={teacher} FOR UPDATE
+                """).ToListAsync(ct);
+            if (owned.Count == 0) return Results.NotFound();
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE \"Users\" SET \"StudyGroupId\"=NULL WHERE \"StudyGroupId\"={id}", ct);
+            await db.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM study_groups WHERE id={id} AND teacher_id={teacher}", ct);
+            await transaction.CommitAsync(ct);
+            return Results.NoContent();
+        }).WithSummary("Удалить группу, сохранив аккаунты и результаты студентов");
         routes.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);

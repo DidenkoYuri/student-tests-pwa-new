@@ -16,6 +16,11 @@ export default function InvitationsPage() {
     catch (e) { setMessage(e.message); }
     finally { setBusy(false); }
   }
+  async function deleteGroup(group) {
+    if (!window.confirm(`Удалить группу «${group.groupName}»? Студенты и их результаты сохранятся, привязка к группе будет снята.`)) return;
+    await update(() => api.deleteGroup(group.id), 'Группа удалена.');
+    setVisible(current => ({ ...current, [group.id]: null }));
+  }
   async function showCode(id) {
     if (visible[id]) { setVisible(current => ({ ...current, [id]: null })); return; }
     try {
@@ -37,6 +42,7 @@ export default function InvitationsPage() {
       <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>
       {g.active && <button className="text-button" disabled={busy} onClick={() => showCode(g.id)}>{visible[g.id] ? 'Скрыть код' : 'Показать код'}</button>}
       {visible[g.id] && <input readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
+      <button className="text-button" disabled={busy} onClick={() => deleteGroup(g)}>Удалить группу</button>
       {g.active && <button className="text-button" disabled={busy} onClick={() => update(() => api.revokeInvitation(g.id), 'Регистрация по коду закрыта.')}>Отключить код</button>}
     </article>)}
   </main>;
