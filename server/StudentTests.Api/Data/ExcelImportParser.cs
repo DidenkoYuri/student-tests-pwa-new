@@ -54,7 +54,13 @@ public static class ExcelImportParser
                 "несколько" or "несколькоответов" or "multiple" or "multi" => "multi",
                 "текст" or "вводтекста" or "text" => "text",
                 "изображение" or "сизображением" or "image" => "image",
-                _ => throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: неизвестный тип «{Value("Тип", "Тип вопроса")}». Используйте один, несколько, текст или изображение.")
+                "данет" or "да/нет" or "boolean" => "boolean",
+                "соответствие" or "matching" => "matching",
+                "порядок" or "order" => "order",
+                "пропуски" or "gaps" => "gaps",
+                "число" or "числовойответ" or "number" => "number",
+                "развернутыйответ" or "essay" => "essay",
+                _ => throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: неизвестный тип «{Value("Тип", "Тип вопроса")}». См. лист «Инструкция».")
             };
 
             var optionColumns = new[] { "A", "B", "C", "D", "E" };
@@ -71,11 +77,42 @@ public static class ExcelImportParser
             var correctLabels = Split(correctText).Select(NormalizeOptionLabel).ToList();
             int[] correctAnswers;
             string[] accepted;
-            if (type == "text")
+            if (type is "text" or "gaps" or "number")
             {
-                accepted = Split(Value("Допустимые ответы", "Текстовые ответы", "Правильные варианты", "Правильный ответ"));
+                accepted = SplitSemicolons(Value("Допустимые ответы", "Текстовые ответы", "Правильные варианты", "Правильный ответ"));
                 if (accepted.Length == 0) throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: задайте допустимый ответ в «Допустимые ответы».");
                 correctAnswers = [];
+                options.Clear();
+                if (type == "gaps" && Regex.Matches(text, "___").Count != accepted.Length)
+                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: число пропусков ___ должно совпадать с числом ответов.");
+                if (type == "number" && (accepted.Length > 2 || !double.TryParse(accepted[0].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number) ||
+                    (accepted.Length == 2 && (!double.TryParse(accepted[1].Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var tolerance) || !double.IsFinite(tolerance) || tolerance < 0))))
+                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: укажите число и необязательную неотрицательную погрешность.");
+            }
+            else if (type == "essay")
+            {
+                options.Clear();
+                correctAnswers = [];
+                accepted = [];
+            }
+            else if (type == "boolean")
+            {
+                options = ["Да", "Нет"];
+                var answer = correctText.Trim().ToLowerInvariant();
+                correctAnswers = answer switch
+                {
+                    "a" or "да" => [0],
+                    "b" or "нет" => [1],
+                    _ => throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: для «да/нет» укажите A (да) или B (нет).")
+                };
+                accepted = [];
+            }
+            else if (type is "matching" or "order")
+            {
+                if (options.Count < 2 || (type == "matching" && options.Any(x => x.Split(" | ").Length != 2 || x.Split(" | ").Any(string.IsNullOrWhiteSpace))))
+                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: заполните минимум два варианта; пары записывайте как Термин | Определение.");
+                correctAnswers = Enumerable.Range(0, options.Count).ToArray();
+                accepted = [];
             }
             else
             {
@@ -83,7 +120,7 @@ public static class ExcelImportParser
                 if (options.Count < 2) throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: заполните минимум два варианта ответа.");
                 if (correctLabels.Count == 0 || correctLabels.Any(label => !optionIndexes.ContainsKey(label)))
                     throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: в «Правильные варианты» укажите буквы A–E, например A; C.");
-                if (type == "single" && correctLabels.Count != 1)
+                if (type is "single" or "image" && correctLabels.Count != 1)
                     throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: для типа «один» укажите ровно одну букву.");
                 if (correctLabels.Distinct(StringComparer.OrdinalIgnoreCase).Count() != correctLabels.Count)
                     throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: буквы правильных вариантов повторяются.");
@@ -91,6 +128,8 @@ public static class ExcelImportParser
             }
             var imageName = Value("Изображение", "Файл изображения");
             var image = string.IsNullOrWhiteSpace(imageName) ? null : NormalizeImagePath(imageName);
+            if (type == "image" && image is null)
+                throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: укажите файл в колонке «Изображение».");
             parsedQuestions.Add(new ExcelQuestion(type, text.Trim(), EmptyToNull(Value("Подсказка")), options.ToArray(), correctAnswers, accepted,
                 Value("Пояснение", "Объяснение").Trim(), image));
             if (parsedQuestions.Count > 500) throw new InvalidDataException("В книге допускается не более 500 вопросов.");
@@ -259,6 +298,7 @@ public static class ExcelImportParser
     }
 
     private static string[] Split(string value) => value.Split([';', '|', '\n', '\r'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    private static string[] SplitSemicolons(string value) => value.Split([';', '|', '\n', '\r'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     private static string Normalize(string value) => value.Trim().ToLowerInvariant().Replace('ё', 'е').Replace(" ", "").Replace("_", "");
     private static string NormalizeOptionLabel(string value) => value.Trim().ToUpperInvariant().Replace('А', 'A').Replace('В', 'B').Replace('С', 'C').Replace('Е', 'E');
     private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
