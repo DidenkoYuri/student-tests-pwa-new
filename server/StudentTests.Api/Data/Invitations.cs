@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.DataProtection;
 namespace StudentTests.Api.Data;
 
 public sealed record GroupInvitation(string GroupName, string Code);
-public sealed record GroupStatus(Guid Id, string GroupName, bool Active, string? Code = null);
+public sealed record GroupStatus(Guid Id, string GroupName, bool Active);
 
 public static class Invitations
 {
