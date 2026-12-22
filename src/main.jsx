@@ -211,7 +211,8 @@ function App() {
       const account = authMode === 'register'
         ? await api.register({ inviteCode: inviteCode.trim(), login: authLogin, password: authPassword })
         : await api.login({ login: authLogin, password: authPassword });
-      setUser(account); setPage(accountHome(account.role)); setAuthPassword(''); setInviteCode('');
+      const profile = await api.me().catch(() => account);
+      setUser(profile); setPage(accountHome(profile.role)); setAuthPassword(''); setInviteCode('');
     } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : authMode === 'register' && !(error instanceof TypeError) ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
     finally { setAuthBusy(false); }
   }
