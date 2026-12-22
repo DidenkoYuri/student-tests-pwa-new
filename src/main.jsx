@@ -365,7 +365,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'profile' ? 'active' : ''}`} onClick={() => setPage('profile')}><GraduationCap size={19}/><span>Профиль</span></button>
         </>}
         <button className={`desktop-sidebar-link ${page === 'mobile' ? 'active' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={19}/><span>Мобильное приложение</span></button>
-        <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{({teacher: 'Преподаватель', developer: 'Разработчик', student: 'Обучающийся'})[user.role]}</small></div></div>
+        <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Преподаватель', developer: 'Разработчик'})[user.role]}</small></div></div>
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
       {page === 'home' && <main className="home-page">
