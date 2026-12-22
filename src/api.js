@@ -13,6 +13,9 @@ async function request(path, options) {
 }
 
 export const api = {
+  invitations: () => request('/teacher/invitations'),
+  issueInvitations: batch => request('/teacher/invitations', { method: 'POST', body: JSON.stringify(batch) }),
+  revokeInvitation: id => request('/teacher/invitations/' + id, { method: 'DELETE' }),
   topics: () => request('/topics'),
   memory: () => request('/memory-items'),
   adminMemory: () => request('/admin/memory'),

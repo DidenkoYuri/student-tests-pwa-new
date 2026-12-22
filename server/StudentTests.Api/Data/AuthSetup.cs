@@ -60,6 +60,7 @@ public static class AuthSetup
             END $$;
             """);
 
+        await Invitations.Initialize(db);
         var configuredLogin = app.Configuration["Teacher:Login"];
         if (string.IsNullOrWhiteSpace(configuredLogin)) configuredLogin = app.Configuration["Teacher:Email"];
         var login = configuredLogin?.Trim().ToLowerInvariant();

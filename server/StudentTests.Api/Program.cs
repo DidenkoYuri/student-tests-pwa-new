@@ -159,6 +159,7 @@ app.UseAuthorization();
 Directory.CreateDirectory(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads"));
 app.UseStaticFiles();
 AndroidRelease.Map(app);
+Invitations.Map(app);
 
 app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
 {
@@ -726,10 +727,13 @@ app.MapGet("/api/teacher/students/{studentId}/attempts", async (string studentId
 }).RequireAuthorization("Teacher").WithSummary("История студента").Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
 app.MapGet("/api/teacher/students", async (AppDbContext db, CancellationToken ct) =>
-    Results.Ok(await db.Users.AsNoTracking().Where(x => x.Role == "student").OrderByDescending(x => x.CreatedAt)
-        .Select(x => new TeacherStudentDto(x.Id.ToString(), x.DisplayName, x.Login, x.CreatedAt,
-            db.Attempts.Count(attempt => attempt.StudentId == x.Id)))
-        .ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Список студентов").Produces<TeacherStudentDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
+    Results.Ok(await db.Database.SqlQueryRaw<TeacherStudentDto>("""
+        SELECT u."Id"::text AS "Id", u."DisplayName", u."Login", u."CreatedAt" AS "RegisteredAt",
+               (SELECT count(*)::int FROM "Attempts" a WHERE a."StudentId"=u."Id") AS "AttemptCount",
+               g.id AS "GroupId", g.name AS "GroupName"
+        FROM "Users" u LEFT JOIN study_groups g ON u."StudyGroupId"=g.id
+        WHERE u."Role"='student' ORDER BY g.name NULLS LAST, g.id, u."DisplayName", u."Login"
+        """).ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Список студентов").Produces<TeacherStudentDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
 app.MapDelete("/api/teacher/students/{studentId}", async (string studentId, AppDbContext db, CancellationToken ct) =>
 {
@@ -803,8 +807,14 @@ static async Task<IResult> RegisterStudent(RegisterRequest request, AppDbContext
     var minimumPasswordLength = 4;
     if (name.Length is < 2 or > 120 || login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+-]+$") || string.IsNullOrEmpty(request.Password) || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
         return Results.BadRequest(new { code = "invalid_request", message = $"Проверьте имя и логин (3–80 букв, цифр или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
+    if (string.IsNullOrWhiteSpace(request.InviteCode))
+        return Results.BadRequest(new ApiError("invite_required", "Введите код приглашения от преподавателя."));
+    await using var transaction = await db.Database.BeginTransactionAsync(ct);
+    var groupId = request.InviteCode.Trim().Length <= 64 ? await Invitations.Resolve(db, request.InviteCode, ct) : null;
+    if (groupId == null)
+        return Results.BadRequest(new ApiError("invalid_invite", "Код группы неверен или отключён."));
     if (await db.Users.AnyAsync(x => x.Login == login || x.Email == login, ct)) return Results.Conflict(new { code = "conflict", message = "Такой логин уже занят" });
-    var user = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, DisplayName = name, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
+    var user = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, DisplayName = name, StudyGroupId = groupId, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
     user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, request.Password);
     db.Users.Add(user);
     MobileTokenResponse? tokens = null;
@@ -819,6 +829,7 @@ static async Task<IResult> RegisterStudent(RegisterRequest request, AppDbContext
     {
         return Results.Conflict(new ApiError("conflict", "Такой логин уже занят"));
     }
+    await transaction.CommitAsync(ct);
     if (tokens != null) return Results.Ok(tokens);
     await SignIn(http, user);
     return Results.Ok(ToUserDto(user));
@@ -842,13 +853,13 @@ record CreateAttemptRequest(string? TopicId, int TotalQuestions, int CorrectAnsw
 record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect, bool NeedsReview = false);
 record ReviewAnswerRequest(int Index, bool IsCorrect);
 record AttemptDto(int Id, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, Guid? ClientAttemptId, string AttemptType);
-record RegisterRequest(string DisplayName, string Login, string Password);
+record RegisterRequest(string DisplayName, string Login, string Password, string InviteCode);
 record LoginRequest(string Login, string Password);
 record MobileRefreshRequest(string RefreshToken);
 record MemoryPlateRequest(string Value);
 record UserDto(string Id, string DisplayName, string Login, string Role);
 record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
-record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount);
+record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount, Guid? GroupId, string? GroupName);
 record ImportManifest(ImportTopic? Topic, List<ImportQuestion>? Questions, ImportMemory? Memory);
 record ImportTopic(string? Id, string? Title, string? Description, int SortOrder = 0);
 record ImportQuestion(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? Image);

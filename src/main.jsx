@@ -1,3 +1,4 @@
+import InvitationsPage from './InvitationsPage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
@@ -59,6 +60,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('login');
+  const [inviteCode, setInviteCode] = useState('');
   const [authName, setAuthName] = useState('');
   const [authLogin, setAuthLogin] = useState('');
   const [authPassword, setAuthPassword] = useState('');
@@ -206,9 +208,9 @@ function App() {
     event.preventDefault(); setAuthBusy(true); setAuthMessage('');
     try {
       const account = authMode === 'register'
-        ? await api.register({ displayName: authName, login: authLogin, password: authPassword })
+        ? await api.register({ inviteCode: inviteCode.trim(), displayName: authName, login: authLogin, password: authPassword })
         : await api.login({ login: authLogin, password: authPassword });
-      setUser(account); setPage(accountHome(account.role)); setAuthPassword('');
+      setUser(account); setPage(accountHome(account.role)); setAuthPassword(''); setInviteCode('');
     } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : error.message.startsWith('Проверьте имя и логин') ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
     finally { setAuthBusy(false); }
   }
@@ -326,7 +328,7 @@ function App() {
       </header>
 
       {!authChecked && <main className="auth-page"><span className="brand-mark"><GraduationCap size={20}/></span><p>Проверяем вход…</p></main>}
-      {authChecked && !user && page !== 'mobile' && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Ваше имя<input autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} required minLength={2} maxLength={120} placeholder="Имя Фамилия"/></label>}<label>Логин<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Например, преподаватель"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
+      {authChecked && !user && page !== 'mobile' && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Ваше имя<input autoComplete="name" value={authName} onChange={event => setAuthName(event.target.value)} required minLength={2} maxLength={120} placeholder="Имя Фамилия"/></label>}{authMode === 'register' && <label>Код учебной группы<input required value={inviteCode} onChange={e => setInviteCode(e.target.value)} placeholder="Код от преподавателя" autoCapitalize="characters" spellCheck={false}/></label>}<label>Логин<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Например, преподаватель"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
 
       {authChecked && user && <>
       <aside className="desktop-sidebar">
@@ -356,6 +358,7 @@ function App() {
 
       {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
+      {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
       {page === 'adminMemory' && user.role === 'teacher' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
@@ -366,6 +369,7 @@ function App() {
         <div className="teacher-actions">
           <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
           <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
+          <button className="secondary-button" onClick={() => setPage('invitations')}>Учебные группы</button>
           <button className="secondary-button" onClick={() => setPage('adminMemory')}>Управление памятью</button>
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
@@ -378,7 +382,7 @@ function App() {
         {teacherSection === 'students' && !selectedTeacherStudent && <div className="teacher-student-list">{teacherStudents.length === 0 ? <div className="empty-history"><strong>Пока нет зарегистрированных обучающихся</strong><p>Обучающиеся появятся здесь после создания аккаунта.</p></div> : teacherStudents.map(student => <article className="teacher-student-card" key={student.id}>
           <button className="teacher-student-open" type="button" onClick={() => openTeacherStudent(student)}>
             <span className="teacher-student-avatar">{student.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span>
-            <span className="teacher-student-info"><strong>{student.displayName}</strong><span>Логин: {student.login}</span><small>Регистрация: {new Date(student.registeredAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
+            <span className="teacher-student-info"><strong>{student.displayName}</strong><span>{student.groupName || "Без группы"} · {student.login}</span><small>Регистрация: {new Date(student.registeredAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</small></span>
             <span className="teacher-student-attempts"><strong>{student.attemptCount}</strong><span>попыток</span></span>
           </button>
           <button className="teacher-student-delete" type="button" onClick={() => deleteStudent(student)}>Удалить</button>
@@ -509,7 +513,7 @@ function AndroidReleasePage({ onLogout }) {
   return <main className="mobile-download-page"><h1>Кабинет разработчика</h1><h2>Публикация APK</h2>
     <p>Новая сборка заменит текущую версию для скачивания.</p>
     <form className="auth-form" onSubmit={publish}>
-      <label>Файл Android до 24 МиБ<input type="file" accept=".apk" required disabled={busy}
+      <label>Файл Android до 24 МБ<input type="file" accept=".apk" required disabled={busy}
         onChange={event => { setFile(event.target.files[0]); setMessage(''); }}/></label>
       <button className="primary-button" disabled={!file || busy}>{busy ? 'Загрузка…' : 'Опубликовать APK'}</button>
     </form><p role="status">{message}</p><button className="profile-settings-button" onClick={onLogout}>Выйти из аккаунта</button>

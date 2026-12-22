@@ -46,6 +46,7 @@ public sealed class Attempt
 
 public sealed class AppUser
 {
+    public Guid? StudyGroupId { get; set; }
     public Guid Id { get; set; }
     public string Login { get; set; } = "";
     // Kept during the login-field migration so existing accounts retain their old identifier.
