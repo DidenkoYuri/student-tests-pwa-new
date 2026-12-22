@@ -18,7 +18,8 @@ internal static class HealthEndpoints
 {
     public static void Map(WebApplication app)
     {
-        app.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
+        var routes = app.MapGroup("").WithTags("Состояние");
+        routes.MapGet("/api/health", async (AppDbContext db, CancellationToken ct) =>
         {
             var databaseAvailable = await db.Database.CanConnectAsync(ct);
             return Results.Ok(new { status = "ok", database = databaseAvailable ? "connected" : "unavailable" });

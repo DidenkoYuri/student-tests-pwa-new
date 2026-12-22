@@ -11,13 +11,14 @@ public static class AndroidRelease
 
     public static void Map(WebApplication app)
     {
-        app.MapGet("/api/mobile/android/status", (IWebHostEnvironment env, HttpResponse response) =>
+        var routes = app.MapGroup("").WithTags("Мобильное приложение");
+        routes.MapGet("/api/mobile/android/status", (IWebHostEnvironment env, HttpResponse response) =>
         {
             response.Headers.CacheControl = "no-store";
             return Results.Ok(new { published = File.Exists(Published(env)) });
         }).WithSummary("Наличие опубликованного APK");
 
-        app.MapGet("/api/mobile/android/download", (IWebHostEnvironment env, HttpResponse response) =>
+        routes.MapGet("/api/mobile/android/download", (IWebHostEnvironment env, HttpResponse response) =>
         {
             response.Headers.CacheControl = "no-store";
             try
@@ -31,7 +32,7 @@ public static class AndroidRelease
             }
         }).WithSummary("Скачать актуальный APK");
 
-        app.MapPost("/api/admin/android-release", Upload).RequireAuthorization("Developer")
+        routes.MapPost("/api/admin/android-release", Upload).RequireAuthorization("Developer")
             .Accepts<Stream>("application/vnd.android.package-archive")
             .WithSummary("Опубликовать APK для Android");
     }

@@ -18,17 +18,18 @@ internal static class MemoryEndpoints
 {
     public static void Map(WebApplication app)
     {
-        app.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToken ct) =>
+        var routes = app.MapGroup("").WithTags("Память");
+        routes.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToken ct) =>
         {
             var file = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", "memory-pool.json");
             if (!File.Exists(file)) return Results.NotFound();
             return Results.Text(await File.ReadAllTextAsync(file, ct), "application/json");
         }).WithSummary("Материалы для запоминания").Produces<MemoryPool>(200).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        app.MapGet("/api/admin/memory", async (IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapGet("/api/admin/memory", async (IWebHostEnvironment env, CancellationToken ct) =>
             Results.Ok(await MemoryPoolStore.Read(env, ct))).RequireAuthorization("Teacher").WithSummary("Редактируемый набор памяти").Produces<MemoryPool>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
-        app.MapPost("/api/admin/memory/plates", async (MemoryPlateRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapPost("/api/admin/memory/plates", async (MemoryPlateRequest request, IWebHostEnvironment env, CancellationToken ct) =>
         {
             var value = request.Value?.Trim().ToUpperInvariant();
             if (!MemoryPoolStore.ValidPlate(value)) return Results.BadRequest(new { code = "invalid_request", message = "Укажите номер в формате А123ВС 77." });
@@ -46,7 +47,7 @@ internal static class MemoryEndpoints
             finally { MemoryPoolStore.Gate.Release(); }
         }).RequireAuthorization("Teacher").WithSummary("Добавление номера").Produces<MemoryPlate>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(409).Produces<ApiError>(500);
 
-        app.MapPost("/api/admin/memory/faces", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapPost("/api/admin/memory/faces", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
         {
             if (!request.HasFormContentType || request.ContentLength is > 5_100_000)
                 return Results.BadRequest(new { code = "invalid_request", message = "Передайте фотографию до 5 МБ." });
@@ -90,7 +91,7 @@ internal static class MemoryEndpoints
             finally { MemoryPoolStore.Gate.Release(); }
         }).RequireAuthorization("Teacher").WithSummary("Добавление лица").Produces<MemoryFace>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(413).Produces<ApiError>(500);
 
-        app.MapDelete("/api/admin/memory/{kind}/{id}", async (string kind, string id, IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapDelete("/api/admin/memory/{kind}/{id}", async (string kind, string id, IWebHostEnvironment env, CancellationToken ct) =>
         {
             if (kind is not ("faces" or "plates")) return Results.BadRequest();
             await MemoryPoolStore.Gate.WaitAsync(ct);

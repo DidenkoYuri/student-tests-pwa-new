@@ -18,7 +18,8 @@ internal static class AttemptsEndpoints
 {
     public static void Map(WebApplication app)
     {
-        app.MapPost("/api/attempts", async (CreateAttemptRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        var routes = app.MapGroup("").WithTags("Результаты");
+        routes.MapPost("/api/attempts", async (CreateAttemptRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -70,7 +71,7 @@ internal static class AttemptsEndpoints
             return Results.Created((string?)null, ToAttemptDto(attempt));
         }).RequireAuthorization().Produces<AttemptDto>(201).Produces<AttemptDto>(200).WithSummary("Сохранение попытки").Produces<AttemptDto>(201).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(409).Produces<ApiError>(500);
 
-        app.MapGet("/api/attempts", async (AppDbContext db, HttpContext http, CancellationToken ct) =>
+        routes.MapGet("/api/attempts", async (AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);

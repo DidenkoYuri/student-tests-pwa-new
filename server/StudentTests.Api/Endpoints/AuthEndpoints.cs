@@ -18,7 +18,8 @@ internal static class AuthEndpoints
 {
     public static void Map(WebApplication app)
     {
-        app.MapGet("/api/auth/me", async (ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
+        var routes = app.MapGroup("").WithTags("Авторизация");
+        routes.MapGet("/api/auth/me", async (ClaimsPrincipal principal, AppDbContext db, CancellationToken ct) =>
         {
             var id = Guid.Parse(principal.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var group = await db.Database.SqlQuery<string>($"""
@@ -30,21 +31,21 @@ internal static class AuthEndpoints
                 principal.FindFirstValue(ClaimTypes.Role)!, group.FirstOrDefault()));
         }).RequireAuthorization().WithSummary("Текущий аккаунт").Produces<UserDto>(200).Produces<ApiError>(401).Produces<ApiError>(500);
 
-        app.MapGet("/api/auth/password-policy", (IWebHostEnvironment env) => Results.Ok(new
+        routes.MapGet("/api/auth/password-policy", (IWebHostEnvironment env) => Results.Ok(new
         {
             studentMinLength = env.IsDevelopment() ? 4 : 4
         })).WithSummary("Правила пароля").Produces<PasswordPolicyInfo>(200).Produces<ApiError>(500);
 
-        app.MapPost("/api/auth/register", (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        routes.MapPost("/api/auth/register", (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
             RegisterStudent(request, db, http, false, ct))
             .WithSummary("Регистрация").Produces<UserDto>(200).Produces<ApiError>(400).Produces<ApiError>(409).Produces<ApiError>(500);
 
-        app.MapPost("/api/auth/mobile/register", (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        routes.MapPost("/api/auth/mobile/register", (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
             RegisterStudent(request, db, http, true, ct))
             .WithSummary("Регистрация студента и выдача мобильных токенов")
             .Produces<MobileTokenResponse>(200).Produces<ApiError>(400).Produces<ApiError>(409).Produces<ApiError>(500);
 
-        app.MapPost("/api/auth/login", async (LoginRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        routes.MapPost("/api/auth/login", async (LoginRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
             var login = request.Login.Trim().ToLowerInvariant();
             var user = await db.Users.SingleOrDefaultAsync(x => x.Login == login || x.Email == login, ct);
@@ -54,9 +55,9 @@ internal static class AuthEndpoints
             return Results.Ok(ToUserDto(user));
         }).WithSummary("Вход через браузер").Produces<UserDto>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(500);
 
-        app.MapPost("/api/auth/logout", async (HttpContext http) => { await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme); return Results.NoContent(); }).RequireAuthorization().WithSummary("Выход из браузера").Produces(204).Produces<ApiError>(401).Produces<ApiError>(500);
+        routes.MapPost("/api/auth/logout", async (HttpContext http) => { await http.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme); return Results.NoContent(); }).RequireAuthorization().WithSummary("Выход из браузера").Produces(204).Produces<ApiError>(401).Produces<ApiError>(500);
 
-        app.MapPost("/api/auth/mobile/login", async (LoginRequest request, AppDbContext db, CancellationToken ct) =>
+        routes.MapPost("/api/auth/mobile/login", async (LoginRequest request, AppDbContext db, CancellationToken ct) =>
         {
             if (string.IsNullOrWhiteSpace(request.Login) || string.IsNullOrEmpty(request.Password))
                 return Results.BadRequest(new { code = "invalid_request", message = "Укажите логин и пароль" });
@@ -70,7 +71,7 @@ internal static class AuthEndpoints
             return Results.Ok(response);
         }).WithSummary("Вход с телефона. Access действует 15 минут, refresh — 30 дней").Produces<MobileTokenResponse>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(500);
 
-        app.MapPost("/api/auth/mobile/refresh", async (MobileRefreshRequest request, AppDbContext db, CancellationToken ct) =>
+        routes.MapPost("/api/auth/mobile/refresh", async (MobileRefreshRequest request, AppDbContext db, CancellationToken ct) =>
         {
             if (string.IsNullOrEmpty(request.RefreshToken) || request.RefreshToken.Length != 64) return Results.Unauthorized();
             var hash = MobileTokens.Hash(request.RefreshToken);
@@ -89,7 +90,7 @@ internal static class AuthEndpoints
             return Results.Ok(response);
         }).WithSummary("Однократный обмен refreshToken. Сохраните оба новых токена вместе. Повтор старого токена возвращает 401").Produces<MobileTokenResponse>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(500);
 
-        app.MapPost("/api/auth/mobile/logout", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
+        routes.MapPost("/api/auth/mobile/logout", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var header = http.Request.Headers.Authorization.ToString();
             if (!header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) return Results.Unauthorized();

@@ -18,12 +18,13 @@ internal static class TopicsEndpoints
 {
     public static void Map(WebApplication app)
     {
-        app.MapGet("/api/topics", async (AppDbContext db, CancellationToken ct) =>
+        var routes = app.MapGroup("").WithTags("Тесты");
+        routes.MapGet("/api/topics", async (AppDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Topics.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder)
                 .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count))
                 .ToListAsync(ct))).WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
 
-        app.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
+        routes.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
         {
             if (!await db.Topics.AnyAsync(x => x.Id == topicId && x.IsActive, ct)) return Results.NotFound(new { code = "not_found", message = "Тема не найдена" });
             var query = db.Questions.AsNoTracking().Where(x => x.TopicId == topicId).OrderBy(x => x.SortOrder);
@@ -32,7 +33,7 @@ internal static class TopicsEndpoints
             return Results.Ok(questions);
         }).WithSummary("Вопросы темы").Produces<QuestionDto[]>(200).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        app.MapGet("/api/admin/topics", async (AppDbContext db, CancellationToken ct) =>
+        routes.MapGet("/api/admin/topics", async (AppDbContext db, CancellationToken ct) =>
         {
             var topics = await db.Topics.AsNoTracking().Include(x => x.Questions).OrderBy(x => x.SortOrder).ThenBy(x => x.Title).ToListAsync(ct);
             return Results.Ok(topics.Select(x => new AdminTopicDto(x.Id, x.Title, x.Description, x.SortOrder, x.IsActive,
@@ -40,7 +41,7 @@ internal static class TopicsEndpoints
                     q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList())));
         }).RequireAuthorization("Teacher").WithSummary("Каталог преподавателя").Produces<AdminTopicDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
-        app.MapPost("/api/admin/question-images", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapPost("/api/admin/question-images", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
         {
             if (!request.HasFormContentType || request.ContentLength is > 5_100_000)
                 return Results.BadRequest(new { code = "invalid_request", message = "Передайте изображение до 5 МБ." });
@@ -64,7 +65,7 @@ internal static class TopicsEndpoints
             return Results.Ok(new { imageUrl = "/uploads/questions/" + name });
         }).RequireAuthorization("Teacher").WithSummary("Загрузка иллюстрации").Produces<ImageInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(413).Produces<ApiError>(500);
 
-        app.MapPost("/api/admin/topics", async (UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
+        routes.MapPost("/api/admin/topics", async (UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
         {
             var error = ValidateNewTopic(request);
             if (error is not null) return Results.BadRequest(new { code = "invalid_request", message = error });
@@ -90,7 +91,7 @@ internal static class TopicsEndpoints
             return Results.Created($"/api/admin/topics/{topicId}", new { id = topicId, message = "Тест создан" });
         }).RequireAuthorization("Teacher").WithSummary("Создание темы").Produces<TopicCreatedInfo>(201).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
-        app.MapPut("/api/admin/topics/{topicId}", async (string topicId, UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
+        routes.MapPut("/api/admin/topics/{topicId}", async (string topicId, UpdateTopicRequest request, AppDbContext db, CancellationToken ct) =>
         {
             var topic = await db.Topics.Include(x => x.Questions).SingleOrDefaultAsync(x => x.Id == topicId, ct);
             if (topic is null) return Results.NotFound(new { code = "not_found", message = "Тест не найден" });
@@ -121,7 +122,7 @@ internal static class TopicsEndpoints
             return Results.Ok(new { message = "Изменения теста сохранены" });
         }).RequireAuthorization("Teacher").WithSummary("Изменение темы").Produces<MessageInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        app.MapDelete("/api/admin/topics/{topicId}", async (string topicId, AppDbContext db, CancellationToken ct) =>
+        routes.MapDelete("/api/admin/topics/{topicId}", async (string topicId, AppDbContext db, CancellationToken ct) =>
         {
             var topic = await db.Topics.SingleOrDefaultAsync(x => x.Id == topicId, ct);
             if (topic is null) return Results.NotFound(new { code = "not_found", message = "Тест не найден" });
@@ -130,7 +131,7 @@ internal static class TopicsEndpoints
             return Results.Ok(new { message = "Тест скрыт у студентов; история попыток сохранена" });
         }).RequireAuthorization("Teacher").WithSummary("Скрытие темы").Produces<MessageInfo>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        app.MapPost("/api/admin/topics/{topicId}/restore", async (string topicId, AppDbContext db, CancellationToken ct) =>
+        routes.MapPost("/api/admin/topics/{topicId}/restore", async (string topicId, AppDbContext db, CancellationToken ct) =>
         {
             var topic = await db.Topics.SingleOrDefaultAsync(x => x.Id == topicId, ct);
             if (topic is null) return Results.NotFound(new { code = "not_found", message = "Тест не найден" });
@@ -139,7 +140,7 @@ internal static class TopicsEndpoints
             return Results.Ok(new { message = "Тест снова доступен студентам" });
         }).RequireAuthorization("Teacher").WithSummary("Восстановление темы").Produces<MessageInfo>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        app.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapPost("/api/admin/import", async (HttpRequest request, AppDbContext db, IWebHostEnvironment env, CancellationToken ct) =>
         {
             var isExcelUpload = request.ContentType?.StartsWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", StringComparison.OrdinalIgnoreCase) == true;
             var isZipUpload = request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) == true;
@@ -240,7 +241,7 @@ internal static class TopicsEndpoints
             catch (InvalidDataException ex) { return Results.BadRequest(new { code = "invalid_request", message = ex.Message }); }
         }).RequireAuthorization("Teacher").WithSummary("Импорт вопросов").Produces<TopicImportInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(413).Produces<ApiError>(500);
 
-        app.MapPost("/api/admin/import-memory", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapPost("/api/admin/import-memory", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
         {
             if (request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) != true)
                 return Results.BadRequest(new { code = "invalid_request", message = "Для отдельной загрузки памяти нужен ZIP с memory.xlsx и папкой images/" });

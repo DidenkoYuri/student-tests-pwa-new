@@ -34,7 +34,7 @@ public static class Invitations
 
     public static void Map(WebApplication app)
     {
-        var routes = app.MapGroup("/api/teacher/invitations").RequireAuthorization("Teacher");
+        var routes = app.MapGroup("/api/teacher/invitations").WithTags("Учебные группы").RequireAuthorization("Teacher");
         routes.MapPost("", async (GroupInvitation request, ClaimsPrincipal user, AppDbContext db, IDataProtectionProvider protection, CancellationToken ct) =>
         {
             var name = request.GroupName?.Trim();
