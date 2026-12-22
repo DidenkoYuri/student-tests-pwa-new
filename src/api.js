@@ -15,6 +15,7 @@ async function request(path, options) {
 export const api = {
   deleteGroup: id => request('/teacher/invitations/' + id + '/group', { method: 'DELETE' }),
   groupCode: id => request('/teacher/invitations/' + id + '/code'),
+  groupStudents: id => request('/teacher/invitations/' + encodeURIComponent(id) + '/students'),
   invitations: () => request('/teacher/invitations'),
   issueInvitations: batch => request('/teacher/invitations', { method: 'POST', body: JSON.stringify(batch) }),
   revokeInvitation: id => request('/teacher/invitations/' + id, { method: 'DELETE' }),

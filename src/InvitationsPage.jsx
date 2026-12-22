@@ -7,6 +7,9 @@ export default function InvitationsPage() {
   const [groups, setGroups] = useState([]);
   const [message, setMessage] = useState('');
   const [visible, setVisible] = useState({});
+  const [selectedGroup, setSelectedGroup] = useState(null);
+  const [students, setStudents] = useState([]);
+  const [loadingGroup, setLoadingGroup] = useState(null);
   const [busy, setBusy] = useState(false);
   async function refresh() { setGroups(await api.invitations()); }
   useEffect(() => { refresh().catch(e => setMessage(e.message)); }, []);
@@ -28,6 +31,16 @@ export default function InvitationsPage() {
       setVisible(current => ({ ...current, [id]: result.code }));
     } catch (e) { setMessage(e.message); }
   }
+  async function showStudents(id) {
+    if (selectedGroup === id) { setSelectedGroup(null); return; }
+    setSelectedGroup(id);
+    setStudents([]);
+    setLoadingGroup(id);
+    setMessage('');
+    try { setStudents(await api.groupStudents(id)); }
+    catch (e) { setMessage(e.message); setSelectedGroup(null); }
+    finally { setLoadingGroup(null); }
+  }
   return <main className="teacher-page"><h1>Учебные группы</h1>
     <form className="auth-form" onSubmit={event => {
       event.preventDefault();
@@ -40,6 +53,11 @@ export default function InvitationsPage() {
     </form><p role="status">{message}</p>
     {groups.map(g => <article key={g.id} className="teacher-student-card"><strong>{g.groupName}</strong> · {g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}
       <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>
+      <button className="text-button" disabled={busy || loadingGroup !== null} aria-expanded={selectedGroup === g.id} onClick={() => showStudents(g.id)}>{selectedGroup === g.id ? 'Скрыть студентов' : 'Студенты группы'}</button>
+      {selectedGroup === g.id && <div>
+        {loadingGroup === g.id ? <p>Загрузка…</p> : students.length === 0 ? <p>В группе пока нет студентов.</p> :
+          <ul>{students.map(student => <li key={student.id}>{student.displayName} · {student.login}</li>)}</ul>}
+      </div>}
       {g.active && <button className="text-button" disabled={busy} onClick={() => showCode(g.id)}>{visible[g.id] ? 'Скрыть код' : 'Показать код'}</button>}
       {visible[g.id] && <input readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
       <button className="text-button" disabled={busy} onClick={() => deleteGroup(g)}>Удалить группу</button>

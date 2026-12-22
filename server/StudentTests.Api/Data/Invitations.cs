@@ -9,6 +9,7 @@ namespace StudentTests.Api.Data;
 
 public sealed record GroupInvitation(string GroupName, string Code);
 public sealed record GroupStatus(Guid Id, string GroupName, bool Active);
+public sealed record GroupStudent(string Id, string DisplayName, string Login);
 
 public static class Invitations
 {
@@ -64,6 +65,21 @@ public static class Invitations
                 FROM study_groups WHERE teacher_id={teacher} ORDER BY name
                 """).ToListAsync(ct);
         }).WithSummary("Учебные группы преподавателя");
+        routes.MapGet("/{id:guid}/students", async (Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var owned = await db.Database.SqlQuery<Guid>($"""
+                SELECT id AS "Value" FROM study_groups WHERE id={id} AND teacher_id={teacher}
+                """).ToListAsync(ct);
+            if (owned.Count == 0) return Results.NotFound();
+            var students = await db.Database.SqlQuery<GroupStudent>($"""
+                SELECT u."Id"::text AS "Id", u."DisplayName", u."Login"
+                FROM "Users" u JOIN study_groups g ON u."StudyGroupId"=g.id
+                WHERE g.id={id} AND g.teacher_id={teacher} AND u."Role"='student'
+                ORDER BY u."DisplayName", u."Login"
+                """).ToListAsync(ct);
+            return Results.Ok(students);
+        }).WithSummary("Студенты учебной группы");
         routes.MapGet("/{id:guid}/code", async (Guid id, ClaimsPrincipal user, AppDbContext db,
             IDataProtectionProvider protection, HttpResponse response, CancellationToken ct) =>
         {
