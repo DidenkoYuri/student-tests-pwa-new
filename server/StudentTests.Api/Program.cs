@@ -175,23 +175,14 @@ app.MapGet("/api/auth/password-policy", (IWebHostEnvironment env) => Results.Ok(
     studentMinLength = env.IsDevelopment() ? 4 : 4
 })).WithSummary("Правила пароля").Produces<PasswordPolicyInfo>(200).Produces<ApiError>(500);
 
-app.MapPost("/api/auth/register", async (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
-{
-    var login = request.Login.Trim().ToLowerInvariant();
-    var name = request.DisplayName.Trim();
-    // Keep student password requirements the same locally and in production.
-    var minimumPasswordLength = 4;
-    if (name.Length is < 2 or > 120 || login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+-]+$") || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
-        return Results.BadRequest(new { code = "invalid_request", message = $"Проверьте имя и логин (3–80 букв, цифр или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
-    if (await db.Users.AnyAsync(x => x.Login == login || x.Email == login, ct)) return Results.Conflict(new { code = "conflict", message = "Такой логин уже занят" });
-    var user = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, DisplayName = name, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
-    user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, request.Password);
-    db.Users.Add(user);
-    try { await db.SaveChangesAsync(ct); }
-    catch (DbUpdateException) { return Results.Conflict(new { code = "conflict", message = "Такой логин уже занят" }); }
-    await SignIn(http, user);
-    return Results.Ok(ToUserDto(user));
-}).WithSummary("Регистрация").Produces<UserDto>(200).Produces<ApiError>(400).Produces<ApiError>(409).Produces<ApiError>(500);
+app.MapPost("/api/auth/register", (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+    RegisterStudent(request, db, http, false, ct))
+    .WithSummary("Регистрация").Produces<UserDto>(200).Produces<ApiError>(400).Produces<ApiError>(409).Produces<ApiError>(500);
+
+app.MapPost("/api/auth/mobile/register", (RegisterRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+    RegisterStudent(request, db, http, true, ct))
+    .WithSummary("Регистрация студента и выдача мобильных токенов")
+    .Produces<MobileTokenResponse>(200).Produces<ApiError>(400).Produces<ApiError>(409).Produces<ApiError>(500);
 
 app.MapPost("/api/auth/login", async (LoginRequest request, AppDbContext db, HttpContext http, CancellationToken ct) =>
 {
@@ -803,6 +794,35 @@ static string? ValidateQuestion(UpdateQuestionRequest q, int index)
 }
 
 static AttemptDto ToAttemptDto(Attempt a) => new(a.Id, a.TopicId, a.TotalQuestions, a.CorrectAnswers, a.FeedbackMode, a.CompletedAt, a.MemoryFacesCorrect, a.MemoryPlatesCorrect, a.ClientAttemptId, a.TopicId == null ? "memory_faces" : "topic");
+
+static async Task<IResult> RegisterStudent(RegisterRequest request, AppDbContext db, HttpContext http, bool mobile, CancellationToken ct)
+{
+    var login = (request.Login ?? "").Trim().ToLowerInvariant();
+    var name = (request.DisplayName ?? "").Trim();
+    // Keep student password requirements the same locally and in production.
+    var minimumPasswordLength = 4;
+    if (name.Length is < 2 or > 120 || login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+-]+$") || string.IsNullOrEmpty(request.Password) || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
+        return Results.BadRequest(new { code = "invalid_request", message = $"Проверьте имя и логин (3–80 букв, цифр или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
+    if (await db.Users.AnyAsync(x => x.Login == login || x.Email == login, ct)) return Results.Conflict(new { code = "conflict", message = "Такой логин уже занят" });
+    var user = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, DisplayName = name, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
+    user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, request.Password);
+    db.Users.Add(user);
+    MobileTokenResponse? tokens = null;
+    if (mobile)
+    {
+        var issued = MobileTokens.Create(user.Id);
+        db.MobileSessions.Add(issued.Session);
+        tokens = issued.Response;
+    }
+    try { await db.SaveChangesAsync(ct); }
+    catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: "23505" })
+    {
+        return Results.Conflict(new ApiError("conflict", "Такой логин уже занят"));
+    }
+    if (tokens != null) return Results.Ok(tokens);
+    await SignIn(http, user);
+    return Results.Ok(ToUserDto(user));
+}
 
 static UserDto ToUserDto(AppUser user) => new(user.Id.ToString(), user.DisplayName, user.Login, user.Role);
 static Task SignIn(HttpContext http, AppUser user) => http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
