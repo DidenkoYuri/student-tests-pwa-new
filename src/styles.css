@@ -376,6 +376,16 @@
 .profile-account-footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)} .profile-account-footer .profile-settings-button{margin-top:0}
 
 @media (max-width: 1023px) {
+  .teacher-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .teacher-actions .secondary-button {
+    width: 100%;
+    background: #283C5F;
+    border-color: #283C5F;
+    color: #fff;
+  }
   .profile-panel .profile-settings-button { width: 100%; justify-content: center; }
 }
 .teacher-bulk-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0}.teacher-bulk-actions label,.student-select{display:flex;align-items:center;gap:8px}.student-select{flex-shrink:0}.student-select input,.teacher-bulk-actions input{width:20px;height:20px;accent-color:#283C5F}.teacher-bulk-actions button:disabled{opacity:.5;cursor:not-allowed}
