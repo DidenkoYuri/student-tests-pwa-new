@@ -72,6 +72,6 @@ export function mapQuestion(dto) {
     answer: dto.correctAnswers ?? [],
     answerText: dto.acceptedTextAnswers ?? [],
     explanation: dto.explanation,
-    imageUrl: dto.imageUrl,
+    imageUrl: dto.imageUrl?.startsWith('/uploads/') ? `${API_BASE}/api${dto.imageUrl}` : dto.imageUrl,
   };
 }

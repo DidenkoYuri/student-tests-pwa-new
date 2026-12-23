@@ -465,7 +465,7 @@ function App() {
 
       {page === 'memorize' && memoryChallenge && <main className="memory-page"><div className="memory-heading"><div><span className="eyebrow muted">ЭТАП 1 ИЗ 3 · ТРЕНИРОВКА ПАМЯТИ</span><h1>Запомните лица и номера</h1><p>После теста нужно будет узнать их снова.</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div><section className="memory-panel"><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div><div className="memory-note">Показ завершится автоматически</div></section></main>}
 {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{questionTypes[current.type] || 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
-        {(current.type === 'image' || current.imageUrl) && <div className="question-illustration">{current.imageUrl ? <img src={current.imageUrl} alt="Иллюстрация к вопросу"/> : <div className="book-illustration"><BookOpen size={91} strokeWidth={1.15}/><span>✦</span></div>}</div>}
+        {(current.type === 'image' || current.imageUrl) && <QuestionIllustration key={current.q + (current.imageUrl || '')} src={current.imageUrl}/>}
         <h1 className="question-title">{current.q}</h1>{current.hint && <p className="question-hint">{current.hint}</p>}
         {structuredTypes.includes(current.type) ? <StructuredAnswer question={current} selected={selected} typed={typed} setSelected={setSelected} setTyped={setTyped} disabled={checked}/> : current.type === 'text' ? <div className="answer-input-wrap"><input value={typed} onChange={e => setTyped(e.target.value)} onKeyDown={e => e.key === 'Enter' && !checked && submitAnswer()} placeholder="Введите ответ" disabled={checked}/><small>Регистр букв не важен</small></div> : <div className="answer-options">{current.options.map((option, i) => { const chosen = selected.includes(i); const correct = current.answer.includes(i); const reveal = checked; return <button key={option} className={`answer-option ${chosen ? 'chosen' : ''} ${reveal && correct ? 'is-correct' : ''} ${reveal && chosen && !correct ? 'is-wrong' : ''}`} onClick={() => toggleOption(i)}><span className={`option-mark ${current.type === 'multi' ? 'checkbox' : ''}`}>{reveal && correct ? <Check size={16}/> : chosen ? <span/> : null}</span><span>{option}</span></button>; })}</div>}
         {checked && <div className={`feedback-card ${answeredCorrectly ? 'good' : 'try-again'}`}><span className="feedback-icon">{answeredCorrectly ? <CheckCircle2 size={19}/> : <CircleHelp size={19}/>}</span><div><strong>{current.type === 'essay' ? 'Ответ проверит преподаватель' : answeredCorrectly ? 'Верно! Отличная работа.' : 'Почти! Разберёмся.'}</strong><p>{current.explanation}</p></div></div>}
@@ -504,6 +504,14 @@ function MemoryRecall({ challenge, step, faces, plates, onToggle, onNext, onBack
       <button className="recall-next" disabled={selected.length !== 5} onClick={isFaces ? onNext : onSubmit}>{isFaces ? 'К выбору номеров' : 'Завершить тест'} <ArrowRight size={17}/></button>
     </div>
   </main>;
+}
+
+function QuestionIllustration({ src }) {
+  const [failed, setFailed] = useState(false);
+  return <div className="question-illustration">
+    {src && !failed ? <img src={src} alt="Иллюстрация к вопросу" onError={() => setFailed(true)}/> :
+      <p role="status">Изображение недоступно. Сообщите преподавателю.</p>}
+  </div>;
 }
 
 function HistoryPage({ history, topics, gradeScale, onStart }) {

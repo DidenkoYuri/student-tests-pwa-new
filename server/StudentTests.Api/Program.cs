@@ -163,6 +163,13 @@ app.UseAuthentication();
 app.UseAuthorization();
 Directory.CreateDirectory(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads"));
 app.UseStaticFiles();
+// The web proxy forwards /api/ to the API container. Serve uploaded images there too.
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(
+        Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads")),
+    RequestPath = "/api/uploads"
+});
 AndroidRelease.Map(app);
 GradeScale.Map(app);
 Invitations.Map(app);
