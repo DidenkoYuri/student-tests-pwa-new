@@ -568,3 +568,10 @@
 .answer-option .option-mark>span{display:block;width:6px;height:6px;border-radius:50%;background:white}
 .answer-option.chosen .option-mark.checkbox:has(span):after{position:absolute;inset:0;display:grid;place-items:center;line-height:1}
 .answer-option .option-mark.checkbox>span{display:none}
+.teacher-student-card.group-card{display:flex;flex-wrap:wrap}
+.group-performance{flex:1 0 100%;min-width:0;border-top:1px solid var(--line);padding-top:10px}
+.group-performance-student{border-bottom:1px solid var(--line)}
+.group-performance-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;padding:12px 4px;border:0;background:transparent;text-align:left;color:var(--accent)}
+.group-performance-toggle>span:first-child{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.group-performance-toggle small{color:var(--muted)}
+.group-performance-details{padding:0 12px 8px;color:var(--ink);font-size:14px}

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api';
+import { gradeFor } from './GradeScalePage';
 
 export default function InvitationsPage() {
   const [group, setGroup] = useState('');
@@ -10,9 +11,15 @@ export default function InvitationsPage() {
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [students, setStudents] = useState([]);
   const [loadingGroup, setLoadingGroup] = useState(null);
+  const [results, setResults] = useState({});
+  const [scale, setScale] = useState(null);
+  const [expandedStudent, setExpandedStudent] = useState(null);
   const [busy, setBusy] = useState(false);
   async function refresh() { setGroups(await api.invitations()); }
-  useEffect(() => { refresh().catch(e => setMessage(e.message)); }, []);
+  useEffect(() => {
+    refresh().catch(e => setMessage(e.message));
+    api.gradeScale().then(setScale).catch(() => {});
+  }, []);
   async function update(action, notice) {
     setBusy(true);
     try { await action(); setCode(''); setMessage(notice); await refresh(); }
@@ -35,9 +42,19 @@ export default function InvitationsPage() {
     if (selectedGroup === id) { setSelectedGroup(null); return; }
     setSelectedGroup(id);
     setStudents([]);
+    setResults({});
+    setExpandedStudent(null);
     setLoadingGroup(id);
     setMessage('');
-    try { setStudents(await api.groupStudents(id)); }
+    try {
+      const members = await api.groupStudents(id);
+      setStudents(members);
+      const entries = await Promise.all(members.map(async student => {
+        try { return [student.id, { attempts: await api.teacherStudentAttempts(student.id) }]; }
+        catch (error) { return [student.id, { error: error.message }]; }
+      }));
+      setResults(Object.fromEntries(entries));
+    }
     catch (e) { setMessage(e.message); setSelectedGroup(null); }
     finally { setLoadingGroup(null); }
   }
@@ -51,12 +68,27 @@ export default function InvitationsPage() {
       <p>Для существующей группы новый код заменит предыдущий.</p>
       <button className="primary-button" disabled={busy || !group.trim() || !code.trim()}>Сохранить код</button>
     </form><p role="status">{message}</p>
-    {groups.map(g => <article key={g.id} className="teacher-student-card"><strong>{g.groupName}</strong> · {g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}
+    {groups.map(g => <article key={g.id} className="teacher-student-card group-card"><span><strong>{g.groupName}</strong> · {g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}</span>
       <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>
-      <button className="text-button" disabled={busy || loadingGroup !== null} aria-expanded={selectedGroup === g.id} onClick={() => showStudents(g.id)}>{selectedGroup === g.id ? 'Скрыть студентов' : 'Студенты группы'}</button>
-      {selectedGroup === g.id && <div>
+      <button className="text-button" disabled={busy || loadingGroup !== null} aria-expanded={selectedGroup === g.id} onClick={() => showStudents(g.id)}>{selectedGroup === g.id ? 'Скрыть студентов' : 'Студенты и успеваемость'}</button>
+      {selectedGroup === g.id && <div className="group-performance">
         {loadingGroup === g.id ? <p>Загрузка…</p> : students.length === 0 ? <p>В группе пока нет студентов.</p> :
-          <ul>{students.map(student => <li key={student.id}>{student.displayName} · {student.login}</li>)}</ul>}
+          students.map(student => {
+            const result = results[student.id];
+            const attempts = result?.attempts?.filter(a => a.totalQuestions > 0) ?? [];
+            const average = attempts.length ? Math.round(attempts.reduce((sum, a) => sum + a.correctAnswers, 0) / attempts.reduce((sum, a) => sum + a.totalQuestions, 0) * 100) : null;
+            const grade = average === null ? null : gradeFor(average, scale);
+            return <section className="group-performance-student" key={student.id}>
+              <button type="button" className="group-performance-toggle" aria-expanded={expandedStudent === student.id} onClick={() => setExpandedStudent(expandedStudent === student.id ? null : student.id)}>
+                <span><strong>{student.displayName}</strong><small>{student.login}</small></span>
+                <span>{result?.error ? 'Ошибка загрузки' : average === null ? 'Нет результатов' : `${average}%${grade === null ? '' : ` · оценка ${grade}`}`}</span>
+              </button>
+              {expandedStudent === student.id && <div className="group-performance-details">
+                {result?.error ? <p>{result.error}</p> : !attempts.length ? <p>Попыток пока нет.</p> :
+                  attempts.map(a => <p key={a.id}>{a.topicTitle || 'Тест'} · {a.correctAnswers}/{a.totalQuestions} · {Math.round(a.correctAnswers / a.totalQuestions * 100)}% · {new Date(a.completedAt).toLocaleDateString('ru-RU')}</p>)}
+              </div>}
+            </section>;
+          })}
       </div>}
       {g.active && <button className="text-button" disabled={busy} onClick={() => showCode(g.id)}>{visible[g.id] ? 'Скрыть код' : 'Показать код'}</button>}
       {visible[g.id] && <input readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}

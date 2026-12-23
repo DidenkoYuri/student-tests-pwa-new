@@ -125,7 +125,7 @@ function App() {
   useEffect(() => {
     if (!['history', 'profile'].includes(page) || user?.role !== 'student') return;
     api.attempts().then(remote => {
-      setHistory(remote.map(item => ({ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: item.memoryFacesCorrect, plates: item.memoryPlatesCorrect })));
+      setHistory(remote.map(item => ({ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, needsReview: parseAnswerDetails(item.answerDetails).some(a => a.needsReview), date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: item.memoryFacesCorrect, plates: item.memoryPlatesCorrect })));
     }).catch(() => {});
   }, [page, user]);
   useEffect(() => {
@@ -309,7 +309,7 @@ function App() {
     try { localStorage.setItem(pendingKey, JSON.stringify(payload)); } catch { /* Storage may be full. */ }
     api.saveAttempt(payload).then(item => {
       localStorage.removeItem(pendingKey);
-      setHistory(current => [{ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: facesCorrect, plates: platesCorrect }, ...current]);
+      setHistory(current => [{ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, needsReview: answerDetails.some(a => a.needsReview), date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: facesCorrect, plates: platesCorrect }, ...current]);
     }).catch(() => setDataMessage('Не удалось сохранить результат в историю.'));
     setPage('memoryResult');
   }
@@ -456,7 +456,7 @@ function App() {
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong><p className="review-explanation">{item.question.explanation}</p></article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
       {page === 'home' && <nav className="bottom-nav"><button className={tab === 'tests' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><GraduationCap size={20}/><span>Тесты</span></button><button className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button></nav>}
-      {page === 'history' && <HistoryPage history={history} topics={topicList} onStart={() => { setTab('tests'); setPage('home'); }}/>}
+      {page === 'history' && <HistoryPage history={history} topics={topicList} gradeScale={gradeScale} onStart={() => { setTab('tests'); setPage('home'); }}/>}
       </>}
       {authChecked && !user && page === 'mobile' && <MobileDownloads/>}
     </div>
@@ -483,16 +483,17 @@ function MemoryRecall({ challenge, step, faces, plates, onToggle, onNext, onBack
   </main>;
 }
 
-function HistoryPage({ history, topics, onStart }) {
+function HistoryPage({ history, topics, gradeScale, onStart }) {
   return <main className="history-page history-layout">
     <div className="profile-breadcrumb"><span>История</span><span>Личный кабинет</span></div>
     <h1>История</h1>
     {history.length ? <div className="history-table-wrap"><table className="history-table">
-      <thead><tr><th>Дата</th><th>Тема</th><th>Режим</th><th>Результат</th></tr></thead>
+      <thead><tr><th>Дата</th><th>Тема</th><th>Режим</th><th>Результат</th><th>Оценка</th></tr></thead>
       <tbody>{history.map((entry, index) => {
         const topic = topics.find(item => item.id === entry.topic) || { title: entry.topic ?? "Проверка памяти" };
         const percent = entry.count ? Math.round(entry.correct / entry.count * 100) : 0;
-        return <tr key={entry.id || index}><td>{entry.date}</td><td><strong>{topic.title}</strong></td><td>{entry.mode}</td><td><strong className="history-percent">{percent}%</strong></td></tr>;
+        const grade = entry.topic && entry.count > 0 && !entry.needsReview ? gradeFor(entry.correct * 100 / entry.count, gradeScale) : null;
+        return <tr key={entry.id || index}><td>{entry.date}</td><td><strong>{topic.title}</strong></td><td>{entry.mode}</td><td><strong className="history-percent">{percent}%</strong></td><td>{entry.needsReview ? 'На проверке' : grade ?? '—'}</td></tr>;
       })}</tbody>
     </table></div> : <div className="empty-history"><span><History size={25}/></span><strong>История пока пуста</strong><p>Завершите первый тест, и результат появится здесь.</p><button className="text-button" onClick={onStart}>Выбрать тему <ArrowRight size={16}/></button></div>}
     {history.length > 0 && <button className="history-cta" onClick={onStart}>Пройти новый тест <ArrowRight size={17}/></button>}
