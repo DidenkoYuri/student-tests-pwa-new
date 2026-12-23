@@ -1,4 +1,5 @@
 import InvitationsPage from './InvitationsPage';
+import GradeScalePage, { gradeFor } from './GradeScalePage';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
@@ -80,6 +81,11 @@ function App() {
   const [studentAttempts, setStudentAttempts] = useState([]);
   const [studentAttemptsBusy, setStudentAttemptsBusy] = useState(false);
   const [teacherSection, setTeacherSection] = useState('attempts');
+  const [gradeScale, setGradeScale] = useState(null);
+  useEffect(() => {
+    if (user) api.gradeScale().then(setGradeScale).catch(() => setGradeScale(null));
+    else setGradeScale(null);
+  }, [user]);
   const [topicList, setTopicList] = useState(topics);
   const [apiOnline, setApiOnline] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
@@ -359,6 +365,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'adminTests' ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Управление тестами</span></button>
           <button className={`desktop-sidebar-link ${page === 'admin' ? 'active' : ''}`} onClick={() => setPage('admin')}><Upload size={19}/><span>Загрузка тестов</span></button>
           <button className={`desktop-sidebar-link ${page === 'adminMemory' ? 'active' : ''}`} onClick={() => setPage('adminMemory')}><History size={19}/><span>Управление памятью</span></button>
+          <button className={`desktop-sidebar-link ${page === 'gradeScale' ? 'active' : ''}`} onClick={() => setPage('gradeScale')}><CheckCircle2 size={19}/><span>Шкала оценок</span></button>
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'history' ? 'active' : ''}`} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button>
@@ -380,6 +387,7 @@ function App() {
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
       {page === 'adminMemory' && user.role === 'teacher' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
+      {page === 'gradeScale' && user.role === 'teacher' && <GradeScalePage onBack={() => setPage('teacher')} onSaved={setGradeScale}/>}
       {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
       {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
@@ -391,6 +399,7 @@ function App() {
           <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
           <button className="secondary-button" onClick={() => setPage('invitations')}>Учебные группы</button>
           <button className="secondary-button" onClick={() => setPage('adminMemory')}>Управление памятью</button>
+          <button className="secondary-button" onClick={() => setPage('gradeScale')}>Шкала оценок</button>
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">
@@ -398,7 +407,7 @@ function App() {
           <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => { setTeacherSection('students'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>
         </div>
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
-        {teacherSection === 'attempts' && <TeacherAttemptList items={teacherAttempts} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
+        {teacherSection === 'attempts' && <TeacherAttemptList items={teacherAttempts} gradeScale={gradeScale} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
         {teacherSection === 'students' && !selectedTeacherStudent && teacherStudents.length > 0 && <div className="teacher-bulk-actions">
           <label><input type="checkbox" checked={teacherStudents.every(s => checkedStudents.includes(s.id))} disabled={deletingStudents}
             onChange={e => setCheckedStudents(e.target.checked ? teacherStudents.map(s => s.id) : [])}/> Выбрать всех</label>
@@ -419,7 +428,7 @@ function App() {
         </article>)}</div>}
         {teacherSection === 'students' && selectedTeacherStudent && <section className="teacher-student-history">
           <button className="secondary-button" type="button" onClick={closeTeacherStudent}><ArrowLeft size={16}/> Все обучающиеся</button>
-          {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList items={studentAttempts} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
+          {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList items={studentAttempts} gradeScale={gradeScale} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
         </section>}
       </main>}
       {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} onLogout={logout} onHistory={() => setPage('history')}/>}
@@ -442,7 +451,7 @@ function App() {
 
       {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={submitMemoryRecall}/>}
       {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ОТДЕЛЬНЫЙ ЭТАП · ПАМЯТЬ</span><h1>Результат запоминания</h1><p className="result-subtitle">Лица и номера оценены отдельно</p><div className="memory-score-list"><article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article><article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article></div><div className="result-actions"><button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button><button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
-      {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p>{session.result.timeExpired && <p className="test-time-expired">Время вышло — тест завершён автоматически.</p>}<div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions"><button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button><button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
+      {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p>{session.result.timeExpired && <p className="test-time-expired">Время вышло — тест завершён автоматически.</p>}<div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div>{gradeScale && !session.result.answers.some(a => a.needsReview) && <p className="result-subtitle">Оценка: {gradeFor(session.result.correct * 100 / session.result.count, gradeScale)}</p>}<div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions"><button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button><button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
 
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong><p className="review-explanation">{item.question.explanation}</p></article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
@@ -573,7 +582,7 @@ function MobileDownloads() {
   </main>;
 }
 
-function TeacherAttemptList({ items, emptyTitle, emptyText }) {
+function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText }) {
   const [reviewMessage, setReviewMessage] = useState('');
   const [reviewed, setReviewed] = useState({});
   async function review(id, index, correct) {
@@ -589,6 +598,7 @@ function TeacherAttemptList({ items, emptyTitle, emptyText }) {
     return <article className="teacher-attempt-card" key={item.id}>
       <div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>
       <div className="teacher-attempt-score"><b>{item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round((item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length) / item.totalQuestions * 100) : 0}%</strong></div>
+      {gradeScale && item.topicId && item.totalQuestions > 0 && !answers.some(answer => answer.needsReview) && <div className="teacher-memory-score">Оценка: {gradeFor(item.correctAnswers * 100 / item.totalQuestions, gradeScale)}</div>}
       {(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && <div className="teacher-memory-score">Память: лица {item.memoryFacesCorrect ?? '—'}/5 · номера {item.memoryPlatesCorrect ?? '—'}/5</div>}
       {answers.length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{answers.map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ обучающегося: {answer.yourAnswer || 'Нет ответа'}</span>{answer.needsReview && reviewed[`${item.id}:${index}`] === undefined ? <div><button onClick={() => review(item.id, index, true)}>Зачесть</button> <button onClick={() => review(item.id, index, false)}>Не зачесть</button></div> : !answer.isCorrect && !answer.needsReview && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}
     </article>;

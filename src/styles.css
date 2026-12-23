@@ -394,6 +394,14 @@
 .profile-account-footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)} .profile-account-footer .profile-settings-button{margin-top:0}
 
 @media (max-width: 1023px) {
+  .memory-result-page .result-actions button {
+    height: 60px;
+    min-height: 60px;
+  }
+  .setup-page .primary-button {
+    height: 60px;
+    min-height: 60px;
+  }
   .quiz-page .primary-button {
     min-height: 60px;
   }
@@ -484,6 +492,9 @@
   max-width: 180px;
 }
 @media (min-width: 1024px) {
+  .memorize-plates {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
   .recall-grid-faces {
     max-width: 1100px;
     gap: 10px;
@@ -524,6 +535,15 @@
 .recall-grid-plates .recall-tile .plate-mark { font-size: 6px; left: 3px; }
 .recall-grid-plates .recall-tile .plate-region { font-size: .75em; padding-left: 4px; }
 .recall-grid-plates .recall-tile .plate-region small { font-size: .5em; }
+.memorize-plates .plate-card {
+  font-size: clamp(17px, 4.5vw, 26px);
+}
+.memorize-plates .plate-region {
+  font-size: .75em;
+}
+.memorize-plates .plate-region small {
+  font-size: .5em;
+}
 @media (min-width: 1024px) {
   .recall-grid-plates {
     grid-template-columns: repeat(4, minmax(0, 1fr));

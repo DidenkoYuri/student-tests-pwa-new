@@ -13,6 +13,8 @@ async function request(path, options) {
 }
 
 export const api = {
+  gradeScale: () => request('/grade-scale'),
+  saveGradeScale: scale => request('/grade-scale', { method: 'PUT', body: JSON.stringify(scale) }),
   deleteGroup: id => request('/teacher/invitations/' + id + '/group', { method: 'DELETE' }),
   groupCode: id => request('/teacher/invitations/' + id + '/code'),
   groupStudents: id => request('/teacher/invitations/' + encodeURIComponent(id) + '/students'),

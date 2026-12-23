@@ -164,6 +164,7 @@ app.UseAuthorization();
 Directory.CreateDirectory(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads"));
 app.UseStaticFiles();
 AndroidRelease.Map(app);
+GradeScale.Map(app);
 Invitations.Map(app);
 
 HealthEndpoints.Map(app);
@@ -174,6 +175,8 @@ AttemptsEndpoints.Map(app);
 TeacherEndpoints.Map(app);
 
 await SeedData.InitializeAsync(app);
+using (var scope = app.Services.CreateScope())
+    await GradeScale.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 await AuthSetup.InitializeAsync(app);
 app.Run();
 
