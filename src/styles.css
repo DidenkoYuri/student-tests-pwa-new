@@ -394,6 +394,9 @@
 .profile-account-footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)} .profile-account-footer .profile-settings-button{margin-top:0}
 
 @media (max-width: 1023px) {
+  .quiz-page .primary-button {
+    min-height: 60px;
+  }
   .teacher-student-card > .student-select {
     position: static;
     width: 24px;
@@ -487,5 +490,49 @@
   }
   .recall-grid-faces .recall-tile .face-portrait {
     max-width: none;
+  }
+}
+
+@media (max-width: 1023px) {
+  .memorize-faces {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .memorize-faces .face-portrait {
+    width: 100%;
+    height: auto;
+  }
+}
+
+.recall-grid-plates {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.recall-grid-plates .recall-tile {
+  min-height: 0;
+  padding: 3px;
+}
+.recall-grid-plates .recall-tile .plate-card {
+  width: 100%;
+  min-height: clamp(42px, 12vw, 64px);
+  padding: 5px 5px 5px 10px;
+  gap: 5px;
+  font-size: clamp(13px, 4vw, 23px);
+  border-width: 2px;
+  border-radius: 6px;
+}
+.recall-grid-plates .recall-tile .plate-mark { font-size: 6px; left: 3px; }
+.recall-grid-plates .recall-tile .plate-region { font-size: .75em; padding-left: 4px; }
+.recall-grid-plates .recall-tile .plate-region small { font-size: .5em; }
+@media (min-width: 1024px) {
+  .recall-grid-plates {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .recall-grid-plates .recall-tile .plate-card {
+    min-height: 72px;
+    font-size: clamp(20px, 1.8vw, 32px);
+    gap: 8px;
+    padding: 8px 8px 8px 14px;
   }
 }
