@@ -376,6 +376,32 @@
 .profile-account-footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)} .profile-account-footer .profile-settings-button{margin-top:0}
 
 @media (max-width: 1023px) {
+  .teacher-student-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+    padding: 16px;
+  }
+  .teacher-student-open {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+  .teacher-student-info strong,
+  .teacher-student-info span,
+  .teacher-student-info small {
+    overflow-wrap: anywhere;
+  }
+  .teacher-student-attempts {
+    grid-column: 2;
+    align-items: flex-start;
+  }
+  .teacher-student-delete {
+    grid-column: 1 / -1;
+    width: 100%;
+  }
   .teacher-actions {
     flex-direction: column;
     align-items: stretch;
