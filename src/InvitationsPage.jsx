@@ -2,6 +2,24 @@ import React, { useEffect, useState } from 'react';
 import { api } from './api';
 import { gradeFor } from './GradeScalePage';
 
+function memoryScore(attempt) {
+  const faces = attempt.memoryFacesCorrect;
+  const plates = attempt.memoryPlatesCorrect;
+  const faceTotal = faces == null ? 0 : attempt.topicId ? 5 : attempt.totalQuestions;
+  const plateTotal = plates == null ? 0 : 5;
+  return {
+    correct: (faces ?? 0) + (plates ?? 0),
+    total: faceTotal + plateTotal,
+    faces, plates, faceTotal
+  };
+}
+
+function resultLabel(correct, total, scale) {
+  if (!total) return '—';
+  const percent = correct * 100 / total;
+  return `${Math.round(percent)}%${scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}`;
+}
+
 export default function InvitationsPage({ performanceOnly = false }) {
   const [group, setGroup] = useState('');
   const [code, setCode] = useState('');
@@ -78,16 +96,33 @@ export default function InvitationsPage({ performanceOnly = false }) {
           students.map(student => {
             const result = results[student.id];
             const attempts = result?.attempts?.filter(a => a.totalQuestions > 0) ?? [];
-            const average = attempts.length ? Math.round(attempts.reduce((sum, a) => sum + a.correctAnswers, 0) / attempts.reduce((sum, a) => sum + a.totalQuestions, 0) * 100) : null;
-            const grade = average === null ? null : gradeFor(average, scale);
+            const topicAttempts = attempts.filter(a => a.topicId);
+            const topicCorrect = topicAttempts.reduce((sum, a) => sum + a.correctAnswers, 0);
+            const topicTotal = topicAttempts.reduce((sum, a) => sum + a.totalQuestions, 0);
+            const memoryAttempts = attempts.map(memoryScore).filter(a => a.total > 0);
+            const memoryCorrect = memoryAttempts.reduce((sum, a) => sum + a.correct, 0);
+            const memoryTotal = memoryAttempts.reduce((sum, a) => sum + a.total, 0);
             return <section className="group-performance-student" key={student.id}>
               <button type="button" className="group-performance-toggle" aria-expanded={expandedStudent === student.id} onClick={() => setExpandedStudent(expandedStudent === student.id ? null : student.id)}>
                 <span><strong>{student.displayName}</strong><small>{student.login}</small></span>
-                <span>{result?.error ? 'Ошибка загрузки' : average === null ? 'Нет результатов' : `${average}%${grade === null ? '' : ` · оценка ${grade}`}`}</span>
+                <span>{result?.error ? 'Ошибка загрузки' : !topicTotal && !memoryTotal ? 'Нет результатов' : <>
+                  <span>Тесты по темам: {resultLabel(topicCorrect, topicTotal, scale)}</span><br/>
+                  <span>Память: {resultLabel(memoryCorrect, memoryTotal, scale)}</span>
+                </>}</span>
               </button>
               {expandedStudent === student.id && <div className="group-performance-details">
                 {result?.error ? <p>{result.error}</p> : !attempts.length ? <p>Попыток пока нет.</p> :
-                  attempts.map(a => <p key={a.id}>{a.topicTitle || 'Тест'} · {a.correctAnswers}/{a.totalQuestions} · {Math.round(a.correctAnswers / a.totalQuestions * 100)}% · {new Date(a.completedAt).toLocaleDateString('ru-RU')}</p>)}
+                  attempts.map(a => {
+                    const memory = memoryScore(a);
+                    return <div key={a.id}>
+                      {a.topicId && <p>{a.topicTitle || 'Тест'} · {a.correctAnswers}/{a.totalQuestions} · {resultLabel(a.correctAnswers, a.totalQuestions, scale)} · {new Date(a.completedAt).toLocaleDateString('ru-RU')}</p>}
+                      {memory.total > 0 && <p>Память · {resultLabel(memory.correct, memory.total, scale)}
+                        {memory.faces != null && ` · лица ${memory.faces}/${memory.faceTotal}`}
+                        {memory.plates != null && ` · номера ${memory.plates}/5`}
+                        {!a.topicId && ` · ${new Date(a.completedAt).toLocaleDateString('ru-RU')}`}
+                      </p>}
+                    </div>;
+                  })}
               </div>}
             </section>;
           })}
