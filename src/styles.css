@@ -348,6 +348,20 @@
 .recall-next{background:#405FD0;color:white}.recall-next:disabled{opacity:.5;cursor:default}.recall-back{background:#E1E9FC;color:#3657C9}
 @media(min-width:700px){.recall-grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}}
 @media(min-width:1024px){
+  .recall-grid-faces {
+    max-width: 1100px;
+    margin-inline: auto;
+    gap: 12px;
+  }
+  .recall-grid-faces .recall-tile {
+    min-height: 0;
+    padding: 5px;
+  }
+  .recall-grid-faces .recall-tile .face-portrait {
+    max-width: 160px;
+  }
+}
+@media(min-width:1024px){
   .app-shell:has(.memory-recall-layout){padding:0;background:#EFF1F8}
   .app-frame:has(.memory-recall-layout){width:100%;max-width:none;height:100dvh;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none;background:#EFF1F8;grid-template-columns:220px minmax(0,1fr);grid-template-rows:58px minmax(0,1fr)}
   .app-frame:has(.memory-recall-layout) .topbar{grid-column:1;grid-row:1;height:58px;padding:0 16px;background:#FAFAFB;border:0}
