@@ -377,16 +377,15 @@
 
 @media (max-width: 1023px) {
   .teacher-student-card > .student-select {
-    width: 36px;
-    height: 36px;
-    justify-content: center;
-    top: 10px;
-    right: 10px;
+    position: static;
+    width: 24px;
+    height: 24px;
+    justify-content: flex-start;
     cursor: pointer;
   }
   .teacher-student-card > .student-select input {
-    width: 16px;
-    height: 16px;
+    width: 13px;
+    height: 13px;
     margin: 0;
   }
   .admin-test-card {
@@ -412,11 +411,6 @@
     gap: 10px;
     padding: 16px;
   }
-  .teacher-student-card > .student-select {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-  }
   .teacher-student-open {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr);
@@ -424,7 +418,7 @@
     align-items: start;
   }
   .teacher-student-info {
-    padding-right: 28px;
+    padding-right: 0;
   }
   .teacher-student-info strong,
   .teacher-student-info span,
