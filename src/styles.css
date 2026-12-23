@@ -556,3 +556,15 @@
     padding: 8px 8px 8px 14px;
   }
 }
+/* Keep question images in normal flow at their rendered height. */
+.quiz-page .question-illustration:has(img){display:block;height:auto;min-height:0;flex-shrink:0;background:transparent}
+.quiz-page .question-illustration img{display:block;width:auto;max-width:100%;height:auto;max-height:230px;margin:0 auto;border-radius:14px;object-fit:contain}
+@media(min-width: 700px){.quiz-page .question-illustration img{max-height:360px}}
+
+/* Keep the mark centered in every answer state. */
+.answer-option .option-mark{position:relative;display:grid;place-items:center;flex-shrink:0}
+.answer-option.chosen .option-mark:not(.checkbox){border:1.5px solid var(--accent);background:var(--accent)}
+.answer-option .option-mark svg{position:absolute;inset:0;width:100%;height:100%;padding:3px;display:block}
+.answer-option .option-mark>span{display:block;width:6px;height:6px;border-radius:50%;background:white}
+.answer-option.chosen .option-mark.checkbox:has(span):after{position:absolute;inset:0;display:grid;place-items:center;line-height:1}
+.answer-option .option-mark.checkbox>span{display:none}
