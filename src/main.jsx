@@ -510,16 +510,33 @@ function QuestionIllustration({ src }) {
 }
 
 function HistoryPage({ history, topics, gradeScale, onStart }) {
+  const rows = history.flatMap(entry => {
+    const topic = topics.find(item => item.id === entry.topic);
+    const rows = entry.topic ? [{ ...entry, key: `${entry.id}-topic`, title: topic?.title || entry.topic }] : [];
+    if (entry.faces != null || entry.plates != null) {
+      const faceTotal = entry.faces == null ? 0 : entry.topic ? 5 : entry.count;
+      const plateTotal = entry.plates == null ? 0 : 5;
+      rows.push({
+        ...entry, key: `${entry.id}-memory`, title: 'Память',
+        mode: 'Проверка памяти', count: faceTotal + plateTotal,
+        correct: (entry.faces ?? 0) + (entry.plates ?? 0), needsReview: false,
+        detail: [
+          entry.faces != null ? `Лица ${entry.faces}/${faceTotal}` : null,
+          entry.plates != null ? `Номера ${entry.plates}/5` : null
+        ].filter(Boolean).join(' · ')
+      });
+    }
+    return rows;
+  });
   return <main className="history-page history-layout">
     <div className="profile-breadcrumb"><span>История</span><span>Личный кабинет</span></div>
     <h1>История</h1>
-    {history.length ? <div className="history-table-wrap"><table className="history-table">
+    {rows.length ? <div className="history-table-wrap"><table className="history-table">
       <thead><tr><th>Дата</th><th>Тема</th><th>Режим</th><th>Результат</th><th>Оценка</th></tr></thead>
-      <tbody>{history.map((entry, index) => {
-        const topic = topics.find(item => item.id === entry.topic) || { title: entry.topic ?? "Проверка памяти" };
+      <tbody>{rows.map(entry => {
         const percent = entry.count ? Math.round(entry.correct / entry.count * 100) : 0;
-        const grade = entry.topic && entry.count > 0 && !entry.needsReview ? gradeFor(entry.correct * 100 / entry.count, gradeScale) : null;
-        return <tr key={entry.id || index}><td>{entry.date}</td><td><strong>{topic.title}</strong></td><td>{entry.mode}</td><td><strong className="history-percent">{percent}%</strong></td><td>{entry.needsReview ? 'На проверке' : grade ?? '—'}</td></tr>;
+        const grade = entry.count > 0 && !entry.needsReview ? gradeFor(entry.correct * 100 / entry.count, gradeScale) : null;
+        return <tr key={entry.key}><td>{entry.date}</td><td><strong>{entry.title}</strong>{entry.detail && <small className="history-memory-detail">{entry.detail}</small>}</td><td>{entry.mode}</td><td><strong className="history-percent">{percent}%</strong></td><td>{entry.needsReview ? 'На проверке' : grade ?? '—'}</td></tr>;
       })}</tbody>
     </table></div> : <div className="empty-history"><span><History size={25}/></span><strong>История пока пуста</strong><p>Завершите первый тест, и результат появится здесь.</p><button className="text-button" onClick={onStart}>Выбрать тему <ArrowRight size={16}/></button></div>}
     {history.length > 0 && <button className="history-cta" onClick={onStart}>Пройти новый тест <ArrowRight size={17}/></button>}

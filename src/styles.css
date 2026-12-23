@@ -592,6 +592,7 @@
 @media(max-width:600px){.teacher-section-tabs button{font-size:12px;padding:7px 4px}}
 
 .mobile-bottom-nav { display: none; }
+.history-memory-detail { display: block; margin-top: 4px; color: #64748b; font-size: 11px; }
 @media (max-width: 1023px) {
   .app-frame:has(.mobile-bottom-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .mobile-bottom-nav {
