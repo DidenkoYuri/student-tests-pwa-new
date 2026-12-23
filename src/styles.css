@@ -469,3 +469,23 @@
   .profile-panel .profile-settings-button { width: 100%; justify-content: center; }
 }
 .teacher-bulk-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:16px 0}.teacher-bulk-actions label,.student-select{display:flex;align-items:center;gap:8px}.student-select{flex-shrink:0}.student-select input,.teacher-bulk-actions input{width:20px;height:20px;accent-color:#283C5F}.teacher-bulk-actions button:disabled{opacity:.5;cursor:not-allowed}
+
+.recall-grid-faces {
+  gap: 8px;
+}
+.recall-grid-faces .recall-tile {
+  padding: 3px;
+}
+.recall-grid-faces .recall-tile .face-portrait {
+  width: 100%;
+  max-width: 180px;
+}
+@media (min-width: 1024px) {
+  .recall-grid-faces {
+    max-width: 1100px;
+    gap: 10px;
+  }
+  .recall-grid-faces .recall-tile .face-portrait {
+    max-width: none;
+  }
+}
