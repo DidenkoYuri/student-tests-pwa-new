@@ -210,14 +210,12 @@ internal static class TopicsEndpoints
                 var topicId = manifest.Topic.Id?.Trim() ?? "";
                 if (!Regex.IsMatch(topicId, "^[a-z0-9-]{1,40}$") || string.IsNullOrWhiteSpace(manifest.Topic.Title))
                     return Results.BadRequest(new { code = "invalid_request", message = "ID темы: латинские буквы, цифры и дефис; название обязательно" });
-                foreach (var question in manifest.Questions)
+                for (var index = 0; index < manifest.Questions.Count; index++)
                 {
-                    if (string.IsNullOrWhiteSpace(question.Text) || question.Type is not ("single" or "multi" or "text" or "image"))
-                        return Results.BadRequest(new { code = "invalid_request", message = "У каждого вопроса должен быть текст и тип single, multi, text или image" });
-                    if (question.Type is "single" or "multi" or "image" && (question.Options is null || question.Options.Length < 2 || question.CorrectAnswers is null || question.CorrectAnswers.Length == 0 || question.CorrectAnswers.Any(i => i < 0 || i >= question.Options.Length)))
-                        return Results.BadRequest(new { code = "invalid_request", message = $"Проверьте варианты и индексы правильных ответов: {question.Text}" });
-                    if (question.Type == "text" && (question.AcceptedTextAnswers is null || question.AcceptedTextAnswers.Length == 0))
-                        return Results.BadRequest(new { code = "invalid_request", message = $"Добавьте acceptedTextAnswers: {question.Text}" });
+                    var question = manifest.Questions[index];
+                    var error = ValidateQuestion(new UpdateQuestionRequest(question.Type, question.Text, question.Hint,
+                        question.Options, question.CorrectAnswers, question.AcceptedTextAnswers, question.Explanation, question.Image), index);
+                    if (error is not null) return Results.BadRequest(new { code = "invalid_request", message = error });
                     if (!string.IsNullOrWhiteSpace(question.Image) && (!question.Image.Replace('\\', '/').StartsWith("images/", StringComparison.Ordinal) || !archive.Entries.Any(x => x.FullName.Replace('\\', '/').Equals(question.Image.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase))))
                         return Results.BadRequest(new { code = "invalid_request", message = $"Изображение вопроса не найдено в архиве: {question.Image}" });
                 }
