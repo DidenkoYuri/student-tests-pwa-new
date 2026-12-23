@@ -363,7 +363,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'students' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>
-          <button className={`desktop-sidebar-link ${page === 'gradeScale' ? 'active' : ''}`} onClick={() => setPage('gradeScale')}><CheckCircle2 size={19}/><span>Шкала оценок</span></button>
+          <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'history' ? 'active' : ''}`} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button>
@@ -390,16 +390,15 @@ function App() {
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
-      {page === 'gradeScale' && user.role === 'teacher' && <GradeScalePage onBack={() => setPage('teacher')} onSaved={setGradeScale}/>}
+      {page === 'settings' && user.role === 'teacher' && <main className="teacher-page"><h1>Настройки</h1><button className="secondary-button" onClick={() => setPage('gradeScale')}>Шкала оценок <ChevronRight size={17}/></button></main>}
+      {page === 'gradeScale' && user.role === 'teacher' && <GradeScalePage onBack={() => setPage('settings')} onSaved={setGradeScale}/>}
 
       {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
         <h1>{teacherSection === 'attempts' ? 'Результаты обучающихся' : selectedTeacherStudent ? selectedTeacherStudent.displayName : 'Обучающиеся'}</h1>
         <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : selectedTeacherStudent ? `Результаты обучающегося · ${studentAttempts.length} попыток` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
         <div className="teacher-actions">
-          <button className="secondary-button" onClick={() => setPage('adminTests')}><BookOpen size={16}/> Тесты</button>
-          <button className="secondary-button" onClick={() => setPage('invitations')}>Учебные группы</button>
-          <button className="secondary-button" onClick={() => setPage('gradeScale')}>Шкала оценок</button>
+          {teacherSection === 'students' && !selectedTeacherStudent && <button className="secondary-button" onClick={() => setPage('invitations')}>Учебные группы</button>}
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">
