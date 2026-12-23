@@ -376,6 +376,21 @@
 .profile-account-footer{margin-top:20px;padding-top:12px;border-top:1px solid var(--line)} .profile-account-footer .profile-settings-button{margin-top:0}
 
 @media (max-width: 1023px) {
+  .admin-test-card {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 16px;
+  }
+  .admin-test-card-actions {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-top: 10px;
+    border-top: 1px solid #E2E8F0;
+  }
+  .admin-test-card-actions .admin-delete-button {
+    margin-left: auto;
+  }
   .teacher-student-card {
     position: relative;
     display: grid;
