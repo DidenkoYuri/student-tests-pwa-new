@@ -12,41 +12,16 @@ import StructuredAnswer from './StructuredAnswer';
 import { questionTypes, structuredTypes, hasAnswer, evaluateAnswer, describeAnswer, correctDescription } from './questionTypes';
 import './styles.css';
 
-const topics = [
-  { id: 'criminal', title: 'Уголовный кодекс', icon: Scale, color: 'mint', description: 'Преступление, вина и уголовная ответственность' },
-  { id: 'civil', title: 'Гражданское право', icon: BookOpen, color: 'lavender', description: 'Сделки, обязательства и собственность' },
-  { id: 'admin', title: 'Административное право', icon: CircleHelp, color: 'peach', description: 'Правонарушения и ответственность' },
-];
+const topicAppearance = {
+  criminal: { icon: Scale, color: 'mint' },
+  civil: { icon: BookOpen, color: 'lavender' },
+  admin: { icon: CircleHelp, color: 'peach' },
+};
 
 const mobileDownloads = [
   { platform: 'Android', description: 'Установка приложения из APK', url: import.meta.env.VITE_ANDROID_DOWNLOAD_URL?.trim() || '/downloads/ProfPractica-0.1.4-1004-b7324c3.apk' },
   { platform: 'iOS', description: 'Приложение для iPhone', url: import.meta.env.VITE_IOS_DOWNLOAD_URL?.trim() },
 ];
-
-const bank = {
-  criminal: [
-    { type: 'single', q: 'Как УК РФ определяет преступление?', options: ['Виновно совершённое общественно опасное деяние, запрещённое Кодексом под угрозой наказания', 'Любое нарушение правил организации', 'Только действие, причинившее материальный ущерб'], answer: [0], explanation: 'Преступлением признаётся виновно совершённое общественно опасное деяние, запрещённое УК РФ под угрозой наказания.' },
-    { type: 'single', q: 'С какого возраста по общему правилу наступает уголовная ответственность?', options: ['С 16 лет', 'С 14 лет за любое преступление', 'С 18 лет'], answer: [0], explanation: 'Общее правило — уголовной ответственности подлежит лицо, достигшее 16 лет. Для отдельных составов закон устанавливает ответственность с 14 лет.' },
-    { type: 'multi', q: 'Какие формы вины предусматривает УК РФ?', hint: 'Выберите все верные варианты', options: ['Умысел', 'Неосторожность', 'Незнание закона'], answer: [0, 1], explanation: 'УК РФ предусматривает две формы вины: умысел и неосторожность.' },
-    { type: 'single', q: 'С какого возраста ответственность наступает за отдельные прямо перечисленные в УК РФ преступления?', options: ['С 14 лет', 'С 12 лет', 'Всегда с 16 лет'], answer: [0], explanation: 'За перечисленные в части 2 статьи 20 УК РФ преступления ответственность наступает с 14 лет.' },
-    { type: 'text', q: 'Как называется форма вины, при которой лицо осознаёт общественную опасность действий и желает их совершить?', answerText: ['умысел', 'умышленная форма вины'], explanation: 'УК РФ различает прямой и косвенный умысел; в обоих случаях лицо осознаёт общественную опасность деяния.' },
-    { type: 'multi', q: 'Что относится к обстоятельствам, исключающим преступность деяния?', hint: 'Выберите верные варианты', options: ['Необходимая оборона', 'Крайняя необходимость', 'Обычная ссора'], answer: [0, 1], explanation: 'Необходимая оборона и крайняя необходимость предусмотрены УК РФ как обстоятельства, исключающие преступность деяния.' },
-  ],
-  civil: [
-    { type: 'single', q: 'Что является сделкой?', options: ['Действие, направленное на установление, изменение или прекращение гражданских прав', 'Любое устное обещание', 'Только договор купли-продажи'], answer: [0], explanation: 'Сделка — действие граждан или юридических лиц, направленное на установление, изменение или прекращение гражданских прав и обязанностей.' },
-    { type: 'multi', q: 'Какие из перечисленного могут быть объектами гражданских прав?', hint: 'Выберите все верные варианты', options: ['Вещи', 'Результаты интеллектуальной деятельности', 'Только наличные деньги'], answer: [0, 1], explanation: 'К объектам гражданских прав относятся вещи, результаты интеллектуальной деятельности и другие блага.' },
-    { type: 'single', q: 'С какого возраста гражданин обычно приобретает полную дееспособность?', options: ['С 18 лет', 'С 16 лет', 'С 14 лет'], answer: [0], explanation: 'Полная гражданская дееспособность обычно возникает по достижении 18 лет.' },
-    { type: 'text', q: 'Как называется лицо, которому принадлежит имущество?', answerText: ['собственник', 'владелец'], explanation: 'Собственник — лицо, которому принадлежит право собственности на имущество.' },
-    { type: 'single', q: 'Как называется соглашение двух или нескольких лиц об установлении прав и обязанностей?', options: ['Договор', 'Распоряжение', 'Заявление'], answer: [0], explanation: 'Договором признаётся соглашение двух или нескольких лиц об установлении, изменении или прекращении гражданских прав и обязанностей.' },
-  ],
-  admin: [
-    { type: 'single', q: 'Какой акт устанавливает общие положения об административных правонарушениях в России?', options: ['КоАП РФ', 'Трудовой кодекс РФ', 'Гражданский кодекс РФ'], answer: [0], explanation: 'Общие положения об административных правонарушениях установлены КоАП РФ.' },
-    { type: 'multi', q: 'Что может относиться к административным наказаниям?', hint: 'Выберите все верные варианты', options: ['Предупреждение', 'Административный штраф', 'Лишение гражданства автоматически'], answer: [0, 1], explanation: 'Предупреждение и административный штраф относятся к видам административных наказаний.' },
-    { type: 'text', q: 'Как называется официальный акт о совершении административного правонарушения?', answerText: ['протокол', 'протокол об административном правонарушении'], explanation: 'О совершении административного правонарушения уполномоченное лицо составляет протокол, если он необходим.' },
-    { type: 'single', q: 'Какова цель административного наказания?', options: ['Предупредить новые правонарушения', 'Наказать родственников нарушителя', 'Заменить уголовное право'], answer: [0], explanation: 'Наказание применяется для предупреждения совершения новых правонарушений.' },
-    { type: 'single', q: 'Кто может назначить административное наказание?', options: ['Судья, орган или должностное лицо в пределах полномочий', 'Любой очевидец', 'Только работодатель'], answer: [0], explanation: 'Рассматривать дела и назначать наказания вправе уполномоченные судьи, органы и должностные лица.' },
-  ],
-};
 
 const MEMORY_DISPLAY_SECONDS = 15;
 const TEST_DURATION_SECONDS = 20 * 60;
@@ -68,7 +43,7 @@ function App() {
   const [authMessage, setAuthMessage] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
   const [tab, setTab] = useState('tests');
-  const [topic, setTopic] = useState(topics[0]);
+  const [topic, setTopic] = useState({});
   const [count, setCount] = useState(10);
   const [feedbackMode, setFeedbackMode] = useState('each');
   const [history, setHistory] = useState([]);
@@ -88,7 +63,7 @@ function App() {
     if (user) api.gradeScale().then(setGradeScale).catch(() => setGradeScale(null));
     else setGradeScale(null);
   }, [user]);
-  const [topicList, setTopicList] = useState(topics);
+  const [topicList, setTopicList] = useState([]);
   const [apiOnline, setApiOnline] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
   const [session, setSession] = useState(null);
@@ -116,12 +91,13 @@ function App() {
   useEffect(() => { api.passwordPolicy().then(policy => setPasswordMinLength(policy.studentMinLength)).catch(() => {}); }, []);
   useEffect(() => {
     api.topics().then(remote => {
-      setTopicList(remote.map(item => ({ ...topics.find(local => local.id === item.id), ...item })));
+      setTopicList(remote.map(item => ({ ...topicAppearance[item.id], ...item })));
       setApiOnline(true);
       setDataMessage('');
     }).catch(() => {
       setApiOnline(false);
-      setDataMessage('Сервер пока недоступен — используются примеры из приложения.');
+      setTopicList([]);
+      setDataMessage('Не удалось загрузить темы с сервера.');
     });
   }, []);
   useEffect(() => {
@@ -196,16 +172,22 @@ function App() {
   }, [user?.id]);
 
   async function startTest() {
-    const localSource = bank[topic.id] || [];
-    let source = localSource;
-    if (apiOnline) {
-      try {
-        source = (await api.questions(topic.id, count === 'all' ? 100 : Number(count))).map(mapQuestion);
-        if (!source.length) throw new Error('В теме пока нет вопросов');
-      } catch {
-        setDataMessage('Не удалось загрузить вопросы с сервера — показаны примеры из приложения.');
-      }
+    if (!topic.id || !apiOnline) {
+      setDataMessage('Сервер недоступен. Не удалось начать тест.');
+      return;
     }
+    let source;
+    try {
+      source = (await api.questions(topic.id, count === 'all' ? 100 : Number(count))).map(mapQuestion);
+      if (!source.length) {
+        setDataMessage('В теме пока нет вопросов.');
+        return;
+      }
+    } catch {
+      setDataMessage('Не удалось загрузить вопросы с сервера.');
+      return;
+    }
+    setDataMessage('');
     const shuffled = [...source].sort(() => Math.random() - 0.5);
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
     setSession({ clientAttemptId: crypto.randomUUID(), topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
@@ -344,7 +326,7 @@ function App() {
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || `Ошибка сервера (${response.status})`);
       setImportStatus(`${payload.message}. Тема обновлена.`); setImportFile(null);
-      const remote = await api.topics(); setTopicList(remote.map(item => ({ ...topics.find(local => local.id === item.id), ...item })));
+      const remote = await api.topics(); setTopicList(remote.map(item => ({ ...topicAppearance[item.id], ...item })));
     } catch (error) { setImportStatus(error.message || 'Не удалось загрузить архив.'); }
     finally { setImportBusy(false); }
   }
@@ -403,7 +385,7 @@ function App() {
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
-        <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? bank[item.id]?.length ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
+        <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
         <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
       </main>}
 
@@ -458,9 +440,9 @@ function App() {
 
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
-        <section className="setting-section"><div className="setting-title"><strong>Сколько вопросов?</strong><span>В теме {topic.questionCount ?? bank[topic.id]?.length ?? 0}</span></div><div className="segmented">{[10, 15, 20, 'all'].map(n => <button key={n} className={count === n ? 'active' : ''} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</button>)}</div>{count !== 'all' && Number(count) > (topic.questionCount ?? bank[topic.id]?.length ?? 0) && <p className="field-note">Для этой темы доступно {topic.questionCount ?? bank[topic.id]?.length ?? 0} вопросов</p>}</section>
+        <section className="setting-section"><div className="setting-title"><strong>Сколько вопросов?</strong><span>В теме {topic.questionCount ?? 0}</span></div><div className="segmented">{[10, 15, 20, 'all'].map(n => <button key={n} className={count === n ? 'active' : ''} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</button>)}</div>{count !== 'all' && Number(count) > (topic.questionCount ?? 0) && <p className="field-note">Для этой темы доступно {topic.questionCount ?? 0} вопросов</p>}</section>
         <section className="setting-section"><div className="setting-title"><strong>Когда показать ответы?</strong></div><div className="radio-list">{[{ value: 'each', title: 'После каждого вопроса', detail: 'Учись на ходу, пока тема свежа' }, { value: 'end', title: 'В конце теста', detail: 'Проверь себя в экзаменационном режиме' }].map(opt => <button key={opt.value} className={`radio-card ${feedbackMode === opt.value ? 'selected' : ''}`} onClick={() => setFeedbackMode(opt.value)}><span className="radio-dot"/><span><strong>{opt.title}</strong><small>{opt.detail}</small></span></button>)}</div></section>
-        <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? bank[topic.id]?.length ?? 0) : Math.min(Number(count), topic.questionCount ?? bank[topic.id]?.length ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || bank[topic.id]?.length || 0, topic.questionCount ?? bank[topic.id]?.length ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><p className="test-time-limit">На прохождение вопросов даётся 20 минут. Задание на память оценивается отдельно.</p><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
+        <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? 0) : Math.min(Number(count), topic.questionCount ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || 0, topic.questionCount ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><p className="test-time-limit">На прохождение вопросов даётся 20 минут. Задание на память оценивается отдельно.</p><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
       </main>}
 
       {page === 'memorize' && memoryChallenge && <main className="memory-page"><div className="memory-heading"><div><span className="eyebrow muted">ЭТАП 1 ИЗ 3 · ТРЕНИРОВКА ПАМЯТИ</span><h1>Запомните лица и номера</h1><p>После теста нужно будет узнать их снова.</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div><section className="memory-panel"><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div><div className="memory-note">Показ завершится автоматически</div></section></main>}
