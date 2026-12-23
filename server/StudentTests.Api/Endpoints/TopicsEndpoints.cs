@@ -27,8 +27,10 @@ internal static class TopicsEndpoints
         routes.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
         {
             if (!await db.Topics.AnyAsync(x => x.Id == topicId && x.IsActive, ct)) return Results.NotFound(new { code = "not_found", message = "Тема не найдена" });
-            var query = db.Questions.AsNoTracking().Where(x => x.TopicId == topicId).OrderBy(x => x.SortOrder);
-            var questions = await query.Take(Math.Clamp(count ?? 100, 1, 100)).Select(x => new QuestionDto(
+            IQueryable<Question> query = db.Questions.AsNoTracking().Where(x => x.TopicId == topicId).OrderBy(x => x.SortOrder);
+            if (count is <= 0) return Results.BadRequest(new { code = "invalid_count", message = "Количество вопросов должно быть больше нуля" });
+            if (count.HasValue) query = query.Take(count.Value);
+            var questions = await query.Select(x => new QuestionDto(
                 x.Id, x.Type, x.Text, x.Hint, x.Options, x.CorrectAnswers, x.AcceptedTextAnswers, x.Explanation, x.ImageUrl)).ToListAsync(ct);
             return Results.Ok(questions);
         }).WithSummary("Вопросы темы").Produces<QuestionDto[]>(200).Produces<ApiError>(404).Produces<ApiError>(500);

@@ -178,7 +178,7 @@ function App() {
     }
     let source;
     try {
-      source = (await api.questions(topic.id, count === 'all' ? 100 : Number(count))).map(mapQuestion);
+      source = (await api.questions(topic.id, count === 'all' ? null : Number(count))).map(mapQuestion);
       if (!source.length) {
         setDataMessage('В теме пока нет вопросов.');
         return;

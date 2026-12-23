@@ -39,7 +39,7 @@ export const api = {
   login: credentials => request('/auth/login', { method: 'POST', body: JSON.stringify(credentials) }),
   register: account => request('/auth/register', { method: 'POST', body: JSON.stringify(account) }),
   logout: () => request('/auth/logout', { method: 'POST' }),
-  questions: (topicId, count) => request(`/topics/${encodeURIComponent(topicId)}/questions?count=${count}`),
+  questions: (topicId, count) => request(`/topics/${encodeURIComponent(topicId)}/questions${count == null ? '' : `?count=${count}`}`),
   attempts: () => request('/attempts'),
   teacherAttempts: () => request('/teacher/attempts'),
   reviewAnswer: (id, index, isCorrect) => request(`/teacher/attempts/${id}/review`, { method: 'POST', body: JSON.stringify({ index, isCorrect }) }),
