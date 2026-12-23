@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
+import { Plus, RotateCcw, Save, Trash2 } from 'lucide-react';
 import { api } from './api';
 import { questionTypes, splitLines } from './questionTypes';
 
@@ -44,7 +44,7 @@ function newQuestion() {
   return toQuestionDraft({ type: 'single', text: '', hint: '', options: ['', ''], correctAnswers: [0], acceptedTextAnswers: [], explanation: '', imageUrl: null });
 }
 
-export default function AdminTestsPage({ onBack, onImport }) {
+export default function AdminTestsPage() {
   const [topics, setTopics] = useState(null);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -169,8 +169,6 @@ export default function AdminTestsPage({ onBack, onImport }) {
     <p className="admin-intro">Редактируйте, скрывайте или удаляйте тесты.</p>
     <div className="admin-tests-actions">
       <button className="secondary-button" type="button" onClick={create} disabled={busy}><Plus size={16}/> Создать тест</button>
-      <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={16}/> В кабинет</button>
-      <button className="secondary-button" type="button" onClick={onImport}><Plus size={16}/> Загрузить через Excel</button>
     </div>
     {status && <p className="admin-status" role="status">{status}</p>}
     {loadError && <div className="empty-history admin-load-error"><strong>Не удалось загрузить список тестов</strong><p>{loadError}. Проверьте, что запущен обновлённый API, затем повторите загрузку.</p><button className="text-button" type="button" onClick={refreshTopics}>Повторить</button></div>}

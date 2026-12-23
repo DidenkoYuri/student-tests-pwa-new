@@ -581,3 +581,12 @@
 .teacher-test-nav button{padding:10px 15px;border:1px solid #dce4ef;border-radius:10px;background:#fff;color:var(--accent);font-weight:700}
 .teacher-test-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}
 @media(max-width:600px){.teacher-test-nav{padding:12px 20px 0}.teacher-test-nav button{flex:1 1 auto}}
+.refresh-spin{animation:refresh-rotate .8s linear infinite}
+.refresh-status:empty{display:none}
+.refresh-status{color:var(--muted);font-size:14px}
+@keyframes refresh-rotate{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.refresh-spin{animation:none}}
+.teacher-section-tabs{grid-template-columns:repeat(3,minmax(0,1fr));max-width:760px}
+.teacher-section-tabs button{padding:8px;line-height:1.25}
+.group-list-view .group-card{margin-bottom:10px}
+@media(max-width:600px){.teacher-section-tabs button{font-size:12px;padding:7px 4px}}

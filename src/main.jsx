@@ -81,6 +81,8 @@ function App() {
   const [studentAttempts, setStudentAttempts] = useState([]);
   const [studentAttemptsBusy, setStudentAttemptsBusy] = useState(false);
   const [teacherSection, setTeacherSection] = useState('attempts');
+  const [teacherRefreshing, setTeacherRefreshing] = useState(false);
+  const [teacherRefreshMessage, setTeacherRefreshMessage] = useState('');
   const [gradeScale, setGradeScale] = useState(null);
   useEffect(() => {
     if (user) api.gradeScale().then(setGradeScale).catch(() => setGradeScale(null));
@@ -266,6 +268,23 @@ function App() {
     setStudentAttempts([]);
     setTeacherStudentMessage('');
   }
+  async function refreshTeacher() {
+    if (teacherRefreshing) return;
+    setTeacherRefreshing(true);
+    setTeacherRefreshMessage('');
+    try {
+      const [attempts, students, selectedAttempts] = await Promise.all([
+        api.teacherAttempts(), api.teacherStudents(),
+        selectedTeacherStudent ? api.teacherStudentAttempts(selectedTeacherStudent.id) : Promise.resolve(null),
+      ]);
+      setTeacherAttempts(attempts);
+      setTeacherStudents(students);
+      if (selectedAttempts) setStudentAttempts(selectedAttempts);
+      setTeacherRefreshMessage('Данные обновлены.');
+    } catch (error) {
+      setTeacherRefreshMessage(`Не удалось обновить данные. ${error.message}`);
+    } finally { setTeacherRefreshing(false); }
+  }
   async function logout() { await api.logout().catch(() => {}); setUser(null); setHistory([]); setTeacherAttempts([]); setPage('home'); }
   function submitAnswer() {
     if (checked || !hasAnswer(current, typed, selected)) return;
@@ -361,7 +380,7 @@ function App() {
         <span className="desktop-sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
         {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : user.role === 'teacher' ? <>
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
-          <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'students' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
+          <button className={`desktop-sidebar-link ${page === 'teacher' && ['students','groups'].includes(teacherSection) ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>
         </> : <>
@@ -378,7 +397,7 @@ function App() {
       </nav>
       {page === 'admin' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
       {page === 'adminMemory' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
-      {page === 'adminTests' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
+      {page === 'adminTests' && <AdminTestsPage/>}
       </div>}
       {page === 'home' && <main className="home-page">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
@@ -398,13 +417,18 @@ function App() {
         <h1>{teacherSection === 'attempts' ? 'Результаты обучающихся' : selectedTeacherStudent ? selectedTeacherStudent.displayName : 'Обучающиеся'}</h1>
         <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : selectedTeacherStudent ? `Результаты обучающегося · ${studentAttempts.length} попыток` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
         <div className="teacher-actions">
-          {teacherSection === 'students' && !selectedTeacherStudent && <button className="secondary-button" onClick={() => setPage('invitations')}>Учебные группы</button>}
-          <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
+          {teacherSection === 'groups' && <button className="secondary-button" onClick={() => setPage('invitations')}>Управление учебными группами</button>}
+          <button className="secondary-button refresh-button" onClick={refreshTeacher} disabled={teacherRefreshing} aria-busy={teacherRefreshing}>
+            <RotateCcw size={17} className={teacherRefreshing ? 'refresh-spin' : ''}/> {teacherRefreshing ? 'Обновление…' : 'Обновить'}
+          </button>
         </div>
+        <p className="refresh-status" role="status">{teacherRefreshMessage}</p>
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">
           <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => { setTeacherSection('attempts'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
           <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => { setTeacherSection('students'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>
+          <button className={teacherSection === 'groups' ? 'active' : ''} onClick={() => { setTeacherSection('groups'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'groups'}>Обучающиеся по группам</button>
         </div>
+        {teacherSection === 'groups' && <InvitationsPage performanceOnly/>}
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
         {teacherSection === 'attempts' && <TeacherAttemptList items={teacherAttempts} gradeScale={gradeScale} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
         {teacherSection === 'students' && !selectedTeacherStudent && teacherStudents.length > 0 && <div className="teacher-bulk-actions">
