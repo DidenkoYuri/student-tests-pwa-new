@@ -362,9 +362,7 @@ function App() {
         {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : user.role === 'teacher' ? <>
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'students' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
-          <button className={`desktop-sidebar-link ${page === 'adminTests' ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Управление тестами</span></button>
-          <button className={`desktop-sidebar-link ${page === 'admin' ? 'active' : ''}`} onClick={() => setPage('admin')}><Upload size={19}/><span>Загрузка тестов</span></button>
-          <button className={`desktop-sidebar-link ${page === 'adminMemory' ? 'active' : ''}`} onClick={() => setPage('adminMemory')}><History size={19}/><span>Управление памятью</span></button>
+          <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'gradeScale' ? 'active' : ''}`} onClick={() => setPage('gradeScale')}><CheckCircle2 size={19}/><span>Шкала оценок</span></button>
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
@@ -375,6 +373,9 @@ function App() {
         <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Преподаватель', developer: 'Разработчик'})[user.role]}</small></div></div>
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
+      {user.role === 'teacher' && ['adminTests','admin','adminMemory'].includes(page) && <nav className="teacher-test-nav" aria-label="Разделы тестов">
+        {[['adminTests','Управление тестами'],['admin','Загрузка тестов'],['adminMemory','Управление памятью']].map(([target, label]) => <button key={target} type="button" className={page === target ? 'active' : ''} aria-current={page === target ? 'page' : undefined} onClick={() => setPage(target)}>{label}</button>)}
+      </nav>}
       {page === 'home' && <main className="home-page">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
@@ -395,10 +396,8 @@ function App() {
         <h1>{teacherSection === 'attempts' ? 'Результаты обучающихся' : selectedTeacherStudent ? selectedTeacherStudent.displayName : 'Обучающиеся'}</h1>
         <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : selectedTeacherStudent ? `Результаты обучающегося · ${studentAttempts.length} попыток` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
         <div className="teacher-actions">
-          <button className="secondary-button" onClick={() => setPage('admin')}><Upload size={16}/> Загрузить тесты</button>
-          <button className="secondary-button" onClick={() => setPage('adminTests')}>Управление тестами</button>
+          <button className="secondary-button" onClick={() => setPage('adminTests')}><BookOpen size={16}/> Тесты</button>
           <button className="secondary-button" onClick={() => setPage('invitations')}>Учебные группы</button>
-          <button className="secondary-button" onClick={() => setPage('adminMemory')}>Управление памятью</button>
           <button className="secondary-button" onClick={() => setPage('gradeScale')}>Шкала оценок</button>
           <button className="secondary-button" onClick={() => { api.teacherAttempts().then(setTeacherAttempts); api.teacherStudents().then(setTeacherStudents); if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(error => setTeacherStudentMessage(error.message)); }}>Обновить</button>
         </div>
@@ -431,7 +430,7 @@ function App() {
           {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList items={studentAttempts} gradeScale={gradeScale} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
         </section>}
       </main>}
-      {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} onLogout={logout} onHistory={() => setPage('history')}/>}
+      {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} gradeScale={gradeScale} onLogout={logout} onHistory={() => setPage('history')}/>}
 
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
@@ -500,10 +499,11 @@ function HistoryPage({ history, topics, gradeScale, onStart }) {
   </main>;
 }
 
-function ProfilePage({ user, history, topics, onLogout, onHistory }) {
+function ProfilePage({ user, history, topics, gradeScale, onLogout, onHistory }) {
   const scored = history.filter(item => item.topic && item.count > 0);
   const memory = history.filter(item => item.faces != null && (item.plates != null || !item.topic));
-  const average = (items, score) => items.length ? `${Math.round(items.reduce((sum, item) => sum + score(item), 0) / items.length * 100)}%` : '—';
+  const average = (items, score) => items.length ? items.reduce((sum, item) => sum + score(item), 0) / items.length * 100 : null;
+  const withGrade = percent => percent === null ? '—' : `${Math.round(percent)}%${gradeScale ? ` · оценка ${gradeFor(percent, gradeScale)}` : ''}`;
   const initials = user.displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru');
   return <main className="profile-page profile-layout">
     <div className="profile-breadcrumb"><span>Профиль</span><span>Личный кабинет</span></div>
@@ -514,8 +514,8 @@ function ProfilePage({ user, history, topics, onLogout, onHistory }) {
         {user.role === 'student' && <>
           <div className="profile-row"><span>Учебная группа</span><strong>{user.groupName || 'Без группы'}</strong></div>
           <h3>Средние результаты</h3>
-          <div className="profile-row"><span>Память</span><strong>{average(memory, item => item.topic ? (item.faces + item.plates) / 10 : item.faces / item.count)}</strong></div>
-          <div className="profile-row"><span>Тесты по темам</span><strong>{average(scored, item => item.correct / item.count)}</strong></div>
+          <div className="profile-row"><span>Память</span><strong>{withGrade(average(memory, item => item.topic ? (item.faces + item.plates) / 10 : item.faces / item.count))}</strong></div>
+          <div className="profile-row"><span>Тесты по темам</span><strong>{withGrade(average(scored, item => item.correct / item.count))}</strong></div>
           <button className="profile-settings-button" onClick={onHistory}>История тестов <ArrowRight size={16}/></button>
         </>}
         <footer className="profile-account-footer"><button className="profile-settings-button" onClick={onLogout}>Выйти из аккаунта</button></footer>

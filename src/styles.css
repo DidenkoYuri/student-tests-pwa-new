@@ -575,3 +575,7 @@
 .group-performance-toggle>span:first-child{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
 .group-performance-toggle small{color:var(--muted)}
 .group-performance-details{padding:0 12px 8px;color:var(--ink);font-size:14px}
+.teacher-test-nav{display:flex;flex-wrap:wrap;gap:8px;padding:16px clamp(20px,4vw,70px) 0}
+.teacher-test-nav button{padding:10px 15px;border:1px solid #dce4ef;border-radius:10px;background:#fff;color:var(--accent);font-weight:700}
+.teacher-test-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}
+@media(max-width:600px){.teacher-test-nav{padding:12px 20px 0}.teacher-test-nav button{flex:1 1 auto}}
