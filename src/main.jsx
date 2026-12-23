@@ -373,9 +373,13 @@ function App() {
         <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Преподаватель', developer: 'Разработчик'})[user.role]}</small></div></div>
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
-      {user.role === 'teacher' && ['adminTests','admin','adminMemory'].includes(page) && <nav className="teacher-test-nav" aria-label="Разделы тестов">
+      {user.role === 'teacher' && ['adminTests','admin','adminMemory'].includes(page) && <div className="teacher-tests-content"><nav className="teacher-test-nav" aria-label="Разделы тестов">
         {[['adminTests','Управление тестами'],['admin','Загрузка тестов'],['adminMemory','Управление памятью']].map(([target, label]) => <button key={target} type="button" className={page === target ? 'active' : ''} aria-current={page === target ? 'page' : undefined} onClick={() => setPage(target)}>{label}</button>)}
-      </nav>}
+      </nav>
+      {page === 'admin' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
+      {page === 'adminMemory' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
+      {page === 'adminTests' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
+      </div>}
       {page === 'home' && <main className="home-page">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
@@ -384,12 +388,9 @@ function App() {
         <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
       </main>}
 
-      {page === 'admin' && user.role === 'teacher' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
-      {page === 'adminMemory' && user.role === 'teacher' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'gradeScale' && user.role === 'teacher' && <GradeScalePage onBack={() => setPage('teacher')} onSaved={setGradeScale}/>}
-      {page === 'adminTests' && user.role === 'teacher' && <AdminTestsPage onBack={() => setPage('teacher')} onImport={() => setPage('admin')}/>}
 
       {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
