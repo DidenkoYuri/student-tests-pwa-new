@@ -460,7 +460,20 @@ function App() {
 
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong><p className="review-explanation">{item.question.explanation}</p></article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
-      {page === 'home' && <nav className="bottom-nav"><button className={tab === 'tests' ? 'active' : ''} onClick={() => { setTab('tests'); setPage('home'); }}><GraduationCap size={20}/><span>Тесты</span></button><button className={tab === 'history' ? 'active' : ''} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button></nav>}
+      {!['setup','memorize','quiz','recall','memoryResult','result','review'].includes(page) && <nav className="mobile-bottom-nav" aria-label="Основное меню">
+        {(user.role === 'teacher' ? [
+          ['teacher','Результаты',History, teacherSection === 'attempts' && page === 'teacher', () => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }],
+          ['students','Обучающиеся',GraduationCap, page === 'teacher' && ['students','groups'].includes(teacherSection), () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
+          ['tests','Тесты',BookOpen, ['adminTests','admin','adminMemory'].includes(page), () => setPage('adminTests')],
+          ['settings','Настройки',CheckCircle2, ['settings','gradeScale'].includes(page), () => setPage('settings')],
+        ] : user.role === 'developer' ? [
+          ['apk','APK',Upload, page === 'androidRelease', () => setPage('androidRelease')],
+        ] : [
+          ['home','Главная',Home, page === 'home', () => { setTab('tests'); setPage('home'); }],
+          ['history','История',History, page === 'history', () => { setTab('history'); setPage('history'); }],
+          ['profile','Профиль',GraduationCap, page === 'profile', () => setPage('profile')],
+        ]).map(([id, label, Icon, active, action]) => <button key={id} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={action}><span className="mobile-nav-icon"><Icon size={20}/></span><span>{label}</span></button>)}
+      </nav>}
       {page === 'history' && <HistoryPage history={history} topics={topicList} gradeScale={gradeScale} onStart={() => { setTab('tests'); setPage('home'); }}/>}
       </>}
       {authChecked && !user && page === 'mobile' && <MobileDownloads/>}

@@ -590,3 +590,41 @@
 .teacher-section-tabs button{padding:8px;line-height:1.25}
 .group-list-view .group-card{margin-bottom:10px}
 @media(max-width:600px){.teacher-section-tabs button{font-size:12px;padding:7px 4px}}
+
+.mobile-bottom-nav { display: none; }
+@media (max-width: 1023px) {
+  .app-frame:has(.mobile-bottom-nav) { padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .mobile-bottom-nav {
+    position: fixed;
+    z-index: 20;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    width: min(100%, 468px);
+    min-height: calc(68px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
+    background: #fff;
+    border-top: 1px solid #e1e7f0;
+    box-shadow: 0 -3px 14px #283c5f0d;
+  }
+  .mobile-bottom-nav button {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px;
+    border: 0;
+    background: transparent;
+    color: #536580;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  .mobile-nav-icon { display: grid; place-items: center; width: 48px; height: 28px; border-radius: 18px; }
+  .mobile-bottom-nav button.active { color: #3558b9; }
+  .mobile-bottom-nav button.active .mobile-nav-icon { background: #e4ebfc; }
+}
