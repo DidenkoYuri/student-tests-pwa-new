@@ -131,6 +131,19 @@ internal static class TopicsEndpoints
             return Results.Ok(new { message = "Тест скрыт у студентов; история попыток сохранена" });
         }).RequireAuthorization("Teacher").WithSummary("Скрытие темы").Produces<MessageInfo>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
+        routes.MapDelete("/api/admin/topics/{topicId}/permanent", async (string topicId, AppDbContext db, CancellationToken ct) =>
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var topic = await db.Topics.SingleOrDefaultAsync(x => x.Id == topicId, ct);
+            if (topic is null) return Results.NotFound(new ApiError("not_found", "Тест не найден"));
+            await db.Attempts.Where(x => x.TopicId == topicId).ExecuteDeleteAsync(ct);
+            db.Topics.Remove(topic);
+            await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return Results.Ok(new MessageInfo("Тест и связанные попытки удалены навсегда"));
+        }).RequireAuthorization("Teacher").WithSummary("Удалить тест, вопросы и связанные попытки навсегда")
+          .Produces<MessageInfo>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
+
         routes.MapPost("/api/admin/topics/{topicId}/restore", async (string topicId, AppDbContext db, CancellationToken ct) =>
         {
             var topic = await db.Topics.SingleOrDefaultAsync(x => x.Id == topicId, ct);

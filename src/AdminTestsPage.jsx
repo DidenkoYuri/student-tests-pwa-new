@@ -148,10 +148,25 @@ export default function AdminTestsPage({ onBack, onImport }) {
     }
   }
 
+  async function deletePermanently(topic) {
+    if (!window.confirm(`Удалить тест «${topic.title}» навсегда? Все вопросы и результаты студентов по этому тесту будут безвозвратно удалены.`)) return;
+    setBusy(true);
+    setStatus('');
+    try {
+      await api.deleteTopicPermanently(topic.id);
+      await refreshTopics();
+      setStatus(`Тест «${topic.title}» и связанные попытки удалены навсегда.`);
+    } catch (error) {
+      setStatus(error.message || 'Не удалось удалить тест.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return <main className="admin-page admin-tests-page">
     <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
     <h1>Управление тестами</h1>
-    <p className="admin-intro">Редактируйте вопросы, добавляйте новые или скрывайте тесты у студентов.</p>
+    <p className="admin-intro">Редактируйте, скрывайте или удаляйте тесты.</p>
     <div className="admin-tests-actions">
       <button className="secondary-button" type="button" onClick={create} disabled={busy}><Plus size={16}/> Создать тест</button>
       <button className="secondary-button" type="button" onClick={onBack}><ArrowLeft size={16}/> В кабинет</button>
@@ -189,7 +204,9 @@ export default function AdminTestsPage({ onBack, onImport }) {
       <button className="primary-button admin-save-button" type="submit" disabled={busy || imageBusy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
     </form> : <div className="admin-test-list">{topics === null ? null : topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
       <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>ID: {topic.id} · {topic.questions.length} вопросов</span>{!topic.isActive && <small>Скрыт у студентов</small>}</div>
-      <div className="admin-test-card-actions">{topic.isActive ? <><button className="text-button" type="button" onClick={() => edit(topic)}>Редактировать</button><button className="icon-button admin-delete-button" type="button" aria-label={`Скрыть тест ${topic.title}`} disabled={busy} onClick={() => archive(topic)}><Trash2 size={17}/></button></> : <button className="text-button" type="button" disabled={busy} onClick={() => restore(topic)}><RotateCcw size={15}/> Восстановить</button>}</div>
+      <div className="admin-test-card-actions">{topic.isActive ? <><button className="text-button" type="button" onClick={() => edit(topic)}>Редактировать</button><button className="text-button" type="button" disabled={busy} onClick={() => archive(topic)}>Скрыть</button></> : <button className="text-button" type="button" disabled={busy} onClick={() => restore(topic)}><RotateCcw size={15}/> Восстановить</button>}
+        <button className="icon-button admin-delete-button" type="button" aria-label={`Удалить навсегда ${topic.title}`} title="Удалить навсегда" disabled={busy} onClick={() => deletePermanently(topic)}><Trash2 size={17}/></button>
+      </div>
     </article>)}</div>}
   </main>;
 }

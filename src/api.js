@@ -56,6 +56,7 @@ export const api = {
   },
   updateTopic: (topicId, topic) => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'PUT', body: JSON.stringify(topic) }),
   archiveTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}`, { method: 'DELETE' }),
+  deleteTopicPermanently: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}/permanent`, { method: 'DELETE' }),
   restoreTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}/restore`, { method: 'POST' }),
   saveAttempt: attempt => request('/attempts', { method: 'POST', body: JSON.stringify(attempt) }),
 };
