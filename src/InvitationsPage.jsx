@@ -1,15 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api';
 import { gradeFor } from './GradeScalePage';
+import { memoryScore as combinedMemoryScore } from './memoryGrade';
 
 function memoryScore(attempt) {
   const faces = attempt.memoryFacesCorrect;
   const plates = attempt.memoryPlatesCorrect;
-  const faceTotal = faces == null ? 0 : attempt.topicId ? 5 : attempt.totalQuestions;
-  const plateTotal = plates == null ? 0 : 5;
+  const { correct, total, faceTotal } = combinedMemoryScore(faces, plates, attempt.topicId, attempt.totalQuestions);
   return {
-    correct: (faces ?? 0) + (plates ?? 0),
-    total: faceTotal + plateTotal,
+    correct, total,
     faces, plates, faceTotal
   };
 }
