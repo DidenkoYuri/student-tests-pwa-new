@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { ArrowLeft, Eye, RotateCcw, Users } from 'lucide-react';
 import { api } from './api';
 
 export default function AnswerVisibilityPage({ onBack }) {
@@ -30,28 +31,40 @@ export default function AnswerVisibilityPage({ onBack }) {
     finally { setBusy(false); }
   }
   return <main className="teacher-page answer-visibility-page">
-    <h1>Просмотр правильных ответов</h1>
-    <p>Разрешите студентам открывать правильные ответы после завершения теста.</p>
+    <header className="visibility-heading">
+      <span className="visibility-heading-icon"><Eye size={24}/></span>
+      <div><h1>Просмотр правильных ответов</h1>
+      <p>Настройте доступ студентов к правильным ответам после завершения теста.</p></div>
+    </header>
     {settings && <>
-      <label className="visibility-global"><input type="checkbox" checked={settings.allowed} disabled={busy}
-        onChange={event => saveGlobal(event.target.checked)}/> Разрешить всем по умолчанию</label>
-      <p>Индивидуальные настройки имеют приоритет.</p>
-      <button className="secondary-button" disabled={busy || !settings.overrides.length}
-        onClick={() => saveGlobal(settings.allowed, true)}>Сбросить индивидуальные настройки</button>
-      <h2>Настройки студентов</h2>
-      {students.length === 0 && <p>Студентов пока нет.</p>}
-      {students.map(student => {
-        const override = settings.overrides.find(item => item.studentId === student.id);
-        return <label className="visibility-student" key={student.id}>
-          <span><strong>{student.displayName}</strong><small>{student.groupName || 'Без группы'} · {student.login}</small></span>
-          <select disabled={busy} value={override ? String(override.allowed) : 'default'}
-            onChange={event => saveStudent(student.id, event.target.value === 'default' ? null : event.target.value === 'true')}>
-            <option value="default">По общей настройке</option><option value="true">Разрешить</option><option value="false">Запретить</option>
-          </select>
-        </label>;
-      })}
+      <section className="visibility-panel">
+        <h2>Общая настройка</h2>
+        <label className="visibility-global">
+          <span><strong>Разрешить всем по умолчанию</strong><small>Индивидуальные настройки имеют приоритет.</small></span>
+          <input type="checkbox" checked={settings.allowed} disabled={busy}
+            onChange={event => saveGlobal(event.target.checked)}/>
+        </label>
+      </section>
+      <section className="visibility-panel">
+        <div className="visibility-panel-heading">
+          <div><h2><Users size={20}/> Настройки студентов</h2><p>Выберите отдельное правило для каждого студента.</p></div>
+          <button type="button" className="visibility-reset" disabled={busy || !settings.overrides.length}
+            onClick={() => saveGlobal(settings.allowed, true)}><RotateCcw size={16}/> Сбросить исключения</button>
+        </div>
+        {students.length === 0 && <p>Студентов пока нет.</p>}
+        <div className="visibility-students">{students.map(student => {
+          const override = settings.overrides.find(item => item.studentId === student.id);
+          return <label className="visibility-student" key={student.id}>
+            <span className="visibility-student-info"><strong>{student.displayName}</strong><small>{student.groupName || 'Без группы'} · {student.login}</small></span>
+            <select disabled={busy} value={override ? String(override.allowed) : 'default'}
+              onChange={event => saveStudent(student.id, event.target.value === 'default' ? null : event.target.value === 'true')}>
+              <option value="default">По общей настройке</option><option value="true">Разрешить</option><option value="false">Запретить</option>
+            </select>
+          </label>;
+        })}</div>
+      </section>
     </>}
-    <p role="status">{message}</p>
-    <button className="secondary-button" onClick={onBack}>Назад в настройки</button>
+    {message && <p className="visibility-status" role="status">{message}</p>}
+    <button className="secondary-button visibility-back" onClick={onBack}><ArrowLeft size={17}/> Назад в настройки</button>
   </main>;
 }
