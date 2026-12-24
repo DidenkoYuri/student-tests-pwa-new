@@ -6,7 +6,7 @@ import AnswerVisibilityPage from './AnswerVisibilityPage';
 import { memoryScore } from './memoryGrade';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, MoreHorizontal, Settings, Target, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
@@ -37,6 +37,19 @@ function accountHome(role) {
 
 function App() {
   const [page, setPage] = useState('home');
+  const [teacherMenuOpen, setTeacherMenuOpen] = useState(false);
+  const menuTouchStart = React.useRef(null);
+  const moreButtonRef = React.useRef(null);
+  useEffect(() => {
+    if (!teacherMenuOpen) return;
+    const onKey = event => {
+      if (event.key === 'Escape') { setTeacherMenuOpen(false); moreButtonRef.current?.focus(); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [teacherMenuOpen]);
+  useEffect(() => { setTeacherMenuOpen(false); }, [page]);
+
   const [user, setUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [authMode, setAuthMode] = useState('login');
@@ -626,17 +639,29 @@ function App() {
           ['teacher','Результаты',History, teacherSection === 'attempts' && page === 'teacher', () => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }],
           ['students','Обучающиеся',GraduationCap, page === 'teacher' && ['students','groups'].includes(teacherSection), () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
           ['tests','Тесты',BookOpen, ['adminTests','admin','adminMemory'].includes(page), () => setPage('adminTests')],
-          ['assignments','Назначения',CheckCircle2, page === 'assignments', () => setPage('assignments')],
-          ['settings','Настройки',CheckCircle2, ['settings','gradeScale'].includes(page), () => setPage('settings')],
-          ['guide','Инструкция',CircleHelp, page === 'guide', () => setPage('guide')],
+          ['more','Ещё',MoreHorizontal, ['assignments','settings','gradeScale','answerVisibility','guide','mobile'].includes(page), () => setTeacherMenuOpen(true)],
         ] : user.role === 'developer' ? [
           ['apk','APK',Upload, page === 'androidRelease', () => setPage('androidRelease')],
         ] : [
           ['home','Главная',Home, page === 'home', () => { setTab('tests'); setPage('home'); }],
           ['history','История',History, page === 'history', () => { setTab('history'); setPage('history'); }],
           ['profile','Профиль',GraduationCap, page === 'profile', () => setPage('profile')],
-        ]).map(([id, label, Icon, active, action]) => <button key={id} type="button" className={active ? 'active' : ''} aria-current={active ? 'page' : undefined} onClick={action}><span className="mobile-nav-icon"><Icon size={20}/></span><span>{label}</span></button>)}
+        ]).map(([id, label, Icon, active, action]) => <button key={id} ref={id === 'more' ? moreButtonRef : undefined} type="button" aria-haspopup={id === 'more' ? 'dialog' : undefined} aria-expanded={id === 'more' ? teacherMenuOpen : undefined} className={active ? 'active' : ''} aria-current={active && id !== 'more' ? 'page' : undefined} onClick={action}><span className="mobile-nav-icon"><Icon size={20}/></span><span>{label}</span></button>)}
       </nav>}
+      {user.role === 'teacher' && teacherMenuOpen && <div className="teacher-menu-overlay" onClick={() => setTeacherMenuOpen(false)}>
+        <section className="teacher-menu-sheet" role="dialog" aria-modal="true" aria-labelledby="teacher-menu-title"
+          onClick={event => event.stopPropagation()}
+          onTouchStart={event => { menuTouchStart.current = event.touches[0].clientY; }}
+          onTouchEnd={event => { if (menuTouchStart.current !== null && event.changedTouches[0].clientY - menuTouchStart.current > 80) setTeacherMenuOpen(false); menuTouchStart.current = null; }}>
+          <div className="teacher-menu-handle"/>
+          <div className="teacher-menu-heading"><h2 id="teacher-menu-title">Ещё</h2><button type="button" autoFocus aria-label="Закрыть меню" onClick={() => { setTeacherMenuOpen(false); moreButtonRef.current?.focus(); }}><X size={20}/></button></div>
+          <div className="teacher-menu-items">{[
+            ['assignments','Назначения',Target], ['settings','Настройки',Settings],
+            ['guide','Инструкция',CircleHelp], ['mobile','Мобильное приложение',Smartphone],
+          ].map(([target, label, Icon]) => <button key={target} type="button" className={page === target || (target === 'settings' && ['gradeScale','answerVisibility'].includes(page)) ? 'active' : ''}
+            onClick={() => { setPage(target); setTeacherMenuOpen(false); }}><span><Icon size={20}/></span>{label}<ChevronRight size={17}/></button>)}</div>
+        </section>
+      </div>}
       {page === 'history' && <HistoryPage history={history} topics={topicList} gradeScale={gradeScale} onStart={() => { setTab('tests'); setPage('home'); }}/>}
       </>}
       {authChecked && !user && page === 'mobile' && <MobileDownloads/>}
