@@ -5,7 +5,7 @@ import AnswerVisibilityPage from './AnswerVisibilityPage';
 import { memoryScore } from './memoryGrade';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
@@ -519,7 +519,21 @@ function App() {
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
       {page === 'assignments' && user.role === 'teacher' && <TeacherAssignments topics={topicList}/>}
       {page === 'studentAssignments' && user.role === 'student' && <StudentAssignments onStart={startAssigned}/>}
-      {page === 'settings' && user.role === 'teacher' && <main className="teacher-page"><h1>Настройки</h1><button className="secondary-button" onClick={() => setPage('gradeScale')}>Шкала оценок <ChevronRight size={17}/></button><button className="secondary-button" onClick={() => setPage('answerVisibility')}>Просмотр правильных ответов <ChevronRight size={17}/></button></main>}
+      {page === 'settings' && user.role === 'teacher' && <main className="teacher-page teacher-settings-page">
+        <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
+        <h1>Настройки</h1>
+        <p className="settings-intro">Настройте оценивание и доступ обучающихся к ответам.</p>
+        <div className="settings-cards">
+          {[
+            ['gradeScale', Scale, 'Шкала оценок', 'Укажите процент правильных ответов для каждой оценки.'],
+            ['answerVisibility', Eye, 'Просмотр правильных ответов', 'Выберите, кому разрешено смотреть ответы после теста.'],
+          ].map(([target, Icon, title, description]) => <button key={target} type="button" className="settings-card" onClick={() => setPage(target)}>
+            <span className="settings-card-icon"><Icon size={22} strokeWidth={1.8}/></span>
+            <span className="settings-card-copy"><strong>{title}</strong><small>{description}</small></span>
+            <ChevronRight className="settings-card-arrow" size={20} aria-hidden="true"/>
+          </button>)}
+        </div>
+      </main>}
       {page === 'answerVisibility' && user.role === 'teacher' && <AnswerVisibilityPage onBack={() => setPage('settings')}/>}
       {page === 'gradeScale' && user.role === 'teacher' && <GradeScalePage onBack={() => setPage('settings')} onSaved={setGradeScale}/>}
 

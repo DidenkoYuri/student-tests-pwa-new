@@ -645,3 +645,61 @@
 .matching-pick,.matching-assign{border:1px solid #CCD7E7;border-radius:8px;background:#F7F9FC;color:var(--ink);font:inherit;text-align:left;padding:9px}
 .matching-pick{flex:1;min-width:0;overflow-wrap:anywhere}
 .matching-assign{margin-bottom:8px}
+
+.teacher-settings-page .settings-intro {
+  color: var(--muted);
+  margin: 8px 0 26px;
+  line-height: 1.5;
+}
+.settings-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.settings-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 100px;
+  padding: 20px;
+  border: 1px solid #dce4ef;
+  border-radius: 18px;
+  background: #fff;
+  color: var(--ink);
+  text-align: left;
+  transition: background .18s, border-color .18s, box-shadow .18s;
+}
+.settings-card:hover {
+  background: #f6f8fc;
+  border-color: #b6c6df;
+  box-shadow: 0 4px 14px rgba(40,60,95,.07);
+}
+.settings-card:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.settings-card-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.settings-card-copy {
+  display: grid;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+.settings-card-copy strong { font-size: 16px; }
+.settings-card-copy small { color: #647588; font-size: 13px; line-height: 1.45; }
+.settings-card-arrow { flex-shrink: 0; color: #647588; }
+@media (max-width: 760px) {
+  .settings-cards { grid-template-columns: 1fr; gap: 12px; }
+  .settings-card { min-height: 82px; padding: 14px; gap: 12px; }
+  .settings-card-icon { width: 40px; height: 40px; flex-basis: 40px; border-radius: 12px; }
+}
