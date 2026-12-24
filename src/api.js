@@ -13,6 +13,10 @@ async function request(path, options) {
 }
 
 export const api = {
+  answerVisibility: () => request('/answer-visibility'),
+  answerVisibilitySettings: () => request('/answer-visibility/settings'),
+  saveAnswerVisibility: (allowed, clearOverrides = false) => request('/answer-visibility/settings', { method: 'PUT', body: JSON.stringify({ allowed, clearOverrides }) }),
+  saveStudentAnswerVisibility: (id, allowed) => request(`/answer-visibility/students/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify({ allowed }) }),
   gradeScale: () => request('/grade-scale'),
   saveGradeScale: scale => request('/grade-scale', { method: 'PUT', body: JSON.stringify(scale) }),
   deleteGroup: id => request('/teacher/invitations/' + id + '/group', { method: 'DELETE' }),

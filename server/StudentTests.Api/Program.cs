@@ -172,6 +172,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 AndroidRelease.Map(app);
 GradeScale.Map(app);
+AnswerVisibility.Map(app);
 Invitations.Map(app);
 
 HealthEndpoints.Map(app);
@@ -183,7 +184,11 @@ TeacherEndpoints.Map(app);
 
 await SeedData.InitializeAsync(app);
 using (var scope = app.Services.CreateScope())
+{
     await GradeScale.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+}
 await AuthSetup.InitializeAsync(app);
+using (var scope = app.Services.CreateScope())
+    await AnswerVisibility.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 app.Run();
 
