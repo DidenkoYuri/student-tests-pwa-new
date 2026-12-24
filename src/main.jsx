@@ -1,3 +1,4 @@
+import TeacherGuidePage from './TeacherGuidePage';
 import { TeacherAssignments, StudentAssignments } from './AssignmentsPage';
 import InvitationsPage from './InvitationsPage';
 import GradeScalePage, { gradeFor } from './GradeScalePage';
@@ -489,6 +490,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'teacher' && ['students','groups'].includes(teacherSection) ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения</span></button>
+          <button className={`desktop-sidebar-link ${page === 'guide' ? 'active' : ''}`} onClick={() => setPage('guide')}><CircleHelp size={19}/><span>Инструкция</span></button>
           <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
@@ -519,6 +521,7 @@ function App() {
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
       {page === 'assignments' && user.role === 'teacher' && <TeacherAssignments topics={topicList}/>}
       {page === 'studentAssignments' && user.role === 'student' && <StudentAssignments onStart={startAssigned}/>}
+      {page === 'guide' && user.role === 'teacher' && <TeacherGuidePage/>}
       {page === 'settings' && user.role === 'teacher' && <main className="teacher-page teacher-settings-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
         <h1>Настройки</h1>
@@ -609,6 +612,7 @@ function App() {
           ['students','Обучающиеся',GraduationCap, page === 'teacher' && ['students','groups'].includes(teacherSection), () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
           ['tests','Тесты',BookOpen, ['adminTests','admin','adminMemory'].includes(page), () => setPage('adminTests')],
           ['assignments','Назначения',CheckCircle2, page === 'assignments', () => setPage('assignments')],
+          ['guide','Инструкция',CircleHelp, page === 'guide', () => setPage('guide')],
           ['settings','Настройки',CheckCircle2, ['settings','gradeScale'].includes(page), () => setPage('settings')],
         ] : user.role === 'developer' ? [
           ['apk','APK',Upload, page === 'androidRelease', () => setPage('androidRelease')],
