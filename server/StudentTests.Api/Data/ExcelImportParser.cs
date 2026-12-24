@@ -75,7 +75,8 @@ public static class ExcelImportParser
             var optionIndexes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             foreach (var label in optionColumns)
             {
-                var value = Value($"Вариант {label}", $"Ответ {label}", label);
+                var cyrillic = "АБВГД"[Array.IndexOf(optionColumns, label)].ToString();
+                var value = Value($"Вариант {cyrillic}", $"Ответ {cyrillic}", cyrillic, $"Вариант {label}", $"Ответ {label}", label);
                 if (string.IsNullOrWhiteSpace(value)) continue;
                 optionIndexes[label] = options.Count;
                 options.Add(value.Trim());
@@ -108,9 +109,9 @@ public static class ExcelImportParser
                 var answer = correctText.Trim().ToLowerInvariant();
                 correctAnswers = answer switch
                 {
-                    "a" or "да" => [0],
-                    "b" or "нет" => [1],
-                    _ => throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: для «да/нет» укажите A (да) или B (нет).")
+                    "a" or "а" or "да" => [0],
+                    "b" or "б" or "нет" => [1],
+                    _ => throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: для «да/нет» укажите А (да) или Б (нет).")
                 };
                 accepted = [];
             }
@@ -126,7 +127,7 @@ public static class ExcelImportParser
                 accepted = [];
                 if (options.Count < 2) throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: заполните минимум два варианта ответа.");
                 if (correctLabels.Count == 0 || correctLabels.Any(label => !optionIndexes.ContainsKey(label)))
-                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: в «Правильные варианты» укажите буквы A–E, например A; C.");
+                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: в «Правильные варианты» укажите буквы А–Д, например А; В.");
                 if (type is "single" or "image" && correctLabels.Count != 1)
                     throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: для типа «один» укажите ровно одну букву.");
                 if (correctLabels.Distinct(StringComparer.OrdinalIgnoreCase).Count() != correctLabels.Count)
@@ -307,7 +308,11 @@ public static class ExcelImportParser
     private static string[] Split(string value) => value.Split([';', '|', '\n', '\r'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     private static string[] SplitSemicolons(string value) => value.Split([';', '|', '\n', '\r'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     private static string Normalize(string value) => value.Trim().ToLowerInvariant().Replace('ё', 'е').Replace(" ", "").Replace("_", "");
-    private static string NormalizeOptionLabel(string value) => value.Trim().ToUpperInvariant().Replace('А', 'A').Replace('В', 'B').Replace('С', 'C').Replace('Е', 'E');
+    private static string NormalizeOptionLabel(string value) => value.Trim().ToUpperInvariant() switch
+    {
+        "А" => "A", "Б" => "B", "В" => "C", "Г" => "D", "Д" => "E",
+        "С" => "C", "Е" => "E", _ => value.Trim().ToUpperInvariant()
+    };
     private static string? EmptyToNull(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private sealed class SheetTable(Dictionary<int, Dictionary<int, string>> rows)
