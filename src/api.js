@@ -61,6 +61,10 @@ export const api = {
   deleteTopicPermanently: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}/permanent`, { method: 'DELETE' }),
   restoreTopic: topicId => request(`/admin/topics/${encodeURIComponent(topicId)}/restore`, { method: 'POST' }),
   saveAttempt: attempt => request('/attempts', { method: 'POST', body: JSON.stringify(attempt) }),
+  sendAttemptOnExit: attempt => fetch(`${API_BASE}/api/attempts`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(attempt), keepalive: true
+  }).catch(() => {}),
 };
 
 export function mapQuestion(dto) {

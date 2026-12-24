@@ -1,7 +1,7 @@
 import InvitationsPage from './InvitationsPage';
 import GradeScalePage, { gradeFor } from './GradeScalePage';
 import { memoryScore } from './memoryGrade';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, BookOpen, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
@@ -158,6 +158,16 @@ function App() {
     if (user?.role !== 'student') return;
     const prefix = 'pending-attempt:' + user.id + ':';
     async function retryPending() {
+      const draftPrefix = 'active-attempt:' + user.id + ':';
+      for (const key of Object.keys(localStorage).filter(key => key.startsWith(draftPrefix))) {
+        try {
+          const payload = localStorage.getItem(key);
+          if (!payload) continue;
+          const id = key.slice(draftPrefix.length);
+          if (!localStorage.getItem(prefix + id)) localStorage.setItem(prefix + id, payload);
+          localStorage.removeItem(key);
+        } catch { /* Retry when storage is available. */ }
+      }
       for (const key of Object.keys(localStorage).filter(key => key.startsWith(prefix))) {
         try {
           const saved = localStorage.getItem(key);
@@ -171,6 +181,54 @@ function App() {
     window.addEventListener('online', retryPending);
     return () => window.removeEventListener('online', retryPending);
   }, [user?.id]);
+
+  useLayoutEffect(() => {
+    if (user?.role !== 'student' || !session || !['memorize','quiz','recall'].includes(page)) return;
+    const activeKey = 'active-attempt:' + user.id + ':' + session.clientAttemptId;
+    const pendingKey = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
+    const completed = [...answers];
+    if (page === 'quiz' && current && completed.length <= session.index && hasAnswer(current, typed, selected)) {
+      const value = ['text','number','essay'].includes(current.type) ? typed : selected;
+      completed.push({ question: current, selected: value, correct: evaluateAnswer(current, value) });
+    }
+    const details = session.questions.map((question, index) => {
+      const answer = completed[index];
+      return {
+        question: question.q,
+        yourAnswer: answer ? describeAnswer(question, answer.selected) || 'Нет ответа' : 'Нет ответа',
+        correctAnswer: correctDescription(question),
+        isCorrect: answer?.correct ?? false,
+        needsReview: question.type === 'essay' && Boolean(answer && typeof answer.selected === 'string' && answer.selected.trim())
+      };
+    });
+    const payload = {
+      clientAttemptId: session.clientAttemptId, topicId: session.topicId,
+      totalQuestions: session.questions.length, correctAnswers: details.filter(a => a.isCorrect).length,
+      feedbackMode: session.mode, memoryFacesCorrect: null, memoryPlatesCorrect: null, answers: details
+    };
+    if (page === 'recall' && memoryChallenge) {
+      payload.memoryFacesCorrect = recallFaces.filter(id => memoryChallenge.targetFaces.includes(id)).length;
+      payload.memoryPlatesCorrect = recallPlates.filter(id => memoryChallenge.targetPlates.includes(id)).length;
+    }
+    const serialized = JSON.stringify(payload);
+    try { localStorage.setItem(activeKey, serialized); } catch { /* Storage may be unavailable. */ }
+    function finishOnExit() {
+      try {
+        localStorage.setItem(pendingKey, serialized);
+        localStorage.removeItem(activeKey);
+      } catch { /* The keepalive request still attempts delivery. */ }
+      api.sendAttemptOnExit(payload);
+    }
+    window.addEventListener('pagehide', finishOnExit);
+    function restoreAfterExit(event) {
+      if (event.persisted) window.location.reload();
+    }
+    window.addEventListener('pageshow', restoreAfterExit);
+    return () => {
+      window.removeEventListener('pagehide', finishOnExit);
+      window.removeEventListener('pageshow', restoreAfterExit);
+    };
+  }, [user?.id, session, page, answers, current, typed, selected, memoryChallenge, recallFaces, recallPlates]);
 
   async function startTest() {
     if (!topic.id || !apiOnline) {
@@ -308,6 +366,8 @@ function App() {
     }));
     const payload = { clientAttemptId: session.clientAttemptId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails };
     const pendingKey = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
+    const activeKey = 'active-attempt:' + user.id + ':' + session.clientAttemptId;
+    try { localStorage.removeItem(activeKey); } catch { /* Storage may be unavailable. */ }
     try { localStorage.setItem(pendingKey, JSON.stringify(payload)); } catch { /* Storage may be full. */ }
     api.saveAttempt(payload).then(item => {
       localStorage.removeItem(pendingKey);
