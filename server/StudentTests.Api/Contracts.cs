@@ -17,7 +17,7 @@ record UserDto(string Id, string DisplayName, string Login, string Role, string?
 record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
 record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount, Guid? GroupId, string? GroupName);
 record ImportManifest(ImportTopic? Topic, List<ImportQuestion>? Questions, ImportMemory? Memory);
-record ImportTopic(string? Id, string? Title, string? Description, int SortOrder = 0);
+record ImportTopic(string? Id, string? Title, string? Description, int? SortOrder = null);
 record ImportQuestion(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? Image);
 record ImportMemory(List<ImportFace>? Faces, List<ImportPlate>? Plates);
 record ImportFace(string? Id, string? Image);

@@ -8,7 +8,7 @@ namespace StudentTests.Api.Data;
 public sealed record ExcelQuestion(string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? Image);
 public sealed record ExcelFace(string Id, string Image);
 public sealed record ExcelPlate(string Id, string Value);
-public sealed record ExcelImportData(string TopicId, string TopicTitle, string TopicDescription, int SortOrder, List<ExcelQuestion> Questions, List<ExcelFace>? Faces, List<ExcelPlate>? Plates);
+public sealed record ExcelImportData(string? TopicId, string TopicTitle, string? TopicDescription, int? SortOrder, List<ExcelQuestion> Questions, List<ExcelFace>? Faces, List<ExcelPlate>? Plates);
 public sealed record ExcelMemoryImportData(List<ExcelFace> Faces, List<ExcelPlate> Plates);
 
 public static class ExcelImportParser
@@ -26,20 +26,27 @@ public static class ExcelImportParser
         var questionRows = ReadTable(questionsSheet, "Вопросы");
         var parsedQuestions = new List<ExcelQuestion>();
         string? topicId = null, topicTitle = null, topicDescription = null;
-        var sortOrder = 0;
+        int? sortOrder = null;
         foreach (var (rowNumber, row) in questionRows)
         {
             string Value(params string[] names) => Get(row, questionsSheet.Headers, names);
             var rowTopicId = Value("Тема ID", "ID темы", "Код темы");
-            var rowTopicTitle = Value("Тема", "Название темы");
+            var rowTopicTitle = Value("Название теста", "Тема", "Название темы");
             if (topicId is null)
             {
                 topicId = rowTopicId;
                 topicTitle = rowTopicTitle;
-                topicDescription = Value("Описание темы", "Описание");
-                var orderText = Value("Порядок темы");
-                if (!string.IsNullOrWhiteSpace(orderText) && !int.TryParse(orderText, NumberStyles.Integer, CultureInfo.InvariantCulture, out sortOrder))
-                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: «Порядок темы» должен быть целым числом.");
+                topicDescription = questionsSheet.Headers.ContainsKey(Normalize("Описание темы")) ||
+                                   questionsSheet.Headers.ContainsKey(Normalize("Описание теста")) ||
+                                   questionsSheet.Headers.ContainsKey(Normalize("Описание"))
+                    ? Value("Описание темы", "Описание теста", "Описание") : null;
+                var orderText = Value("Порядок теста", "Порядок темы");
+                if (!string.IsNullOrWhiteSpace(orderText))
+                {
+                    if (!int.TryParse(orderText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsedSortOrder))
+                        throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: «Порядок теста» должен быть целым числом.");
+                    sortOrder = parsedSortOrder;
+                }
             }
             if (!string.IsNullOrWhiteSpace(rowTopicId) && !string.Equals(rowTopicId, topicId, StringComparison.OrdinalIgnoreCase) ||
                 !string.IsNullOrWhiteSpace(rowTopicTitle) && !string.Equals(rowTopicTitle, topicTitle, StringComparison.Ordinal))
@@ -80,7 +87,7 @@ public static class ExcelImportParser
             if (type is "text" or "gaps" or "number")
             {
                 accepted = SplitSemicolons(Value("Допустимые ответы", "Текстовые ответы", "Правильные варианты", "Правильный ответ"));
-                if (accepted.Length == 0) throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: задайте допустимый ответ в «Допустимые ответы».");
+                if (accepted.Length == 0) throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: задайте правильный ответ в колонке «Правильные варианты».");
                 correctAnswers = [];
                 options.Clear();
                 if (type == "gaps" && Regex.Matches(text, "___").Count != accepted.Length)
@@ -135,11 +142,11 @@ public static class ExcelImportParser
             if (parsedQuestions.Count > 500) throw new InvalidDataException("В книге допускается не более 500 вопросов.");
         }
 
-        if (string.IsNullOrWhiteSpace(topicId) || !Regex.IsMatch(topicId, "^[a-z0-9-]{1,40}$"))
-            throw new InvalidDataException("Заполните «Тема ID»: латинские буквы в нижнем регистре, цифры и дефис (например, civil-law).");
+        if (!string.IsNullOrWhiteSpace(topicId) && !Regex.IsMatch(topicId, "^[a-z0-9-]{1,40}$"))
+            throw new InvalidDataException("«Тема ID» может содержать латинские буквы в нижнем регистре, цифры и дефис (например, civil-law).");
         if (string.IsNullOrWhiteSpace(topicTitle)) throw new InvalidDataException("Заполните «Тема».");
 
-        return new ExcelImportData(topicId, topicTitle, topicDescription ?? "", sortOrder, parsedQuestions, null, null);
+        return new ExcelImportData(topicId, topicTitle, topicDescription, sortOrder, parsedQuestions, null, null);
     }
 
     public static ExcelMemoryImportData ParseMemory(Stream file)

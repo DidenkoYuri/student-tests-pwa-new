@@ -8,6 +8,7 @@ using Npgsql;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Security.Claims;
 using StudentTests.Api.Data;
@@ -200,8 +201,26 @@ internal static class TopicsEndpoints
                     await using var excelStream = excelEntry.Open();
                     using var excelBuffer = new MemoryStream(); await excelStream.CopyToAsync(excelBuffer, ct); excelBuffer.Position = 0;
                     var excel = ExcelImportParser.Parse(excelBuffer);
+                    var title = excel.TopicTitle.Trim();
+                    var sameTitle = (await db.Topics.AsNoTracking().Select(x => new { x.Id, x.Title }).ToListAsync(ct))
+                        .Where(x => string.Equals(x.Title.Trim(), title, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (sameTitle.Count > 1)
+                        return Results.BadRequest(new { code = "duplicate_topic_title", message = "В базе уже есть несколько тестов с таким названием. Сначала переименуйте дубликаты." });
+                    var resolvedTopicId = excel.TopicId?.Trim();
+                    if (string.IsNullOrWhiteSpace(resolvedTopicId))
+                    {
+                        resolvedTopicId = sameTitle.SingleOrDefault()?.Id;
+                        if (resolvedTopicId is null)
+                        {
+                            var normalizedTitle = title.ToLowerInvariant();
+                            var suffix = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedTitle))).ToLowerInvariant()[..16];
+                            resolvedTopicId = $"test-{suffix}";
+                        }
+                    }
+                    if (sameTitle.Any(x => !string.Equals(x.Id, resolvedTopicId, StringComparison.Ordinal)))
+                        return Results.BadRequest(new { code = "duplicate_topic_title", message = "Тест с таким названием уже существует. Используйте его ID для обновления или измените название." });
                     manifest = new ImportManifest(
-                        new ImportTopic(excel.TopicId, excel.TopicTitle, excel.TopicDescription, excel.SortOrder),
+                        new ImportTopic(resolvedTopicId, title, excel.TopicDescription, excel.SortOrder),
                         excel.Questions.Select(x => new ImportQuestion(x.Type, x.Text, x.Hint, x.Options, x.CorrectAnswers, x.AcceptedTextAnswers, x.Explanation, x.Image)).ToList(),
                         excel.Faces is null ? null : new ImportMemory(excel.Faces.Select(x => new ImportFace(x.Id, x.Image)).ToList(), excel.Plates!.Select(x => new ImportPlate(x.Id, x.Value)).ToList()));
                 }
@@ -239,7 +258,10 @@ internal static class TopicsEndpoints
                 }
                 var topic = await db.Topics.Include(x => x.Questions).FirstOrDefaultAsync(x => x.Id == topicId, ct);
                 if (topic is null) { topic = new Topic { Id = topicId }; db.Topics.Add(topic); }
-                topic.Title = manifest.Topic.Title.Trim(); topic.Description = manifest.Topic.Description?.Trim() ?? ""; topic.SortOrder = manifest.Topic.SortOrder; topic.IsActive = true;
+                topic.Title = manifest.Topic.Title.Trim();
+                if (manifest.Topic.Description is not null) topic.Description = manifest.Topic.Description.Trim();
+                if (manifest.Topic.SortOrder.HasValue) topic.SortOrder = manifest.Topic.SortOrder.Value;
+                topic.IsActive = true;
                 db.Questions.RemoveRange(topic.Questions);
                 topic.Questions = manifest.Questions.Select((q, index) => new Question
                 {
