@@ -167,8 +167,9 @@ function App() {
     api.finishSecureQuiz(session.secureSessionId, timedAnswers.map(a => a.selected)).then(graded => {
       const evaluated = timedAnswers.map((a, i) => ({ ...a, correct: graded.answers[i].isCorrect, needsReview: graded.answers[i].needsReview,
         correctAnswer: graded.answers[i].correctAnswer, explanation: graded.answers[i].explanation }));
-      setSession(value => ({ ...value, result: { correct: graded.correct, count: questions.length, answers: evaluated, timeExpired: true } }));
-      setPage('recall');
+      const result = { correct: graded.correct, count: questions.length, answers: evaluated, timeExpired: true };
+      if (memoryChallenge) { setSession(value => ({ ...value, result })); setPage('recall'); }
+      else saveCompletedTest(result, null);
     }).catch(error => setDataMessage('Не удалось проверить тест: ' + error.message));
   }, [page, testSeconds]);
   const questions = useMemo(() => session ? session.questions : [], [session]);
@@ -258,8 +259,9 @@ function App() {
       setDataMessage('Сервер недоступен. Не удалось начать тест.');
       return;
     }
-    let source;
+    let source, memoryEnabled;
     try {
+      memoryEnabled = (await api.memorySettings()).enabled;
       const started = await api.startSecureQuiz(topic.id, count === 'all' ? null : Number(count));
       source = started.questions.map(mapQuestion);
       var secureSessionId = started.sessionId;
@@ -275,9 +277,9 @@ function App() {
     const shuffled = source;
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
     setSession({ clientAttemptId: secureSessionId, secureSessionId, topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: 'end' });
-    const memoryPool = await api.memory().catch(() => null);
-    setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
-    setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
+    const memoryPool = memoryEnabled ? await api.memory().catch(() => null) : null;
+    setMemoryChallenge(memoryEnabled ? createMemoryChallenge(memoryPool) : null); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
+    setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage(memoryEnabled ? 'memorize' : 'quiz');
   }
   async function submitAuth(event) {
     event.preventDefault(); setAuthBusy(true); setAuthMessage('');
@@ -367,9 +369,10 @@ function App() {
       setSession({ clientAttemptId: started.sessionId, secureSessionId: started.sessionId, topicId: assignment.topicId,
         assignmentId: assignment.id, deadline: started.deadline, questions: qs, index: Math.min(saved.length, qs.length - 1), mode: 'end' });
       setAnswers(saved); setSelected([]); setTyped(''); setChecked(false); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
-      setMemoryChallenge(createMemoryChallenge(await api.memory().catch(() => null)));
+      const memoryEnabled = (await api.memorySettings()).enabled;
+      setMemoryChallenge(memoryEnabled ? createMemoryChallenge(await api.memory().catch(() => null)) : null);
       setMemorySeconds(MEMORY_DISPLAY_SECONDS);
-      setPage(saved.length ? 'quiz' : 'memorize');
+      setPage(saved.length || !memoryEnabled ? 'quiz' : 'memorize');
     } catch (e) { setDataMessage(e.message); window.alert(e.message); }
   }
   async function submitAnswer() {
@@ -393,7 +396,10 @@ function App() {
           correctAnswer: graded.answers[i].correctAnswer, explanation: graded.answers[i].explanation }));
         setSession(s => ({ ...s, result: { correct: graded.correct, count: questions.length, answers: answerList } }));
       } catch (error) { setDataMessage('Не удалось проверить тест: ' + error.message); return; }
-      setRecallFaces([]); setRecallPlates([]); setPage('recall'); return;
+      setRecallFaces([]); setRecallPlates([]);
+      if (memoryChallenge) setPage('recall');
+      else saveCompletedTest({ correct: answerList.filter(a => a.correct).length, count: questions.length, answers: answerList }, null);
+      return;
     }
     setSession(s => ({ ...s, index: s.index + 1 })); setSelected([]); setTyped(''); setChecked(false);
   }
@@ -410,23 +416,27 @@ function App() {
     const facesCorrect = recallFaces.filter(id => memoryChallenge.targetFaces.includes(id)).length;
     const platesCorrect = recallPlates.filter(id => memoryChallenge.targetPlates.includes(id)).length;
     setSession(s => ({ ...s, result: { ...s.result, memory: { facesCorrect, platesCorrect } } }));
-    const answerDetails = session.result.answers.map(entry => ({
+    saveCompletedTest({ ...session.result, memory: { facesCorrect, platesCorrect } }, { facesCorrect, platesCorrect });
+  }
+  function saveCompletedTest(result, memory) {
+    setSession(s => ({ ...s, result }));
+    const answerDetails = result.answers.map(entry => ({
       question: entry.question.q,
       yourAnswer: describeAnswer(entry.question, entry.selected) || 'Нет ответа',
       correctAnswer: entry.correctAnswer ?? '',
       isCorrect: entry.correct,
       needsReview: entry.question.type === 'essay' && typeof entry.selected === 'string' && Boolean(entry.selected.trim()),
     }));
-    const payload = { clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails };
+    const payload = { clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: result.correct, feedbackMode: session.mode, memoryFacesCorrect: memory?.facesCorrect ?? null, memoryPlatesCorrect: memory?.platesCorrect ?? null, answers: answerDetails };
     const pendingKey = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
     const activeKey = 'active-attempt:' + user.id + ':' + session.clientAttemptId;
     try { localStorage.removeItem(activeKey); } catch { /* Storage may be unavailable. */ }
     try { localStorage.setItem(pendingKey, JSON.stringify(payload)); } catch { /* Storage may be full. */ }
     api.saveAttempt(payload).then(item => {
       localStorage.removeItem(pendingKey);
-      setHistory(current => [{ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, needsReview: answerDetails.some(a => a.needsReview), date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: facesCorrect, plates: platesCorrect }, ...current]);
+      setHistory(current => [{ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, needsReview: answerDetails.some(a => a.needsReview), date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: memory?.facesCorrect ?? null, plates: memory?.platesCorrect ?? null }, ...current]);
     }).catch(() => setDataMessage('Не удалось сохранить результат в историю.'));
-    setPage('memoryResult');
+    setPage(memory ? 'memoryResult' : 'result');
   }
   function backToHome() { setSession(null); setPage(accountHome(user?.role)); setTab('tests'); }
   async function uploadPackage(event) {

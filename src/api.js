@@ -102,3 +102,6 @@ Object.assign(api, {
 });
 
 api.pauseAssignment = id => request('/teacher/assignments/sessions/' + id + '/pause', { method: 'POST' });
+
+api.memorySettings = () => request('/memory-settings');
+api.saveMemorySettings = enabled => request('/admin/memory/settings', { method: 'PUT', body: JSON.stringify({ enabled }) });

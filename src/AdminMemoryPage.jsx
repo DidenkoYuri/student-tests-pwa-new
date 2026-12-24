@@ -4,13 +4,14 @@ import { api } from './api';
 
 export default function AdminMemoryPage({ onBack }) {
   const [pool, setPool] = useState(null);
+  const [enabled, setEnabled] = useState(null);
   const [image, setImage] = useState(null);
   const [plate, setPlate] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
 
   async function load() {
-    try { setPool(await api.adminMemory()); }
+    try { const [data, settings] = await Promise.all([api.adminMemory(), api.memorySettings()]); setPool(data); setEnabled(settings.enabled); }
     catch (error) { setMessage(error.message); }
   }
   useEffect(() => { load(); }, []);
@@ -27,6 +28,12 @@ export default function AdminMemoryPage({ onBack }) {
   return <main className="admin-page admin-memory-page">
     <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
     <h1>Управление памятью</h1>
+    <section className="admin-memory-section">
+      <h2>Тест «Память»</h2>
+      <p>Настройка действует для всех студентов при следующем запуске теста.</p>
+      <label className="admin-label"><span><input type="checkbox" checked={enabled === true} disabled={busy || enabled === null}
+        onChange={event => { const next = event.target.checked; run(() => api.saveMemorySettings(next), next ? 'Тест «Память» включён.' : 'Тест «Память» отключён.'); }}/> Включить тест «Память»</span></label>
+    </section>
     <p className="admin-intro">Добавляйте фотографии и номера по одному. Для задания нужны минимум 20 лиц и 20 номеров.</p>
     <button className="secondary-button" onClick={onBack}><ArrowLeft size={16}/> В кабинет</button>
     {message && <p className="admin-status" role="status">{message}</p>}
