@@ -28,18 +28,10 @@ public static class SecureQuiz
             if (request.Count is <= 0) return Results.BadRequest();
             var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
             if (!await db.Topics.AnyAsync(t => t.Id == topicId && t.IsActive, ct)) return Results.NotFound();
-            var all = await db.Questions.AsNoTracking().Where(q => q.TopicId == topicId).ToListAsync(ct);
-            var questions = all.OrderBy(_ => System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue))
-                .Take(request.Count ?? all.Count).Select(q =>
-                {
-                    var order = Enumerable.Range(0, q.Options.Length).ToArray();
-                    if (q.Type is "order" or "matching") System.Security.Cryptography.RandomNumberGenerator.Shuffle<int>(order.AsSpan());
-                    return new SecureQuestion(q.Type, q.Text, q.Hint, q.Options, q.CorrectAnswers, q.AcceptedTextAnswers, q.Explanation, q.ImageUrl, order);
-                }).ToList();
-            if (questions.Count == 0) return Results.BadRequest();
-            var id = Guid.NewGuid();
-            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO secure_quiz_sessions(id,student_id,payload) VALUES ({id},{student},{JsonSerializer.Serialize(questions, Json)})", ct);
-            return Results.Ok(new { sessionId = id, questions = questions.Select(PublicQuestion) });
+            var id = await CreateAssigned(db, topicId, student, request.Count, ct);
+            if (id is null) return Results.BadRequest();
+            return await ResumeAssigned(db, id.Value, "[]", null, ct);
+
         });
         routes.MapPost("/finish", async (FinishSecureQuiz request, AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
@@ -51,6 +43,19 @@ public static class SecureQuiz
                 WHERE id={request.SessionId} AND student_id={student} FOR UPDATE
                 """).ToListAsync(ct);
             if (row.Count == 0) return Results.NotFound();
+            var assigned = await db.Database.SqlQuery<AssignmentFinishRow>($"""
+                SELECT paused AS "Paused", finished AS "Finished", deadline AS "Deadline", answers AS "Answers"
+                FROM assignment_sessions WHERE id={request.SessionId} FOR UPDATE
+                """).ToListAsync(ct);
+            if (assigned.Count > 0 && !assigned[0].Finished)
+            {
+                if (assigned[0].Paused || assigned[0].Deadline <= DateTimeOffset.UtcNow)
+                    return Results.Conflict(new { message = "Время вышло или попытка приостановлена." });
+                var saved = JsonSerializer.Deserialize<List<JsonElement>>(assigned[0].Answers, Json) ?? [];
+                if (saved.Count != JsonSerializer.Deserialize<List<SecureQuestion>>(row[0].Payload, Json)!.Count)
+                    return Results.BadRequest(new { message = "Сначала сохраните все ответы." });
+                request = request with { Answers = saved };
+            }
             var questions = JsonSerializer.Deserialize<List<SecureQuestion>>(row[0].Payload, Json)!;
             if (request.Answers is null || request.Answers.Count != questions.Count) return Results.BadRequest();
             var details = row[0].Result is not null
@@ -79,6 +84,32 @@ public static class SecureQuiz
         });
     }
 
+    internal static async Task<Guid?> CreateAssigned(AppDbContext db, string topicId, Guid student, int? count, CancellationToken ct)
+    {
+        var all = await db.Questions.AsNoTracking().Where(q => q.TopicId == topicId).ToListAsync(ct);
+        var questions = all.OrderBy(_ => System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue))
+            .Take(count ?? all.Count).Select(q =>
+            {
+                var order = Enumerable.Range(0, q.Options.Length).ToArray();
+                if (q.Type is "order" or "matching") System.Security.Cryptography.RandomNumberGenerator.Shuffle<int>(order.AsSpan());
+                return new SecureQuestion(q.Type, q.Text, q.Hint, q.Options, q.CorrectAnswers, q.AcceptedTextAnswers, q.Explanation, q.ImageUrl, order);
+            }).ToList();
+        if (questions.Count == 0) return null;
+        var id = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO secure_quiz_sessions(id,student_id,payload) VALUES ({id},{student},{JsonSerializer.Serialize(questions, Json)})", ct);
+        return id;
+    }
+
+    internal static async Task<IResult> ResumeAssigned(AppDbContext db, Guid id, string answers, DateTimeOffset? deadline, CancellationToken ct)
+    {
+        var rows = await db.Database.SqlQuery<SecureRow>($"""
+            SELECT payload AS "Payload", result AS "Result" FROM secure_quiz_sessions WHERE id={id}
+            """).ToListAsync(ct);
+        if (rows.Count == 0) return Results.NotFound();
+        var questions = JsonSerializer.Deserialize<List<SecureQuestion>>(rows[0].Payload, Json)!;
+        return Results.Ok(new { sessionId = id, questions = questions.Select(PublicQuestion),
+            answers = JsonSerializer.Deserialize<List<JsonElement>>(answers, Json) ?? [], deadline });
+    }
     private sealed record SecureRow(string Payload, string? Result);
     private sealed record SecureQuestion(string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers,
         string[] AcceptedTextAnswers, string Explanation, string? ImageUrl, int[] Order);
@@ -124,3 +155,5 @@ public static class SecureQuiz
         return new(q.Text, given, expected, correct, q.Type == "essay" && text.Length > 0, q.Explanation);
     }
 }
+
+

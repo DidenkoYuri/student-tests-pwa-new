@@ -1,0 +1,69 @@
+import React, { useEffect, useState } from 'react';
+import { api } from './api';
+
+const modes = { normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
+export function TeacherAssignments({ topics }) {
+  const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
+  const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
+  const [form, setForm] = useState({ topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
+  const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
+  async function load() {
+    try { const [g, a] = await Promise.all([api.invitations(), api.teacherAssignments()]); setGroups(g); setItems(a); }
+    catch (e) { setMessage(e.message); }
+  }
+  useEffect(() => { load(); }, []);
+  async function inspect(id) {
+    setSelected(id);
+    try { setMonitor(await api.monitor(id)); } catch (e) { setMessage(e.message); }
+  }
+  useEffect(() => {
+    if (!selected) return;
+    const timer = setInterval(() => api.monitor(selected).then(setMonitor).catch(e => setMessage(e.message)), 5000);
+    return () => clearInterval(timer);
+  }, [selected]);
+  async function save(e) {
+    e.preventDefault();
+    try {
+      await api.createAssignment({ ...form, count: form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
+        maxAttempts: Number(form.maxAttempts), startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
+        endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null });
+      setMessage('Тест назначен группе.'); await load();
+    } catch (e) { setMessage(e.message); }
+  }
+  async function pause(id) {
+    try { await api.pauseAssignment(id); await inspect(selected); setMessage('Попытка приостановлена.'); }
+    catch (e) { setMessage(e.message); }
+  }
+  async function resume(id) {
+    try { await api.resumeAssignment(id); await inspect(selected); setMessage('Продолжение разрешено.'); }
+    catch (e) { setMessage(e.message); }
+  }
+  return <main className="teacher-page"><h1>Назначения тестов</h1>
+    <form className="auth-form" onSubmit={save}>
+      <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
+      <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>
+      <label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}
+      <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
+      <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
+      <label>Доступ с<input type="datetime-local" value={form.startsAt} onChange={e => update('startsAt', e.target.value)}/></label>
+      <label>Доступ до<input type="datetime-local" value={form.endsAt} onChange={e => update('endsAt', e.target.value)}/></label>
+      <button className="primary-button">Назначить</button>
+    </form>
+    <p role="status">{message}</p><h2>Назначенные тесты</h2>
+    {items.map(a => <article className="recall-board" key={a.id}><strong>{a.title} · {a.groupName}</strong><p>{modes[a.mode]} · {a.minutes} мин.</p><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
+    {selected && <section><h2>Прогресс группы</h2>{monitor.map(s => <article className="recall-board" key={s.studentId}><strong>{s.name}</strong><p>{({active:'Проходит', finished:'Завершено', expired:'Время истекло', paused:'Приостановлено'})[s.status] || 'Не начал'} · {s.answered} / {s.total}</p>
+      {s.sessionId && s.status === 'active' && <button className="secondary-button" onClick={() => pause(s.sessionId)}>Приостановить</button>}
+      {s.sessionId && ['expired','paused'].includes(s.status) && <button className="secondary-button" onClick={() => resume(s.sessionId)}>Разрешить продолжение</button>}</article>)}</section>}
+    <button className="secondary-button" onClick={() => api.analytics().then(setAnalytics).catch(e => setMessage(e.message))}>Аналитика вопросов</button>
+    {analytics?.map((q,i) => <p key={i}>{q.question} · {q.correct}/{q.total} верно</p>)}
+  </main>;
+}
+export function StudentAssignments({ onStart }) {
+  const [items,setItems] = useState([]), [message,setMessage] = useState('');
+  useEffect(() => { api.assignments().then(setItems).catch(e => setMessage(e.message)); }, []);
+  return <main className="teacher-page"><h1>Назначенные тесты</h1><p role="status">{message}</p>{items.map(a => <article className="recall-board" key={a.id}>
+    <strong>{a.title}</strong><p>{modes[a.mode]} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
+    <button className="primary-button" onClick={() => onStart(a)}>Начать или продолжить</button></article>)}</main>;
+}
+

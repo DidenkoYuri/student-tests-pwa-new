@@ -78,6 +78,8 @@ internal static class AttemptsEndpoints
                 if (await Replay() is { } concurrentReplay) return concurrentReplay;
                 throw;
             }
+            if (request.SecureSessionId.HasValue)
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE assignment_sessions SET finished=true WHERE id={request.SecureSessionId.Value}", ct);
             return Results.Created((string?)null, ToAttemptDto(attempt));
         }).RequireAuthorization().Produces<AttemptDto>(201).Produces<AttemptDto>(200).WithSummary("Сохранение попытки").Produces<AttemptDto>(201).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(409).Produces<ApiError>(500);
 

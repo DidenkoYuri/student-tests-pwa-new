@@ -1,3 +1,4 @@
+import { TeacherAssignments, StudentAssignments } from './AssignmentsPage';
 import InvitationsPage from './InvitationsPage';
 import GradeScalePage, { gradeFor } from './GradeScalePage';
 import AnswerVisibilityPage from './AnswerVisibilityPage';
@@ -145,7 +146,7 @@ function App() {
   }, [page]);
   useEffect(() => {
     if (page !== 'quiz' || !session || session.result) return undefined;
-    const deadline = Date.now() + TEST_DURATION_SECONDS * 1000;
+    const deadline = session.deadline ? new Date(session.deadline).getTime() : Date.now() + TEST_DURATION_SECONDS * 1000;
     const updateRemaining = () => setTestSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     updateRemaining();
     const timer = window.setInterval(updateRemaining, 1000);
@@ -153,6 +154,7 @@ function App() {
   }, [page, session?.result]);
   useEffect(() => {
     if (page !== 'quiz' || testSeconds !== 0 || !session) return;
+    if (session.assignmentId) { setDataMessage('Время истекло. Попросите преподавателя разрешить продолжение.'); window.alert('Время истекло. Попросите преподавателя разрешить продолжение.'); setPage('studentAssignments'); return; }
     const timedAnswers = [...answers];
     if (timedAnswers.length <= session.index && current) {
       const currentAnswer = ['text','number','essay'].includes(current.type) ? typed : selected;
@@ -204,7 +206,7 @@ function App() {
   }, [user?.id]);
 
   useLayoutEffect(() => {
-    if (user?.role !== 'student' || !session || !['memorize','quiz','recall'].includes(page)) return;
+    if (user?.role !== 'student' || !session || session.assignmentId || !['memorize','quiz','recall'].includes(page)) return;
     const activeKey = 'active-attempt:' + user.id + ':' + session.clientAttemptId;
     const pendingKey = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
     const completed = [...answers];
@@ -356,12 +358,30 @@ function App() {
     } finally { setTeacherRefreshing(false); }
   }
   async function logout() { await api.logout().catch(() => {}); setUser(null); setHistory([]); setTeacherAttempts([]); setPage('home'); }
-  function submitAnswer() {
+  async function startAssigned(assignment) {
+    try {
+      const started = await api.startAssignment(assignment.id);
+      const qs = started.questions.map(mapQuestion);
+      const saved = (started.answers || []).slice(0, qs.length - 1).map((value, i) => ({ selected: value, correct: false, question: qs[i] }));
+      setTopic(topicList.find(t => t.id === assignment.topicId) || { id: assignment.topicId, title: assignment.title });
+      setSession({ clientAttemptId: started.sessionId, secureSessionId: started.sessionId, topicId: assignment.topicId,
+        assignmentId: assignment.id, deadline: started.deadline, questions: qs, index: Math.min(saved.length, qs.length - 1), mode: 'end' });
+      setAnswers(saved); setSelected([]); setTyped(''); setChecked(false); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
+      setMemoryChallenge(createMemoryChallenge(await api.memory().catch(() => null)));
+      setMemorySeconds(MEMORY_DISPLAY_SECONDS);
+      setPage(saved.length ? 'quiz' : 'memorize');
+    } catch (e) { setDataMessage(e.message); window.alert(e.message); }
+  }
+  async function submitAnswer() {
     if (checked || !hasAnswer(current, typed, selected)) return;
     const value = ['text','number','essay'].includes(current.type) ? typed : selected;
     const ok = false;
     const nextAnswers = [...answers, { correct: ok, selected: value, question: current }];
     setAnswers(nextAnswers);
+    if (session.assignmentId) {
+      try { await api.checkpoint(session.secureSessionId, nextAnswers.map(a => a.selected)); }
+      catch (e) { setAnswers(answers); setDataMessage('Не удалось сохранить ответ: ' + e.message); window.alert('Не удалось сохранить ответ: ' + e.message); return; }
+    }
     if (session.mode === 'each') { setChecked(true); }
     else goNext(nextAnswers);
   }
@@ -458,6 +478,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
           <button className={`desktop-sidebar-link ${page === 'teacher' && ['students','groups'].includes(teacherSection) ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>
+          <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения</span></button>
           <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
@@ -475,6 +496,7 @@ function App() {
       {page === 'adminMemory' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && <AdminTestsPage/>}
       </div>}
+      {page === 'home' && user?.role === 'student' && <button className="secondary-button assigned-link" onClick={() => setPage('studentAssignments')}>Назначенные тесты <ChevronRight size={17}/></button>}
       {page === 'home' && <main className="home-page">
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
@@ -485,6 +507,8 @@ function App() {
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
+      {page === 'assignments' && user.role === 'teacher' && <TeacherAssignments topics={topicList}/>}
+      {page === 'studentAssignments' && user.role === 'student' && <StudentAssignments onStart={startAssigned}/>}
       {page === 'settings' && user.role === 'teacher' && <main className="teacher-page"><h1>Настройки</h1><button className="secondary-button" onClick={() => setPage('gradeScale')}>Шкала оценок <ChevronRight size={17}/></button><button className="secondary-button" onClick={() => setPage('answerVisibility')}>Просмотр правильных ответов <ChevronRight size={17}/></button></main>}
       {page === 'answerVisibility' && user.role === 'teacher' && <AnswerVisibilityPage onBack={() => setPage('settings')}/>}
       {page === 'gradeScale' && user.role === 'teacher' && <GradeScalePage onBack={() => setPage('settings')} onSaved={setGradeScale}/>}
@@ -560,6 +584,7 @@ function App() {
           ['teacher','Результаты',History, teacherSection === 'attempts' && page === 'teacher', () => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }],
           ['students','Обучающиеся',GraduationCap, page === 'teacher' && ['students','groups'].includes(teacherSection), () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
           ['tests','Тесты',BookOpen, ['adminTests','admin','adminMemory'].includes(page), () => setPage('adminTests')],
+          ['assignments','Назначения',CheckCircle2, page === 'assignments', () => setPage('assignments')],
           ['settings','Настройки',CheckCircle2, ['settings','gradeScale'].includes(page), () => setPage('settings')],
         ] : user.role === 'developer' ? [
           ['apk','APK',Upload, page === 'androidRelease', () => setPage('androidRelease')],

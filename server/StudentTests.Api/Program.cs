@@ -175,6 +175,7 @@ GradeScale.Map(app);
 AnswerVisibility.Map(app);
 SecureQuiz.Map(app);
 Invitations.Map(app);
+Assignments.Map(app);
 
 HealthEndpoints.Map(app);
 AuthEndpoints.Map(app);
@@ -193,6 +194,8 @@ using (var scope = app.Services.CreateScope())
 {
     await AnswerVisibility.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     await SecureQuiz.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    await Assignments.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 }
 app.Run();
+
 

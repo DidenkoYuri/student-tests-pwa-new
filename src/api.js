@@ -89,3 +89,16 @@ export function mapQuestion(dto) {
     imageUrl: dto.imageUrl?.startsWith('/uploads/') ? `${API_BASE}/api${dto.imageUrl}` : dto.imageUrl,
   };
 }
+
+Object.assign(api, {
+  assignments: () => request('/assignments'),
+  teacherAssignments: () => request('/teacher/assignments'),
+  createAssignment: value => request('/teacher/assignments', { method: 'POST', body: JSON.stringify(value) }),
+  startAssignment: id => request('/assignments/' + id + '/start', { method: 'POST' }),
+  checkpoint: (id, answers) => request('/assignments/sessions/' + id + '/checkpoint', { method: 'PUT', body: JSON.stringify({ answers }) }),
+  monitor: id => request('/teacher/assignments/' + id + '/monitor'),
+  resumeAssignment: id => request('/teacher/assignments/sessions/' + id + '/resume', { method: 'POST' }),
+  analytics: () => request('/teacher/assignments/analytics'),
+});
+
+api.pauseAssignment = id => request('/teacher/assignments/sessions/' + id + '/pause', { method: 'POST' });
