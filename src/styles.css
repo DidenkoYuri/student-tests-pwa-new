@@ -629,3 +629,4 @@
   .mobile-bottom-nav button.active { color: #3558b9; }
   .mobile-bottom-nav button.active .mobile-nav-icon { background: #e4ebfc; }
 }
+.admin-format .question-type-name{font-weight:700}
