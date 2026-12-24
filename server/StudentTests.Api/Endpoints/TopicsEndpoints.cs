@@ -83,7 +83,7 @@ internal static class TopicsEndpoints
                 {
                     TopicId = topicId, SortOrder = index, Type = q.Type, Text = q.Text.Trim(),
                     Hint = string.IsNullOrWhiteSpace(q.Hint) ? null : q.Hint.Trim(),
-                    Options = q.Options?.Select(x => x.Trim()).ToArray() ?? [],
+                    Options = q.Options?.Select(x => q.Type == "matching" ? MatchingPairs.Normalize(x) : x.Trim()).ToArray() ?? [],
                     CorrectAnswers = q.CorrectAnswers ?? [],
                     AcceptedTextAnswers = q.AcceptedTextAnswers?.Select(x => x.Trim()).ToArray() ?? [],
                     Explanation = q.Explanation?.Trim() ?? "", ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl
@@ -117,7 +117,7 @@ internal static class TopicsEndpoints
             topic.Questions = request.Questions.Select((q, index) => new Question
             {
                 TopicId = topicId, SortOrder = index, Type = q.Type, Text = q.Text.Trim(), Hint = string.IsNullOrWhiteSpace(q.Hint) ? null : q.Hint.Trim(),
-                Options = q.Options?.Select(x => x.Trim()).ToArray() ?? [], CorrectAnswers = q.CorrectAnswers ?? [],
+                Options = q.Options?.Select(x => q.Type == "matching" ? MatchingPairs.Normalize(x) : x.Trim()).ToArray() ?? [], CorrectAnswers = q.CorrectAnswers ?? [],
                 AcceptedTextAnswers = q.AcceptedTextAnswers?.Select(x => x.Trim()).ToArray() ?? [],
                 Explanation = q.Explanation?.Trim() ?? "", ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl.Trim()
             }).ToList();
@@ -389,8 +389,8 @@ internal static class TopicsEndpoints
             return prefix + "проверьте варианты и правильные ответы.";
         if (q.Type is "matching" or "order" && (q.CorrectAnswers.Length != q.Options.Length || !q.CorrectAnswers.SequenceEqual(Enumerable.Range(0, q.Options.Length))))
             return prefix + "укажите элементы в правильном порядке.";
-        if (q.Type == "matching" && q.Options.Any(x => x.Split(" | ").Length != 2 || x.Split(" | ").Any(string.IsNullOrWhiteSpace)))
-            return prefix + "запишите пары в формате Термин | Определение.";
+        if (q.Type == "matching" && q.Options.Any(x => !MatchingPairs.TryNormalize(x, out _)))
+            return prefix + "разделяйте термин и определение знаком |, / или \\.";
         if (q.Type == "image" && string.IsNullOrWhiteSpace(q.ImageUrl)) return prefix + "загрузите изображение.";
         return null;
     }

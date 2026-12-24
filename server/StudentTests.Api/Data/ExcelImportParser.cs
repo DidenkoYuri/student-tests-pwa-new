@@ -117,8 +117,9 @@ public static class ExcelImportParser
             }
             else if (type is "matching" or "order")
             {
-                if (options.Count < 2 || (type == "matching" && options.Any(x => x.Split(" | ").Length != 2 || x.Split(" | ").Any(string.IsNullOrWhiteSpace))))
-                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: заполните минимум два варианта; пары записывайте как Термин | Определение.");
+                if (options.Count < 2 || (type == "matching" && options.Any(x => !MatchingPairs.TryNormalize(x, out _))))
+                    throw new InvalidDataException($"Лист «Вопросы», строка {rowNumber}: заполните минимум два варианта; разделяйте термин и определение знаком |, / или \\.");
+                if (type == "matching") options = options.Select(MatchingPairs.Normalize).ToList();
                 correctAnswers = Enumerable.Range(0, options.Count).ToArray();
                 accepted = [];
             }
