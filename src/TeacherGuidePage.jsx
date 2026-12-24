@@ -1,3 +1,4 @@
+import React from 'react';
 import { BookOpen, Download, List } from 'lucide-react';
 import guide from './content/teacher-guide.md?raw';
 import guideUrl from './content/teacher-guide.md?url';
