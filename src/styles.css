@@ -703,3 +703,39 @@
   .settings-card { min-height: 82px; padding: 14px; gap: 12px; }
   .settings-card-icon { width: 40px; height: 40px; flex-basis: 40px; border-radius: 12px; }
 }
+
+.assignments-page .assignments-intro { color: #647588; margin: 8px 0 24px; line-height: 1.5; }
+.assignment-form { display: grid; gap: 16px; max-width: 1000px; }
+.assignment-section, .assignment-list {
+  border: 1px solid #dce4ef;
+  background: #fff;
+  border-radius: 18px;
+  padding: clamp(16px, 2.5vw, 26px);
+}
+.assignment-section h2, .assignment-list h2 {
+  display: flex; align-items: center; gap: 10px;
+  color: var(--ink); font-size: 19px; margin: 0 0 18px;
+}
+.assignment-section h2 svg, .assignment-list h2 svg { color: var(--accent); flex-shrink: 0; }
+.assignment-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.assignment-fields label { display: grid; gap: 7px; color: var(--ink); font-size: 14px; font-weight: 700; min-width: 0; }
+.assignment-fields input, .assignment-fields select {
+  width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px;
+  border: 1px solid #cfdbea; border-radius: 11px; background: #f9fbfd;
+  color: var(--ink); font: inherit; font-weight: 500;
+}
+.assignment-fields input:focus, .assignment-fields select:focus { outline: 2px solid #aebfe0; outline-offset: 1px; }
+.assignment-hint, .assignment-empty, .assignment-item p { color: #647588; font-size: 14px; line-height: 1.5; }
+.assignment-hint { margin: -8px 0 15px; }
+.assignment-submit { justify-self: start; min-width: 190px; min-height: 48px; }
+.assignment-list { max-width: 1000px; margin-top: 20px; }
+.assignment-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-top: 1px solid #e4eaf2; }
+.assignment-item p { margin: 4px 0 0; }
+.assignment-item .secondary-button, .assignment-list > .secondary-button { position: static; }
+.assignment-message { color: var(--accent); }
+@media (max-width: 680px) {
+  .assignment-fields { grid-template-columns: 1fr; gap: 12px; }
+  .assignment-submit { width: 100%; }
+  .assignment-item { align-items: stretch; flex-direction: column; }
+  .assignment-item .secondary-button { width: 100%; }
+}

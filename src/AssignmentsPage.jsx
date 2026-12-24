@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api';
+import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, Users } from 'lucide-react';
 
 const modes = { normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
 export function TeacherAssignments({ topics }) {
@@ -38,25 +39,50 @@ export function TeacherAssignments({ topics }) {
     try { await api.resumeAssignment(id); await inspect(selected); setMessage('Продолжение разрешено.'); }
     catch (e) { setMessage(e.message); }
   }
-  return <main className="teacher-page"><h1>Назначения тестов</h1>
-    <form className="auth-form" onSubmit={save}>
-      <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
-      <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>
-      <label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-      {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}
-      <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
-      <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
-      <label>Доступ с<input type="datetime-local" value={form.startsAt} onChange={e => update('startsAt', e.target.value)}/></label>
-      <label>Доступ до<input type="datetime-local" value={form.endsAt} onChange={e => update('endsAt', e.target.value)}/></label>
-      <button className="primary-button">Назначить</button>
+  return <main className="teacher-page assignments-page">
+    <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
+    <h1>Назначения тестов</h1>
+    <p className="assignments-intro">Назначайте тесты учебным группам и следите за прохождением.</p>
+    <form className="assignment-form" onSubmit={save}>
+      <section className="assignment-section">
+        <h2><BookOpen size={20}/> Тест и группа</h2>
+        <div className="assignment-fields">
+          <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
+          <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>
+        </div>
+      </section>
+      <section className="assignment-section">
+        <h2><ClipboardList size={20}/> Параметры прохождения</h2>
+        <div className="assignment-fields">
+          <label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}
+          <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
+          <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
+        </div>
+      </section>
+      <section className="assignment-section">
+        <h2><CalendarDays size={20}/> Период доступа</h2>
+        <p className="assignment-hint">Даты необязательны. Время указано по вашему часовому поясу.</p>
+        <div className="assignment-fields">
+          <label>Доступ с<input type="datetime-local" value={form.startsAt} onChange={e => update('startsAt', e.target.value)}/></label>
+          <label>Доступ до<input type="datetime-local" min={form.startsAt || undefined} value={form.endsAt} onChange={e => update('endsAt', e.target.value)}/></label>
+        </div>
+      </section>
+      <button className="primary-button assignment-submit">Назначить тест</button>
     </form>
-    <p role="status">{message}</p><h2>Назначенные тесты</h2>
-    {items.map(a => <article className="recall-board" key={a.id}><strong>{a.title} · {a.groupName}</strong><p>{modes[a.mode]} · {a.minutes} мин.</p><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
-    {selected && <section><h2>Прогресс группы</h2>{monitor.map(s => <article className="recall-board" key={s.studentId}><strong>{s.name}</strong><p>{({active:'Проходит', finished:'Завершено', expired:'Время истекло', paused:'Приостановлено'})[s.status] || 'Не начал'} · {s.answered} / {s.total}</p>
+    {message && <p className="assignment-message" role="status">{message}</p>}
+    <section className="assignment-list">
+      <h2><Users size={21}/> Назначенные тесты</h2>
+      {!items.length && <p className="assignment-empty">Назначений пока нет.</p>}
+      {items.map(a => <article className="assignment-item" key={a.id}><div><strong>{a.title}</strong><p>{a.groupName} · {modes[a.mode]} · {a.minutes} мин.</p></div><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
+    </section>
+    {selected && <section className="assignment-list"><h2><Clock3 size={21}/> Прогресс группы</h2>{monitor.map(s => <article className="assignment-item" key={s.studentId}><div><strong>{s.name}</strong><p>{({active:'Проходит', finished:'Завершено', expired:'Время истекло', paused:'Приостановлено'})[s.status] || 'Не начал'} · {s.answered} / {s.total}</p></div>
       {s.sessionId && s.status === 'active' && <button className="secondary-button" onClick={() => pause(s.sessionId)}>Приостановить</button>}
       {s.sessionId && ['expired','paused'].includes(s.status) && <button className="secondary-button" onClick={() => resume(s.sessionId)}>Разрешить продолжение</button>}</article>)}</section>}
-    <button className="secondary-button" onClick={() => api.analytics().then(setAnalytics).catch(e => setMessage(e.message))}>Аналитика вопросов</button>
-    {analytics?.map((q,i) => <p key={i}>{q.question} · {q.correct}/{q.total} верно</p>)}
+    <section className="assignment-list"><h2><BarChart3 size={21}/> Аналитика</h2>
+      <button className="secondary-button" onClick={() => api.analytics().then(setAnalytics).catch(e => setMessage(e.message))}>Аналитика вопросов</button>
+      {analytics?.map((q,i) => <p key={i}>{q.question} · {q.correct}/{q.total} верно</p>)}
+    </section>
   </main>;
 }
 export function StudentAssignments({ onStart }) {
