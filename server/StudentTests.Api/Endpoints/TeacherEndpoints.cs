@@ -25,6 +25,14 @@ internal static class TeacherEndpoints
                     x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
                 .ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Журнал преподавателя").Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
+        routes.MapDelete("/api/teacher/attempts/{id:int}", async (int id, AppDbContext db, CancellationToken ct) =>
+        {
+            var deleted = await db.Attempts.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+            if (deleted == 0) return Results.NotFound(new { code = "not_found", message = "Попытка не найдена" });
+            return Results.NoContent();
+        }).RequireAuthorization("Teacher").WithSummary("Удаление результата попытки")
+            .Produces(204).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
+
         routes.MapPost("/api/teacher/attempts/{id:int}/review", async (int id, ReviewAnswerRequest request, AppDbContext db, CancellationToken ct) =>
         {
             var attempt = await db.Attempts.SingleOrDefaultAsync(x => x.Id == id, ct);

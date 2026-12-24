@@ -309,6 +309,12 @@ function App() {
     setStudentAttempts([]);
     setTeacherStudentMessage('');
   }
+  async function deleteTeacherAttempt(id) {
+    await api.deleteTeacherAttempt(id);
+    setTeacherAttempts(current => current.filter(item => item.id !== id));
+    setStudentAttempts(current => current.filter(item => item.id !== id));
+    api.teacherStudents().then(setTeacherStudents).catch(() => {});
+  }
   async function refreshTeacher() {
     if (teacherRefreshing) return;
     setTeacherRefreshing(true);
@@ -473,7 +479,7 @@ function App() {
         </div>
         {teacherSection === 'groups' && <InvitationsPage performanceOnly/>}
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
-        {teacherSection === 'attempts' && <TeacherAttemptList items={teacherAttempts} gradeScale={gradeScale} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
+        {teacherSection === 'attempts' && <TeacherAttemptList onDelete={deleteTeacherAttempt} items={teacherAttempts} gradeScale={gradeScale} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
         {teacherSection === 'students' && !selectedTeacherStudent && teacherStudents.length > 0 && <div className="teacher-bulk-actions">
           <label><input type="checkbox" checked={teacherStudents.every(s => checkedStudents.includes(s.id))} disabled={deletingStudents}
             onChange={e => setCheckedStudents(e.target.checked ? teacherStudents.map(s => s.id) : [])}/> Выбрать всех</label>
@@ -494,7 +500,7 @@ function App() {
         </article>)}</div>}
         {teacherSection === 'students' && selectedTeacherStudent && <section className="teacher-student-history">
           <button className="secondary-button" type="button" onClick={closeTeacherStudent}><ArrowLeft size={16}/> Все обучающиеся</button>
-          {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList items={studentAttempts} gradeScale={gradeScale} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
+          {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList onDelete={deleteTeacherAttempt} items={studentAttempts} gradeScale={gradeScale} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
         </section>}
       </main>}
       {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} gradeScale={gradeScale} onLogout={logout} onHistory={() => setPage('history')}/>}
@@ -696,7 +702,15 @@ function MobileDownloads() {
   </main>;
 }
 
-function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText }) {
+function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText, onDelete }) {
+  const [deleting, setDeleting] = useState(null);
+  async function remove(item) {
+    if (!window.confirm(`Удалить результат «${item.topicTitle}» обучающегося «${item.studentName}»? Действие необратимо.`)) return;
+    setDeleting(item.id);
+    try { await onDelete(item.id); setReviewMessage('Результат удалён.'); }
+    catch (error) { setReviewMessage(error.message || 'Не удалось удалить результат.'); }
+    finally { setDeleting(null); }
+  }
   const [reviewMessage, setReviewMessage] = useState('');
   const [reviewed, setReviewed] = useState({});
   async function review(id, index, correct) {
@@ -718,6 +732,7 @@ function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText }) {
         const percent = memory.total ? memory.correct * 100 / memory.total : null;
         return <div className="teacher-memory-score">Память: {percent === null ? '—' : `${Math.round(percent)}%`}{gradeScale && percent !== null ? ` · оценка ${gradeFor(percent, gradeScale)}` : ''} · лица {item.memoryFacesCorrect ?? '—'}/{memory.faceTotal || '—'} · номера {item.memoryPlatesCorrect ?? '—'}/{item.memoryPlatesCorrect == null ? '—' : 5}</div>;
       })()}
+      <button type="button" className="teacher-student-delete" disabled={deleting !== null} onClick={() => remove(item)}>{deleting === item.id ? 'Удаление…' : 'Удалить результат'}</button>
       {answers.length > 0 && <details className="teacher-answer-details"><summary>Разбор по вопросам</summary>{answers.map((answer, index) => <div className="teacher-answer-row" key={index}><strong>{index + 1}. {answer.question}</strong><span className={answer.isCorrect ? 'answer-good' : 'answer-bad'}>Ответ обучающегося: {answer.yourAnswer || 'Нет ответа'}</span>{answer.needsReview && reviewed[`${item.id}:${index}`] === undefined ? <div><button onClick={() => review(item.id, index, true)}>Зачесть</button> <button onClick={() => review(item.id, index, false)}>Не зачесть</button></div> : !answer.isCorrect && !answer.needsReview && <small>Правильно: {answer.correctAnswer}</small>}</div>)}</details>}
     </article>;
   })}</div>;

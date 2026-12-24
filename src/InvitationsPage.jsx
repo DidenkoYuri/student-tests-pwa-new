@@ -32,6 +32,18 @@ export default function InvitationsPage({ performanceOnly = false }) {
   const [scale, setScale] = useState(null);
   const [expandedStudent, setExpandedStudent] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [deletingAttempt, setDeletingAttempt] = useState(null);
+  async function deleteAttempt(attempt, student) {
+    if (!window.confirm(`Удалить результат «${attempt.topicTitle}» обучающегося «${student.displayName}»? Действие необратимо.`)) return;
+    setDeletingAttempt(attempt.id);
+    setMessage('');
+    try {
+      await api.deleteTeacherAttempt(attempt.id);
+      setResults(current => ({ ...current, [student.id]: { attempts: (current[student.id]?.attempts ?? []).filter(a => a.id !== attempt.id) } }));
+      setMessage('Результат удалён.');
+    } catch (error) { setMessage(error.message || 'Не удалось удалить результат.'); }
+    finally { setDeletingAttempt(null); }
+  }
   async function refresh() { setGroups(await api.invitations()); }
   useEffect(() => {
     refresh().catch(e => setMessage(e.message));
@@ -120,6 +132,7 @@ export default function InvitationsPage({ performanceOnly = false }) {
                         {memory.plates != null && ` · номера ${memory.plates}/5`}
                         {!a.topicId && ` · ${new Date(a.completedAt).toLocaleDateString('ru-RU')}`}
                       </p>}
+                      <button type="button" className="teacher-student-delete" disabled={deletingAttempt !== null} onClick={() => deleteAttempt(a, student)}>Удалить результат</button>
                     </div>;
                   })}
               </div>}
