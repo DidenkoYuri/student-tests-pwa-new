@@ -5,7 +5,7 @@ record AdminQuestionDto(string Type, string Text, string? Hint, string[] Options
 record UpdateTopicRequest(string Title, string? Description, int SortOrder, List<UpdateQuestionRequest>? Questions);
 record UpdateQuestionRequest(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? ImageUrl);
 record QuestionDto(int Id, string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? ImageUrl);
-record CreateAttemptRequest(string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers, Guid? ClientAttemptId = null, string AttemptType = "topic");
+record CreateAttemptRequest(string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers, Guid? ClientAttemptId = null, string AttemptType = "topic", Guid? SecureSessionId = null);
 record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect, bool NeedsReview = false);
 record ReviewAnswerRequest(int Index, bool IsCorrect);
 record AttemptDto(int Id, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, Guid? ClientAttemptId, string AttemptType);

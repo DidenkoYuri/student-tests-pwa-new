@@ -34,7 +34,7 @@ internal static class TopicsEndpoints
             var questions = await query.Select(x => new QuestionDto(
                 x.Id, x.Type, x.Text, x.Hint, x.Options, x.CorrectAnswers, x.AcceptedTextAnswers, x.Explanation, x.ImageUrl)).ToListAsync(ct);
             return Results.Ok(questions);
-        }).WithSummary("Вопросы темы").Produces<QuestionDto[]>(200).Produces<ApiError>(404).Produces<ApiError>(500);
+        }).RequireAuthorization("Teacher").WithSummary("Вопросы темы для преподавателя").Produces<QuestionDto[]>(200).Produces<ApiError>(404).Produces<ApiError>(500);
 
         routes.MapGet("/api/admin/topics", async (AppDbContext db, CancellationToken ct) =>
         {

@@ -62,6 +62,13 @@ function App() {
   const [teacherRefreshMessage, setTeacherRefreshMessage] = useState('');
   const [gradeScale, setGradeScale] = useState(null);
   const [answerVisibility, setAnswerVisibility] = useState(false);
+  const [secureReview, setSecureReview] = useState([]);
+  async function openSecureReview() {
+    try {
+      setSecureReview(await api.secureQuizReview(session.secureSessionId));
+      setPage('review');
+    } catch (error) { setDataMessage('Разбор недоступен: ' + error.message); }
+  }
   useEffect(() => {
     let active = true;
     setAnswerVisibility(false);
@@ -150,19 +157,23 @@ function App() {
     if (timedAnswers.length <= session.index && current) {
       const currentAnswer = ['text','number','essay'].includes(current.type) ? typed : selected;
       const present = hasAnswer(current, typed, selected);
-      timedAnswers.push({ correct: present && evaluateAnswer(current, currentAnswer), selected: currentAnswer, question: current });
+      timedAnswers.push({ correct: false, selected: present ? currentAnswer : null, question: current });
     }
     while (timedAnswers.length < questions.length) {
-      timedAnswers.push({ correct: false, selected: [], question: questions[timedAnswers.length] });
+      timedAnswers.push({ correct: false, selected: null, question: questions[timedAnswers.length] });
     }
-    setSession(value => ({ ...value, result: { correct: timedAnswers.filter(answer => answer.correct).length, count: questions.length, answers: timedAnswers, timeExpired: true } }));
-    setPage('recall');
+    api.finishSecureQuiz(session.secureSessionId, timedAnswers.map(a => a.selected)).then(graded => {
+      const evaluated = timedAnswers.map((a, i) => ({ ...a, correct: graded.answers[i].isCorrect, needsReview: graded.answers[i].needsReview,
+        correctAnswer: graded.answers[i].correctAnswer, explanation: graded.answers[i].explanation }));
+      setSession(value => ({ ...value, result: { correct: graded.correct, count: questions.length, answers: evaluated, timeExpired: true } }));
+      setPage('recall');
+    }).catch(error => setDataMessage('Не удалось проверить тест: ' + error.message));
   }, [page, testSeconds]);
   const questions = useMemo(() => session ? session.questions : [], [session]);
   const current = questions[session?.index || 0];
   const currentTopic = topicList.find(item => item.id === session?.topicId) || topic;
   const TopicIcon = topic.icon || BookOpen;
-  const answeredCorrectly = current && evaluateAnswer(current, ['text','number','essay'].includes(current.type) ? typed : selected);
+  const answeredCorrectly = false;
 
   useEffect(() => {
     if (user?.role !== 'student') return;
@@ -199,20 +210,20 @@ function App() {
     const completed = [...answers];
     if (page === 'quiz' && current && completed.length <= session.index && hasAnswer(current, typed, selected)) {
       const value = ['text','number','essay'].includes(current.type) ? typed : selected;
-      completed.push({ question: current, selected: value, correct: evaluateAnswer(current, value) });
+      completed.push({ question: current, selected: value, correct: false });
     }
     const details = session.questions.map((question, index) => {
       const answer = completed[index];
       return {
         question: question.q,
         yourAnswer: answer ? describeAnswer(question, answer.selected) || 'Нет ответа' : 'Нет ответа',
-        correctAnswer: correctDescription(question),
+        correctAnswer: '',
         isCorrect: answer?.correct ?? false,
         needsReview: question.type === 'essay' && Boolean(answer && typeof answer.selected === 'string' && answer.selected.trim())
       };
     });
     const payload = {
-      clientAttemptId: session.clientAttemptId, topicId: session.topicId,
+      clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId,
       totalQuestions: session.questions.length, correctAnswers: details.filter(a => a.isCorrect).length,
       feedbackMode: session.mode, memoryFacesCorrect: null, memoryPlatesCorrect: null, answers: details
     };
@@ -247,7 +258,9 @@ function App() {
     }
     let source;
     try {
-      source = (await api.questions(topic.id, count === 'all' ? null : Number(count))).map(mapQuestion);
+      const started = await api.startSecureQuiz(topic.id, count === 'all' ? null : Number(count));
+      source = started.questions.map(mapQuestion);
+      var secureSessionId = started.sessionId;
       if (!source.length) {
         setDataMessage('В теме пока нет вопросов.');
         return;
@@ -257,9 +270,9 @@ function App() {
       return;
     }
     setDataMessage('');
-    const shuffled = [...source].sort(() => Math.random() - 0.5);
+    const shuffled = source;
     const amount = count === 'all' ? shuffled.length : Math.min(Number(count), shuffled.length);
-    setSession({ clientAttemptId: crypto.randomUUID(), topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: feedbackMode });
+    setSession({ clientAttemptId: secureSessionId, secureSessionId, topicId: topic.id, questions: shuffled.slice(0, amount), index: 0, mode: 'end' });
     const memoryPool = await api.memory().catch(() => null);
     setMemoryChallenge(createMemoryChallenge(memoryPool)); setMemorySeconds(MEMORY_DISPLAY_SECONDS); setTestSeconds(TEST_DURATION_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
     setSelected([]); setTyped(''); setChecked(false); setAnswers([]); setPage('memorize');
@@ -346,16 +359,20 @@ function App() {
   function submitAnswer() {
     if (checked || !hasAnswer(current, typed, selected)) return;
     const value = ['text','number','essay'].includes(current.type) ? typed : selected;
-    const ok = evaluateAnswer(current, value);
+    const ok = false;
     const nextAnswers = [...answers, { correct: ok, selected: value, question: current }];
     setAnswers(nextAnswers);
     if (session.mode === 'each') { setChecked(true); }
     else goNext(nextAnswers);
   }
-  function goNext(answerList = answers) {
+  async function goNext(answerList = answers) {
     if (session.index + 1 >= questions.length) {
-      const correct = answerList.filter(a => a.correct).length;
-      setSession(s => ({ ...s, result: { correct, count: questions.length, answers: answerList } }));
+      try {
+        const graded = await api.finishSecureQuiz(session.secureSessionId, answerList.map(a => a.selected));
+        answerList = answerList.map((a, i) => ({ ...a, correct: graded.answers[i].isCorrect, needsReview: graded.answers[i].needsReview,
+          correctAnswer: graded.answers[i].correctAnswer, explanation: graded.answers[i].explanation }));
+        setSession(s => ({ ...s, result: { correct: graded.correct, count: questions.length, answers: answerList } }));
+      } catch (error) { setDataMessage('Не удалось проверить тест: ' + error.message); return; }
       setRecallFaces([]); setRecallPlates([]); setPage('recall'); return;
     }
     setSession(s => ({ ...s, index: s.index + 1 })); setSelected([]); setTyped(''); setChecked(false);
@@ -376,11 +393,11 @@ function App() {
     const answerDetails = session.result.answers.map(entry => ({
       question: entry.question.q,
       yourAnswer: describeAnswer(entry.question, entry.selected) || 'Нет ответа',
-      correctAnswer: correctDescription(entry.question),
+      correctAnswer: entry.correctAnswer ?? '',
       isCorrect: entry.correct,
       needsReview: entry.question.type === 'essay' && typeof entry.selected === 'string' && Boolean(entry.selected.trim()),
     }));
-    const payload = { clientAttemptId: session.clientAttemptId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails };
+    const payload = { clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: session.result.correct, feedbackMode: session.mode, memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: answerDetails };
     const pendingKey = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
     const activeKey = 'active-attempt:' + user.id + ':' + session.clientAttemptId;
     try { localStorage.removeItem(activeKey); } catch { /* Storage may be unavailable. */ }
@@ -519,7 +536,7 @@ function App() {
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
         <section className="setting-section"><div className="setting-title"><strong>Сколько вопросов?</strong><span>В теме {topic.questionCount ?? 0}</span></div><div className="segmented">{[10, 15, 20, 'all'].map(n => <button key={n} className={count === n ? 'active' : ''} onClick={() => setCount(n)}>{n === 'all' ? 'Все' : n}</button>)}</div>{count !== 'all' && Number(count) > (topic.questionCount ?? 0) && <p className="field-note">Для этой темы доступно {topic.questionCount ?? 0} вопросов</p>}</section>
-        <section className="setting-section"><div className="setting-title"><strong>Когда показать ответы?</strong></div><div className="radio-list">{[{ value: 'each', title: 'После каждого вопроса', detail: 'Учись на ходу, пока тема свежа' }, { value: 'end', title: 'В конце теста', detail: 'Проверь себя в экзаменационном режиме' }].map(opt => <button key={opt.value} className={`radio-card ${feedbackMode === opt.value ? 'selected' : ''}`} onClick={() => setFeedbackMode(opt.value)}><span className="radio-dot"/><span><strong>{opt.title}</strong><small>{opt.detail}</small></span></button>)}</div></section>
+        <section className="setting-section"><div className="setting-title"><strong>Когда показать ответы?</strong></div><p className="field-note">После завершения теста, если преподаватель разрешил просмотр.</p></section>
         <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? 0) : Math.min(Number(count), topic.questionCount ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || 0, topic.questionCount ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><p className="test-time-limit">На прохождение вопросов даётся 20 минут. Задание на память оценивается отдельно.</p><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
       </main>}
 
@@ -534,9 +551,9 @@ function App() {
 
       {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={submitMemoryRecall}/>}
       {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ОТДЕЛЬНЫЙ ЭТАП · ПАМЯТЬ</span><h1>Результат запоминания</h1><p className="result-subtitle">Лица и номера оценены отдельно</p><div className="memory-score-list"><article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article><article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article></div><MemoryGrade memory={session.result.memory} scale={gradeScale}/><div className="result-actions"><button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button><button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
-      {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p>{session.result.timeExpired && <p className="test-time-expired">Время вышло — тест завершён автоматически.</p>}<div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div>{<p className="result-subtitle">Основной тест · {Math.round(session.result.correct * 100 / session.result.count)}% {gradeScale && !session.result.answers.some(a => a.needsReview) ? ' · оценка: ' + gradeFor(session.result.correct * 100 / session.result.count, gradeScale) : ''}</p>}<MemoryGrade memory={session.result.memory} scale={gradeScale}/><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions">{answerVisibility && <button className="primary-button" onClick={() => setPage('review')}>Разобрать ответы <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
+      {page === 'result' && session?.result && <main className="result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1><p className="result-subtitle">{currentTopic.title} · {session.result.count} вопросов</p>{session.result.timeExpired && <p className="test-time-expired">Время вышло — тест завершён автоматически.</p>}<div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div><div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div>{<p className="result-subtitle">Основной тест · {Math.round(session.result.correct * 100 / session.result.count)}% {gradeScale && !session.result.answers.some(a => a.needsReview) ? ' · оценка: ' + gradeFor(session.result.correct * 100 / session.result.count, gradeScale) : ''}</p>}<MemoryGrade memory={session.result.memory} scale={gradeScale}/><div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Посмотри пояснения и повтори вопросы, которые вызвали трудности.</p></>}</div><div className="result-actions">{answerVisibility && <button className="primary-button" onClick={openSecureReview}>Разобрать ответы <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div></main>}
 
-      {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong>{answerVisibility && <><p className="review-explanation">Правильный ответ: {correctDescription(item.question)}</p><p className="review-explanation">{item.question.explanation}</p></>}</article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
+      {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong>{answerVisibility && <><p className="review-explanation">Правильный ответ: {secureReview[index]?.correctAnswer}</p><p className="review-explanation">{secureReview[index]?.explanation}</p></>}</article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
       {!['setup','memorize','quiz','recall','memoryResult','result','review'].includes(page) && <nav className="mobile-bottom-nav" aria-label="Основное меню">
         {(user.role === 'teacher' ? [

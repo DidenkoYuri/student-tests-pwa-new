@@ -9,7 +9,7 @@ export const splitLines = value => String(value || '').split(/\r?\n/).map(x => x
 export const normalizeAnswer = value => String(value ?? '').trim().toLocaleLowerCase('ru').replace(/ё/g, 'е');
 export function hasAnswer(q, typed, selected) {
   if (['text', 'number', 'essay'].includes(q.type)) return Boolean(typed.trim());
-  if (q.type === 'gaps') return selected.length === q.answerText.length && selected.every(x => String(x).trim());
+  if (q.type === 'gaps') return selected.length === (q.gapCount || q.answerText.length) && selected.every(x => String(x).trim());
   if (q.type === 'matching') return selected.length === q.options.length && selected.every(x => x >= 0);
   return selected.length > 0;
 }
@@ -27,7 +27,8 @@ export function evaluateAnswer(q, value) {
   return value.length === q.answer.length && value.every(v => q.answer.includes(v));
 }
 export function describeAnswer(q, value) {
-  if (q.type === 'matching') return q.options.map((pair, i) => `${pair.split(' | ')[0]} — ${q.options[value[i]]?.split(' | ')[1] || '—'}`).join('; ');
+  if (value == null) return 'Нет ответа';
+  if (q.type === 'matching') return q.options.map((pair, i) => `${pair.split(' | ')[0]} — ${q.definitions?.[value[i]] ?? q.options[value[i]]?.split(' | ')[1] ?? '—'}`).join('; ');
   if (q.type === 'order') return value.map(i => q.options[i]).join(' → ');
   if (q.type === 'gaps') return value.join('; ');
   if (typeof value === 'string') return value;

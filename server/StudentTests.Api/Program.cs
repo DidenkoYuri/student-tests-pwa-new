@@ -173,6 +173,7 @@ app.UseStaticFiles(new StaticFileOptions
 AndroidRelease.Map(app);
 GradeScale.Map(app);
 AnswerVisibility.Map(app);
+SecureQuiz.Map(app);
 Invitations.Map(app);
 
 HealthEndpoints.Map(app);
@@ -189,6 +190,9 @@ using (var scope = app.Services.CreateScope())
 }
 await AuthSetup.InitializeAsync(app);
 using (var scope = app.Services.CreateScope())
+{
     await AnswerVisibility.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    await SecureQuiz.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+}
 app.Run();
 

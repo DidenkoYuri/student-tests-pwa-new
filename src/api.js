@@ -13,6 +13,9 @@ async function request(path, options) {
 }
 
 export const api = {
+  startSecureQuiz: (id, count) => request(`/secure-quiz/${encodeURIComponent(id)}/start`, { method: 'POST', body: JSON.stringify({ count }) }),
+  finishSecureQuiz: (sessionId, answers) => request('/secure-quiz/finish', { method: 'POST', body: JSON.stringify({ sessionId, answers }) }),
+  secureQuizReview: sessionId => request(`/secure-quiz/${encodeURIComponent(sessionId)}/review`),
   answerVisibility: () => request('/answer-visibility'),
   answerVisibilitySettings: () => request('/answer-visibility/settings'),
   saveAnswerVisibility: (allowed, clearOverrides = false) => request('/answer-visibility/settings', { method: 'PUT', body: JSON.stringify({ allowed, clearOverrides }) }),
@@ -80,6 +83,8 @@ export function mapQuestion(dto) {
     options: dto.options ?? [],
     answer: dto.correctAnswers ?? [],
     answerText: dto.acceptedTextAnswers ?? [],
+    definitions: dto.definitions ?? null,
+    gapCount: dto.gapCount ?? 0,
     explanation: dto.explanation,
     imageUrl: dto.imageUrl?.startsWith('/uploads/') ? `${API_BASE}/api${dto.imageUrl}` : dto.imageUrl,
   };

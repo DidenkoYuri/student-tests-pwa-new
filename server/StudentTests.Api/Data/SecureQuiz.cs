@@ -1,0 +1,126 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+using StudentTests.Api.Models;
+
+namespace StudentTests.Api.Data;
+
+public sealed record StartSecureQuiz(int? Count);
+public sealed record FinishSecureQuiz(Guid SessionId, List<JsonElement> Answers);
+
+public static class SecureQuiz
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    public static async Task Initialize(AppDbContext db) => await db.Database.ExecuteSqlRawAsync("""
+        CREATE TABLE IF NOT EXISTS secure_quiz_sessions (
+            id uuid PRIMARY KEY, student_id uuid NOT NULL REFERENCES "Users"("Id") ON DELETE CASCADE,
+            payload text NOT NULL, result text NULL, created_at timestamptz NOT NULL DEFAULT now()
+        );
+        """);
+
+    public static void Map(WebApplication app)
+    {
+        var routes = app.MapGroup("/api/secure-quiz").RequireAuthorization().WithTags("Тестирование");
+        routes.MapPost("/{topicId}/start", async (string topicId, StartSecureQuiz request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        {
+            if (!http.User.IsInRole("student")) return Results.Forbid();
+            if (request.Count is <= 0) return Results.BadRequest();
+            var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (!await db.Topics.AnyAsync(t => t.Id == topicId && t.IsActive, ct)) return Results.NotFound();
+            var all = await db.Questions.AsNoTracking().Where(q => q.TopicId == topicId).ToListAsync(ct);
+            var questions = all.OrderBy(_ => System.Security.Cryptography.RandomNumberGenerator.GetInt32(int.MaxValue))
+                .Take(request.Count ?? all.Count).Select(q =>
+                {
+                    var order = Enumerable.Range(0, q.Options.Length).ToArray();
+                    if (q.Type is "order" or "matching") System.Security.Cryptography.RandomNumberGenerator.Shuffle<int>(order.AsSpan());
+                    return new SecureQuestion(q.Type, q.Text, q.Hint, q.Options, q.CorrectAnswers, q.AcceptedTextAnswers, q.Explanation, q.ImageUrl, order);
+                }).ToList();
+            if (questions.Count == 0) return Results.BadRequest();
+            var id = Guid.NewGuid();
+            await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO secure_quiz_sessions(id,student_id,payload) VALUES ({id},{student},{JsonSerializer.Serialize(questions, Json)})", ct);
+            return Results.Ok(new { sessionId = id, questions = questions.Select(PublicQuestion) });
+        });
+        routes.MapPost("/finish", async (FinishSecureQuiz request, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        {
+            if (!http.User.IsInRole("student")) return Results.Forbid();
+            var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var row = await db.Database.SqlQuery<SecureRow>($"""
+                SELECT payload AS "Payload", result AS "Result" FROM secure_quiz_sessions
+                WHERE id={request.SessionId} AND student_id={student} FOR UPDATE
+                """).ToListAsync(ct);
+            if (row.Count == 0) return Results.NotFound();
+            var questions = JsonSerializer.Deserialize<List<SecureQuestion>>(row[0].Payload, Json)!;
+            if (request.Answers is null || request.Answers.Count != questions.Count) return Results.BadRequest();
+            var details = row[0].Result is not null
+                ? JsonSerializer.Deserialize<List<Detail>>(row[0].Result!, Json)!
+                : questions.Select((q, i) => Grade(q, request.Answers[i])).ToList();
+            await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE secure_quiz_sessions SET result={JsonSerializer.Serialize(details, Json)} WHERE id={request.SessionId}", ct);
+            await tx.CommitAsync(ct);
+            return Results.Ok(new { correct = details.Count(d => d.IsCorrect),
+                answers = details.Select(d => new { d.IsCorrect, d.NeedsReview }) });
+        });
+        routes.MapGet("/{id:guid}/review", async (Guid id, AppDbContext db, HttpContext http, CancellationToken ct) =>
+        {
+            if (!http.User.IsInRole("student")) return Results.Forbid();
+            var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var allowed = await db.Database.SqlQuery<bool>($"""
+                SELECT COALESCE((SELECT allowed FROM student_answer_visibility WHERE student_id={student}),
+                                (SELECT allowed FROM answer_visibility WHERE id=1)) AS "Value"
+                """).SingleAsync(ct);
+            if (!allowed) return Results.Forbid();
+            var rows = await db.Database.SqlQuery<SecureRow>($"""
+                SELECT payload AS "Payload", result AS "Result" FROM secure_quiz_sessions
+                WHERE id={id} AND student_id={student}
+                """).ToListAsync(ct);
+            if (rows.Count == 0 || rows[0].Result is null) return Results.NotFound();
+            return Results.Ok(JsonSerializer.Deserialize<List<Detail>>(rows[0].Result!, Json));
+        });
+    }
+
+    private sealed record SecureRow(string Payload, string? Result);
+    private sealed record SecureQuestion(string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers,
+        string[] AcceptedTextAnswers, string Explanation, string? ImageUrl, int[] Order);
+    internal sealed record Detail(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect, bool NeedsReview, string Explanation);
+
+    internal static async Task<List<Detail>?> ReadCompleted(AppDbContext db, Guid id, Guid student, CancellationToken ct)
+    {
+        var rows = await db.Database.SqlQuery<SecureRow>($"""
+            SELECT payload AS "Payload", result AS "Result" FROM secure_quiz_sessions WHERE id={id} AND student_id={student}
+            """).ToListAsync(ct);
+        return rows.Count == 0 || rows[0].Result is null ? null : JsonSerializer.Deserialize<List<Detail>>(rows[0].Result!, Json);
+    }
+
+    private static object PublicQuestion(SecureQuestion q) => new {
+        q.Type, q.Text, q.Hint, q.ImageUrl,
+        Options = q.Type == "matching" ? q.Options.Select(x => x.Split(" | ")[0]).ToArray() :
+                  q.Type == "order" ? q.Order.Select(i => q.Options[i]).ToArray() : q.Options,
+        Definitions = q.Type == "matching" ? q.Order.Select(i => q.Options[i].Split(" | ")[1]).ToArray() : null,
+        GapCount = q.Type == "gaps" ? q.AcceptedTextAnswers.Length : 0
+    };
+
+    private static Detail Grade(SecureQuestion q, JsonElement value)
+    {
+        string Normalize(string s) => s.Trim().ToLowerInvariant().Replace('ё', 'е');
+        var text = value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";
+        var strings = value.ValueKind == JsonValueKind.Array ? value.EnumerateArray().Select(x => x.ToString()).ToArray() : [];
+        var indices = strings.Select(x => int.TryParse(x, out var n) ? n : -1).ToArray();
+        bool correct = q.Type switch {
+            "text" => q.AcceptedTextAnswers.Any(a => Normalize(a) == Normalize(text)),
+            "gaps" => strings.Length == q.AcceptedTextAnswers.Length && strings.Select(Normalize).SequenceEqual(q.AcceptedTextAnswers.Select(Normalize)),
+            "number" => double.TryParse(text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var n) &&
+                double.TryParse(q.AcceptedTextAnswers[0].Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var target) &&
+                Math.Abs(n - target) <= (q.AcceptedTextAnswers.Length > 1 ? double.Parse(q.AcceptedTextAnswers[1].Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture) : 0),
+            "order" => indices.Select(i => i >= 0 && i < q.Order.Length ? q.Order[i] : -1).SequenceEqual(Enumerable.Range(0, q.Order.Length)),
+            "matching" => indices.Length == q.Options.Length && indices.Select(i => i >= 0 && i < q.Order.Length ? q.Order[i] : -1).SequenceEqual(Enumerable.Range(0, q.Options.Length)),
+            "essay" => false,
+            _ => indices.Length == q.CorrectAnswers.Length && indices.Distinct().Order().SequenceEqual(q.CorrectAnswers.Order())
+        };
+        var expected = q.Type is "text" or "gaps" or "number" ? string.Join("; ", q.AcceptedTextAnswers) :
+            q.Type is "matching" or "order" ? string.Join("; ", q.Options) : q.Type == "essay" ? "Проверяет преподаватель" :
+            string.Join(" · ", q.CorrectAnswers.Where(i => i >= 0 && i < q.Options.Length).Select(i => q.Options[i]));
+        var given = value.ValueKind == JsonValueKind.Array ? string.Join("; ", strings) : text;
+        return new(q.Text, given, expected, correct, q.Type == "essay" && text.Length > 0, q.Explanation);
+    }
+}

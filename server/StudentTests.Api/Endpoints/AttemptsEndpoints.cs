@@ -45,19 +45,29 @@ internal static class AttemptsEndpoints
                     Results.Conflict(new { code = "attempt_conflict", message = "Этот идентификатор уже использован для другого результата" });
             }
             if (await Replay() is { } replay) return replay;
+            List<SecureQuiz.Detail>? secureDetails = null;
+            if (!facesOnly)
+            {
+                if (!request.SecureSessionId.HasValue || request.ClientAttemptId != request.SecureSessionId)
+                    return Results.BadRequest(new { code = "secure_session_required", message = "Начните тест заново в обновлённом приложении." });
+                secureDetails = await SecureQuiz.ReadCompleted(db, request.SecureSessionId.Value, studentId, ct);
+                if (secureDetails is null || secureDetails.Count != request.TotalQuestions) return Results.BadRequest(new { code = "invalid_session", message = "Попытка не завершена." });
+            }
             if (!facesOnly && !await db.Topics.AnyAsync(x => x.Id == request.TopicId, ct))
                 return Results.NotFound(new { code = "topic_not_found", message = "Тема не найдена" });
             var attempt = new Attempt
             {
                 TopicId = request.TopicId,
                 TotalQuestions = request.TotalQuestions,
-                CorrectAnswers = request.CorrectAnswers,
+                CorrectAnswers = secureDetails?.Count(d => d.IsCorrect) ?? request.CorrectAnswers,
                 FeedbackMode = request.FeedbackMode,
                 CompletedAt = DateTimeOffset.UtcNow,
                 StudentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!),
                 MemoryFacesCorrect = request.MemoryFacesCorrect,
                 MemoryPlatesCorrect = request.MemoryPlatesCorrect,
-                AnswerDetails = JsonSerializer.Serialize(request.Answers ?? [], new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                AnswerDetails = secureDetails is not null
+                    ? JsonSerializer.Serialize(secureDetails, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+                    : JsonSerializer.Serialize(request.Answers ?? [], new JsonSerializerOptions(JsonSerializerDefaults.Web))
             };
             attempt.ClientAttemptId = request.ClientAttemptId;
             attempt.PayloadHash = payloadHash;
