@@ -23,13 +23,18 @@ internal static class AttemptsEndpoints
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            var facesOnly = request.AttemptType == "memory_faces";
-            if (request.AttemptType is not ("topic" or "memory_faces") || request.ClientAttemptId == Guid.Empty ||
+            var facesOnly = request.AttemptType is "memory" or "memory_faces" or "memory_plates";
+            if (request.AttemptType is not ("topic" or "memory" or "memory_faces" or "memory_plates") || request.ClientAttemptId == Guid.Empty ||
                 request.FeedbackMode is not ("each" or "end") || request.TotalQuestions < 1 ||
                 request.CorrectAnswers < 0 || request.CorrectAnswers > request.TotalQuestions ||
                 request.MemoryFacesCorrect is < 0 || request.MemoryPlatesCorrect is < 0 ||
-                (facesOnly && (request.TopicId != null || request.MemoryFacesCorrect == null || request.MemoryFacesCorrect > 5 ||
-                               request.MemoryPlatesCorrect is > 5 || request.CorrectAnswers != request.MemoryFacesCorrect + (request.MemoryPlatesCorrect ?? 0) || request.TotalQuestions != (request.MemoryPlatesCorrect.HasValue ? 10 : 5) || request.Answers is { Count: > 0 })) ||
+                (facesOnly && (request.TopicId != null ||
+                    (request.AttemptType == "memory_plates" ? request.MemoryFacesCorrect != null || request.MemoryPlatesCorrect == null :
+                     request.MemoryFacesCorrect == null || (request.AttemptType == "memory_faces" && request.MemoryPlatesCorrect != null) ||
+                     (request.AttemptType == "memory" && request.MemoryPlatesCorrect == null)) ||
+                    request.MemoryFacesCorrect > 5 || request.MemoryPlatesCorrect > 5 ||
+                    request.CorrectAnswers != (request.MemoryFacesCorrect ?? 0) + (request.MemoryPlatesCorrect ?? 0) ||
+                    request.TotalQuestions != (request.MemoryFacesCorrect.HasValue && request.MemoryPlatesCorrect.HasValue ? 10 : 5) || request.Answers is { Count: > 0 })) ||
                 (!facesOnly && (string.IsNullOrWhiteSpace(request.TopicId) || request.MemoryFacesCorrect > 5 || request.MemoryPlatesCorrect > 5)))
                 return Results.BadRequest(new { code = "invalid_attempt", message = "Проверьте вид попытки, режим и баллы" });
 

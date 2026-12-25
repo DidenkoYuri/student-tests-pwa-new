@@ -871,3 +871,9 @@
 @media (max-width: 1023px) {
   .student-breadcrumb { display: none; }
 }
+.standalone-memory {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 18px;
+}

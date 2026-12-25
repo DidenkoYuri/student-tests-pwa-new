@@ -112,6 +112,7 @@ function App() {
   const [testMode, setTestMode] = useState('combined');
   const [memoryEnabledForStudent, setMemoryEnabledForStudent] = useState(false);
   const [memoryOnly, setMemoryOnly] = useState(false);
+  const [memoryMode, setMemoryMode] = useState('memory');
 
   const [memorySeconds, setMemorySeconds] = useState(MEMORY_DISPLAY_SECONDS);
   const [testSeconds, setTestSeconds] = useState(TEST_DURATION_SECONDS);
@@ -183,6 +184,7 @@ function App() {
       setMemorySeconds(remaining => {
         if (remaining <= 1) {
           window.clearInterval(timer);
+          if (memoryOnly) setRecallStep(memoryMode === 'memory_plates' ? 'plates' : 'faces');
           setPage(memoryOnly ? 'recall' : 'quiz');
           return 0;
         }
@@ -190,7 +192,7 @@ function App() {
       });
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [page, memoryOnly]);
+  }, [page, memoryOnly, memoryMode]);
   useEffect(() => {
     if (page !== 'quiz' || !session || session.result) return undefined;
     const deadline = session.deadline ? new Date(session.deadline).getTime() : Date.now() + TEST_DURATION_SECONDS * 1000;
@@ -305,20 +307,21 @@ function App() {
     if (user?.role === 'student' && ['home','setup'].includes(page))
       api.memorySettings().then(value => setMemoryEnabledForStudent(value.enabled)).catch(() => setMemoryEnabledForStudent(false));
   }, [user?.id, page]);
-  async function startMemoryOnly() {
+  async function startMemoryOnly(mode = 'memory') {
     try {
       if (!(await api.memorySettings()).enabled) { setDataMessage('Тест «Память» отключён.'); return; }
       const pool = await api.memory();
       setMemoryChallenge(createMemoryChallenge(pool));
       setMemoryOnly(true);
-      setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
+      setMemoryMode(mode);
+      setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep(mode === 'memory_plates' ? 'plates' : 'faces');
       setSession({ clientAttemptId: crypto.randomUUID(), mode: 'end' });
       setPage('memorize');
     } catch { setDataMessage('Не удалось начать тест «Память».'); }
   }
   async function saveMemoryOnly() {
-    const facesCorrect = recallFaces.filter(id => memoryChallenge.targetFaces.includes(id)).length;
-    const platesCorrect = recallPlates.filter(id => memoryChallenge.targetPlates.includes(id)).length;
+    const facesCorrect = memoryMode === 'memory_plates' ? null : recallFaces.filter(id => memoryChallenge.targetFaces.includes(id)).length;
+    const platesCorrect = memoryMode === 'memory_faces' ? null : recallPlates.filter(id => memoryChallenge.targetPlates.includes(id)).length;
     if (session.memoryRunId) {
       try {
         await api.finishMemoryAssignment(session.memoryRunId, facesCorrect, platesCorrect);
@@ -327,8 +330,8 @@ function App() {
       } catch (error) { window.alert(error.message); }
       return;
     }
-    const payload = { clientAttemptId: session.clientAttemptId, attemptType: 'memory_faces', topicId: null,
-      totalQuestions: 10, correctAnswers: facesCorrect + platesCorrect, feedbackMode: 'end',
+    const payload = { clientAttemptId: session.clientAttemptId, attemptType: memoryMode === 'memory' ? 'memory' : memoryMode, topicId: null,
+      totalQuestions: memoryMode === 'memory' ? 10 : 5, correctAnswers: (facesCorrect ?? 0) + (platesCorrect ?? 0), feedbackMode: 'end',
       memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: [] };
     const key = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
     try { localStorage.setItem(key, JSON.stringify(payload)); } catch {}
@@ -337,7 +340,7 @@ function App() {
     try {
       const item = await api.saveAttempt(payload);
       localStorage.removeItem(key);
-      setHistory(current => [{ id: item.id, topic: null, count: 10, correct: facesCorrect + platesCorrect,
+      setHistory(current => [{ id: item.id, topic: null, count: payload.totalQuestions, correct: payload.correctAnswers,
         faces: facesCorrect, plates: platesCorrect, date: new Date(item.completedAt).toLocaleDateString('ru-RU', {day:'numeric', month:'short'}),
         mode: 'Проверка памяти' }, ...current]);
     } catch { setDataMessage('Результат ожидает сохранения в историю.'); }
@@ -456,6 +459,7 @@ function App() {
       if (started.memory) {
         setMemoryChallenge(createMemoryChallenge(await api.memory()));
         setMemoryOnly(true);
+        setMemoryMode(started.mode || 'memory');
         setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
         setSession({ assignmentId: assignment.id, memoryRunId: started.runId, deadline: started.deadline });
         setPage('memorize');
@@ -612,7 +616,7 @@ function App() {
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
-        {memoryEnabledForStudent && <button className="secondary-button standalone-memory" onClick={startMemoryOnly}><Sparkles size={18}/> Пройти тест «Память»</button>}
+        {memoryEnabledForStudent && <div className="standalone-memory">{[['memory','Лица и номера'],['memory_faces','Только лица'],['memory_plates','Только номера']].map(([mode,label]) => <button key={mode} className="secondary-button" onClick={() => startMemoryOnly(mode)}><Sparkles size={18}/> Память · {label}</button>)}</div>}
         <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
         <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
       </main>}
@@ -712,7 +716,13 @@ function App() {
         <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? 0) : Math.min(Number(count), topic.questionCount ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || 0, topic.questionCount ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><p className="test-time-limit">На прохождение вопросов даётся 20 минут. {testMode === 'combined' && memoryEnabledForStudent ? 'Задание на память оценивается отдельно.' : ''}</p><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
       </main>}
 
-      {page === 'memorize' && memoryChallenge && <main className="memory-page"><div className="memory-heading"><div><span className="eyebrow muted">ЭТАП 1 ИЗ 3 · ТРЕНИРОВКА ПАМЯТИ</span><h1>Запомните лица и номера</h1><p>{memoryOnly ? 'После показа выберите знакомые лица и номера.' : 'После теста нужно будет узнать их снова.'}</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div><section className="memory-panel"><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div><div className="memory-note">Показ завершится автоматически</div></section></main>}
+      {page === 'memorize' && memoryChallenge && <main className="memory-page">
+        <div className="memory-heading"><div><span className="eyebrow muted">ТРЕНИРОВКА ПАМЯТИ</span><h1>{memoryOnly && memoryMode === 'memory_faces' ? 'Запомните лица' : memoryOnly && memoryMode === 'memory_plates' ? 'Запомните номера' : 'Запомните лица и номера'}</h1><p>{memoryOnly ? 'После показа выберите увиденные элементы.' : 'После теста нужно будет узнать их снова.'}</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div>
+        <section className="memory-panel">
+          {(!memoryOnly || memoryMode !== 'memory_plates') && <><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div></>}
+          {(!memoryOnly || memoryMode !== 'memory_faces') && <><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div></>}
+          <div className="memory-note">Показ завершится автоматически</div>
+        </section></main>}
 {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{questionTypes[current.type] || 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
         {(current.type === 'image' || current.imageUrl) && <QuestionIllustration key={current.q + (current.imageUrl || '')} src={current.imageUrl}/>}
         {current.type !== 'gaps' && <h1 className="question-title">{current.q}</h1>}{current.hint && <p className="question-hint">{current.hint}</p>}
@@ -721,8 +731,13 @@ function App() {
         <div className="quiz-bottom">{session.mode === 'each' && !checked && <><span className="quiet-note">Не торопись — ты справишься</span><button className="primary-button" onClick={submitAnswer} disabled={!hasAnswer(current, typed, selected)}>Подтвердить <ArrowRight size={19}/></button></>}{session.mode === 'each' && checked ? <button className="primary-button" onClick={() => goNext()}>{session.index + 1 === questions.length ? 'К результатам' : 'Дальше'} <ArrowRight size={19}/></button> : session.mode === 'end' ? <><div className="end-mode-note">Ответ можно будет посмотреть после теста</div><button className="primary-button" onClick={submitAnswer} disabled={!hasAnswer(current, typed, selected)}>{session.index + 1 === questions.length ? 'Завершить тест' : 'Подтвердить'} <ArrowRight size={19}/></button></> : null}</div>
       </main>}
 
-      {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={memoryOnly ? saveMemoryOnly : submitMemoryRecall}/>}
-      {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page"><div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ТЕСТ · ПАМЯТЬ</span><h1>Результат запоминания</h1><p className="result-subtitle">Лица и номера оценены отдельно</p><div className="memory-score-list"><article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article><article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article></div><MemoryGrade memory={session.result.memory} scale={gradeScale}/><div className="result-actions">{!memoryOnly && <button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
+      {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} memoryMode={memoryOnly ? memoryMode : 'memory'} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={memoryOnly ? saveMemoryOnly : submitMemoryRecall}/>}
+      {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page">
+        <div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ТЕСТ · ПАМЯТЬ</span><h1>Результат запоминания</h1>
+        <div className="memory-score-list">
+          {session.result.memory.facesCorrect != null && <article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article>}
+          {session.result.memory.platesCorrect != null && <article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article>}
+        </div><MemoryGrade memory={session.result.memory} scale={gradeScale}/><div className="result-actions">{!memoryOnly && <button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
       {page === 'result' && session?.result && <main className="result-page">
         <div className="result-sparkle"><Sparkles size={23}/></div>
         <span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1>
@@ -777,7 +792,7 @@ function App() {
   </div>;
 }
 
-function MemoryRecall({ challenge, step, faces, plates, onToggle, onNext, onBack, onSubmit }) {
+function MemoryRecall({ challenge, step, memoryMode = 'memory', faces, plates, onToggle, onNext, onBack, onSubmit }) {
   const isFaces = step === 'faces';
   const selected = isFaces ? faces : plates;
   return <main className="memory-recall-layout">
@@ -791,8 +806,8 @@ function MemoryRecall({ challenge, step, faces, plates, onToggle, onNext, onBack
         })}
       </div>
     </section>
-    <div className="recall-actions">{!isFaces && <button className="recall-back" onClick={onBack}><ArrowLeft size={16}/> К лицам</button>}
-      <button className="recall-next" disabled={selected.length !== 5} onClick={isFaces ? onNext : onSubmit}>{isFaces ? 'К выбору номеров' : 'Завершить тест'} <ArrowRight size={17}/></button>
+    <div className="recall-actions">{!isFaces && memoryMode === 'memory' && <button className="recall-back" onClick={onBack}><ArrowLeft size={16}/> К лицам</button>}
+      <button className="recall-next" disabled={selected.length !== 5} onClick={isFaces && memoryMode === 'memory' ? onNext : onSubmit}>{isFaces && memoryMode === 'memory' ? 'К выбору номеров' : 'Завершить тест'} <ArrowRight size={17}/></button>
     </div>
   </main>;
 }
@@ -812,8 +827,8 @@ function MemoryGrade({ memory, scale }) {
   const percent = correct * 100 / total;
   return <div className="result-subtitle">
     <strong>Память · {Math.round(percent)}%{scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}</strong>
-    <div>Лица · {memory.facesCorrect ?? '—'} / 5</div>
-    <div>Автомобильные номера · {memory.platesCorrect ?? '—'} / 5</div>
+    {memory.facesCorrect != null && <div>Лица · {memory.facesCorrect} / 5</div>}
+    {memory.platesCorrect != null && <div>Автомобильные номера · {memory.platesCorrect} / 5</div>}
   </div>;
 }
 
@@ -822,7 +837,7 @@ function HistoryPage({ history, topics, gradeScale, onStart }) {
     const topic = topics.find(item => item.id === entry.topic);
     const rows = entry.topic ? [{ ...entry, key: `${entry.id}-topic`, title: topic?.title || entry.topic }] : [];
     if (entry.faces != null || entry.plates != null) {
-      const faceTotal = entry.faces == null ? 0 : entry.topic ? 5 : entry.count;
+      const faceTotal = entry.faces == null ? 0 : 5;
       const plateTotal = entry.plates == null ? 0 : 5;
       rows.push({
         ...entry, key: `${entry.id}-memory`, title: 'Память',
@@ -853,7 +868,7 @@ function HistoryPage({ history, topics, gradeScale, onStart }) {
 
 function ProfilePage({ user, history, topics, gradeScale, onLogout, onHistory }) {
   const scored = history.filter(item => item.topic && item.count > 0);
-  const memory = history.filter(item => item.faces != null && (item.plates != null || !item.topic));
+  const memory = history.filter(item => item.faces != null || item.plates != null);
   const average = (items, score) => items.length ? items.reduce((sum, item) => sum + score(item), 0) / items.length * 100 : null;
   const withGrade = percent => percent === null ? '—' : `${Math.round(percent)}%${gradeScale ? ` · оценка ${gradeFor(percent, gradeScale)}` : ''}`;
   const initials = user.displayName.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toLocaleUpperCase('ru');
@@ -866,7 +881,7 @@ function ProfilePage({ user, history, topics, gradeScale, onLogout, onHistory })
         {user.role === 'student' && <>
           <div className="profile-row"><span>Учебная группа</span><strong>{user.groupName || 'Без группы'}</strong></div>
           <h3>Средние результаты</h3>
-          <div className="profile-row"><span>Память</span><strong>{withGrade(average(memory, item => item.topic ? (item.faces + item.plates) / 10 : item.faces / item.count))}</strong></div>
+          <div className="profile-row"><span>Память</span><strong>{withGrade(average(memory, item => ((item.faces ?? 0) + (item.plates ?? 0)) / (item.topic ? 10 : item.count)))}</strong></div>
           <div className="profile-row"><span>Тесты по темам</span><strong>{withGrade(average(scored, item => item.correct / item.count))}</strong></div>
           <button className="profile-settings-button" onClick={onHistory}>История тестов <ArrowRight size={16}/></button>
         </>}

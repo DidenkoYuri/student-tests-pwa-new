@@ -9,7 +9,7 @@ public sealed record AssignmentRequest(string TopicId, Guid GroupId, string Mode
 public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts);
 public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentId, DateTimeOffset Deadline, string Answers, bool Paused, bool Finished, bool Consumed);
 public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOffset Deadline, string Answers);
-public sealed record MemoryAssignmentResult(int FacesCorrect, int PlatesCorrect);
+public sealed record MemoryAssignmentResult(int? FacesCorrect, int? PlatesCorrect);
 public sealed record CheckpointRequest(List<JsonElement> Answers);
 public sealed record MonitorRow(string StudentId, string Name, string Login, Guid? SessionId, string? Status, int Answered, int Total, DateTimeOffset? Deadline);
 public static class Assignments
@@ -54,16 +54,16 @@ public static class Assignments
         teacher.MapPost("", async (AssignmentRequest r, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var id = User(http);
-            if (r.Mode is not ("normative" or "full" or "extended" or "memory") || r.Minutes is < 1 or > 1440 ||
-                r.MaxAttempts is < 1 or > 100 || (r.Mode is not ("full" or "memory") && r.Count is not > 0) ||
+            if (r.Mode is not ("normative" or "full" or "extended" or "memory" or "memory_faces" or "memory_plates") || r.Minutes is < 1 or > 1440 ||
+                r.MaxAttempts is < 1 or > 100 || (r.Mode is not ("full" or "memory" or "memory_faces" or "memory_plates") && r.Count is not > 0) ||
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
                 return Results.BadRequest(new { message = "Проверьте параметры назначения." });
-            if ((r.Mode != "memory" && !await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct)) ||
+            if ((r.Mode is not ("memory" or "memory_faces" or "memory_plates") && !await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct)) ||
                 !(await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM study_groups WHERE id={r.GroupId} AND teacher_id={id}").ToListAsync(ct)).Any())
                 return Results.NotFound(new { message = "Тест или группа не найдены." });
             var key = Guid.NewGuid();
-            int? count = r.Mode is "full" or "memory" ? null : r.Count;
-            var topicId = r.Mode == "memory" ? "__memory__" : r.TopicId;
+            int? count = r.Mode is "full" or "memory" or "memory_faces" or "memory_plates" ? null : r.Count;
+            var topicId = r.Mode is "memory" or "memory_faces" or "memory_plates" ? "__memory__" : r.TopicId;
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO test_assignments(id,teacher_id,topic_id,group_id,mode,question_count,minutes,starts_at,ends_at,max_attempts)
                 VALUES ({key},{id},{topicId},{r.GroupId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts})
@@ -79,7 +79,7 @@ public static class Assignments
                 WHEN m.id IS NOT NULL THEN 'active' WHEN s.finished THEN 'finished' WHEN s.paused THEN 'paused'
                 WHEN s.id IS NOT NULL AND s.deadline < now() THEN 'expired' WHEN s.id IS NOT NULL THEN 'active' END AS "Status",
                 COALESCE(jsonb_array_length(s.answers::jsonb),0) AS "Answered",
-                CASE WHEN a.mode='memory' THEN 10 ELSE COALESCE(jsonb_array_length(q.payload::jsonb),0) END AS "Total", COALESCE(s.deadline,m.deadline) AS "Deadline"
+                CASE WHEN a.mode IN ('memory_faces','memory_plates') THEN 5 WHEN a.mode='memory' THEN 10 ELSE COALESCE(jsonb_array_length(q.payload::jsonb),0) END AS "Total", COALESCE(s.deadline,m.deadline) AS "Deadline"
                 FROM test_assignments a JOIN study_groups g ON g.id=a.group_id
                 JOIN "Users" u ON u."StudyGroupId"=g.id AND u."Role"='student'
                 LEFT JOIN LATERAL (SELECT * FROM assignment_sessions x WHERE x.assignment_id=a.id AND x.student_id=u."Id"
@@ -139,7 +139,7 @@ public static class Assignments
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts"
                 FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
-                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE u."Id"={id} AND (a.mode='memory' OR t."IsActive")
+                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE u."Id"={id} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive")
                 """).ToListAsync(ct);
             return Results.Ok(rows);
         });
@@ -153,12 +153,12 @@ public static class Assignments
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts"
                 FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
-                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE a.id={id} AND u."Id"={user} AND (a.mode='memory' OR t."IsActive") FOR UPDATE OF a
+                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE a.id={id} AND u."Id"={user} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive") FOR UPDATE OF a
                 """).ToListAsync(ct);
             if (rows.Count == 0) return Results.NotFound();
             var a = rows[0]; var now = DateTimeOffset.UtcNow;
             if (a.StartsAt > now || a.EndsAt <= now) return Results.Conflict(new { message = "Назначение сейчас недоступно." });
-            if (a.Mode == "memory")
+            if (a.Mode is "memory" or "memory_faces" or "memory_plates")
             {
                 var runs = await db.Database.SqlQuery<Guid>($"""
                     SELECT id AS "Value" FROM memory_assignment_runs WHERE assignment_id={id} AND student_id={user}
@@ -169,7 +169,7 @@ public static class Assignments
                 if (a.EndsAt.HasValue && a.EndsAt < memoryDeadline) memoryDeadline = a.EndsAt.Value;
                 await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO memory_assignment_runs(id,assignment_id,student_id,deadline) VALUES ({run},{id},{user},{memoryDeadline})", ct);
                 await tx.CommitAsync(ct);
-                return Results.Ok(new { memory = true, runId = run, deadline = memoryDeadline });
+                return Results.Ok(new { memory = true, mode = a.Mode, runId = run, deadline = memoryDeadline });
             }
             var existing = await db.Database.SqlQuery<AssignmentSession>($"""
                 SELECT id AS "Id", assignment_id AS "AssignmentId", student_id AS "StudentId", deadline AS "Deadline",
@@ -197,12 +197,20 @@ public static class Assignments
             if (result.FacesCorrect is < 0 or > 5 || result.PlatesCorrect is < 0 or > 5) return Results.BadRequest();
             var user = User(http);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var modes = await db.Database.SqlQuery<string>($"""
+                SELECT a.mode AS "Value" FROM memory_assignment_runs r JOIN test_assignments a ON a.id=r.assignment_id
+                WHERE r.id={run} AND r.student_id={user}
+                """).ToListAsync(ct);
+            if (modes.Count == 0) return Results.NotFound();
+            var mode = modes[0];
+            if ((mode != "memory_plates") != result.FacesCorrect.HasValue ||
+                (mode != "memory_faces") != result.PlatesCorrect.HasValue) return Results.BadRequest();
             var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE memory_assignment_runs SET finished=true WHERE id={run} AND student_id={user} AND NOT finished AND deadline > now()
                 """, ct);
             if (changed == 0) return Results.Conflict(new { message = "Попытка завершена или время истекло." });
-            var attempt = new Attempt { StudentId = user, ClientAttemptId = run, TotalQuestions = 10,
-                CorrectAnswers = result.FacesCorrect + result.PlatesCorrect, FeedbackMode = "end",
+            var attempt = new Attempt { StudentId = user, ClientAttemptId = run, TotalQuestions = mode == "memory" ? 10 : 5,
+                CorrectAnswers = (result.FacesCorrect ?? 0) + (result.PlatesCorrect ?? 0), FeedbackMode = "end",
                 CompletedAt = DateTimeOffset.UtcNow, MemoryFacesCorrect = result.FacesCorrect, MemoryPlatesCorrect = result.PlatesCorrect };
             db.Attempts.Add(attempt);
             await db.SaveChangesAsync(ct);
