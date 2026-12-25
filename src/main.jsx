@@ -227,7 +227,7 @@ function App() {
       else saveCompletedTest(result, null);
     }).catch(error => setDataMessage('Не удалось проверить тест: ' + error.message));
   }, [page, testSeconds]);
-  const questions = useMemo(() => session ? session.questions : [], [session]);
+  const questions = useMemo(() => session?.questions ?? [], [session]);
   const current = questions[session?.index || 0];
   const currentTopic = topicList.find(item => item.id === session?.topicId) || topic;
   const TopicIcon = topic.icon || BookOpen;
@@ -630,7 +630,7 @@ function App() {
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
         {memoryEnabledForStudent && <div className="standalone-memory">{[['memory','Лица и номера'],['memory_faces','Только лица'],['memory_plates','Только номера']].map(([mode,label]) => <button key={mode} className="secondary-button" onClick={() => startMemoryOnly(mode)}><Sparkles size={18}/> Память · {label}</button>)}</div>}
         <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
-        <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>
+        {topicList.some(item => item.questionCount > 0) && <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { const available = topicList.filter(item => item.questionCount > 0); setTopic(available[Math.floor(Math.random() * available.length)]); setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>}
       </main>}
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
