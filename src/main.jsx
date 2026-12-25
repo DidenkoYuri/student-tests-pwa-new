@@ -738,7 +738,13 @@ function App() {
           {(!memoryOnly || memoryMode !== 'memory_faces') && <><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div></>}
           <div className="memory-note">Показ завершится автоматически</div>
         </section>
-        {!memoryOnly && <div className="result-actions"><button className="primary-button" onClick={() => { setMemorySeconds(0); setPage('quiz'); }}>Начать тест <ArrowRight size={19}/></button></div>}
+        <div className="result-actions"><button className="primary-button" onClick={() => {
+          setMemorySeconds(0);
+          if (memoryOnly) {
+            setRecallStep(memoryMode === 'memory_plates' ? 'plates' : 'faces');
+            setPage('recall');
+          } else setPage('quiz');
+        }}>{memoryOnly ? 'Завершить просмотр' : 'Начать тест'} <ArrowRight size={19}/></button></div>
       </main>}
 {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{questionTypes[current.type] || 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
         {(current.type === 'image' || current.imageUrl) && <QuestionIllustration key={current.q + (current.imageUrl || '')} src={current.imageUrl}/>}
