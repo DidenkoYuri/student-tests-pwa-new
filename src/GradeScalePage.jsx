@@ -13,11 +13,13 @@ export default function GradeScalePage({ onBack, onSaved }) {
   useEffect(() => { api.gradeScale().then(setScale).catch(e => setMessage(e.message)); }, []);
   async function save(event) {
     event.preventDefault();
-    if (!(scale.grade3 >= 1 && scale.grade3 < scale.grade4 && scale.grade4 < scale.grade5 && scale.grade5 <= 100)) {
+    const values = Object.fromEntries([3, 4, 5].map(grade => ['grade' + grade, Number(scale['grade' + grade])]));
+    if (![3, 4, 5].every(grade => Number.isInteger(values['grade' + grade])) ||
+        !(values.grade3 >= 1 && values.grade3 < values.grade4 && values.grade4 < values.grade5 && values.grade5 <= 100)) {
       setMessage('Укажите возрастающие пороги от 1 до 100%.'); return;
     }
     setBusy(true);
-    try { const saved = await api.saveGradeScale(scale); onSaved(saved); setMessage('Шкала сохранена.'); }
+    try { const saved = await api.saveGradeScale(values); setScale(saved); onSaved(saved); setMessage('Шкала сохранена.'); }
     catch (e) { setMessage(e.message); }
     finally { setBusy(false); }
   }
@@ -26,10 +28,14 @@ export default function GradeScalePage({ onBack, onSaved }) {
     <p>Укажите минимальный процент правильных ответов для каждой оценки. Шкала общая для всех тематических тестов.</p>
     {scale && <form className="auth-form" onSubmit={save}>
       {[3, 4, 5].map(grade => <label key={grade}>Оценка {grade} от (%)
-        <input type="number" min="1" max="100" step="1" required value={scale['grade' + grade]}
-          onChange={e => setScale({ ...scale, ['grade' + grade]: Number(e.target.value) })}/>
+        <input type="text" inputMode="numeric" pattern="[0-9]+" required value={scale['grade' + grade]}
+          onFocus={e => e.target.select()}
+          onChange={e => {
+            const value = e.target.value.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+            setScale(current => ({ ...current, ['grade' + grade]: value })); setMessage('');
+          }}/>
       </label>)}
-      <p>Оценка 2 — ниже {scale.grade3}%.</p>
+      <p>Оценка 2 — ниже {scale.grade3 || '…'}%.</p>
       <button className="primary-button" disabled={busy}>Сохранить шкалу</button>
     </form>}
     <p role="status">{message}</p>
