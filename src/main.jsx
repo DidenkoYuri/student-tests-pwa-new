@@ -7,7 +7,7 @@ import AnswerVisibilityPage from './AnswerVisibilityPage';
 import { memoryScore } from './memoryGrade';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, MoreHorizontal, Settings, Target, RotateCcw, Scale, Smartphone, Sparkles, Upload, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, MoreHorizontal, Settings, Target, RotateCcw, Scale, Smartphone, Sparkles, Upload, Users, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
@@ -606,6 +606,7 @@ function App() {
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>}
           <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>}
+          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'invitations' ? 'active' : ''}`} onClick={() => setPage('invitations')}><Users size={19}/><span>Учебные группы</span></button>}
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'accessHeads' ? 'active' : ''}`} onClick={() => setPage('accessHeads')}><Settings size={19}/><span>Уровни доступа</span></button>}
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
@@ -664,7 +665,6 @@ function App() {
         <h1>{teacherSection === 'attempts' ? 'Результаты обучающихся' : selectedTeacherStudent ? selectedTeacherStudent.displayName : 'Обучающиеся'}</h1>
         <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : selectedTeacherStudent ? `Результаты обучающегося · ${studentAttempts.length} попыток` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
         <div className="teacher-actions">
-          {teacherSection === 'groups' && user.role === 'teacher' && <button className="secondary-button" onClick={() => setPage('invitations')}>Управление учебными группами</button>}
           <button className="secondary-button refresh-button" onClick={refreshTeacher} disabled={teacherRefreshing} aria-busy={teacherRefreshing}>
             <RotateCcw size={17} className={teacherRefreshing ? 'refresh-spin' : ''}/> {teacherRefreshing ? 'Обновление…' : 'Обновить'}
           </button>
@@ -803,7 +803,7 @@ function App() {
           <div className="teacher-menu-heading"><h2 id="teacher-menu-title">Ещё</h2><button type="button" autoFocus aria-label="Закрыть меню" onClick={() => { setTeacherMenuOpen(false); moreButtonRef.current?.focus(); }}><X size={20}/></button></div>
           <div className="teacher-menu-items">{[
             ['assignments','Назначения',Target], ...(user.role === 'teacher' ? [
-            ['accessHeads','Уровни доступа',Settings], ['settings','Настройки',Settings],
+            ['invitations','Учебные группы',Users], ['accessHeads','Уровни доступа',Settings], ['settings','Настройки',Settings],
             ['guide','Инструкция',CircleHelp]] : []), ['mobile','Мобильное приложение',Smartphone],
           ].map(([target, label, Icon]) => <button key={target} type="button" className={page === target || (target === 'settings' && ['gradeScale','answerVisibility'].includes(page)) ? 'active' : ''}
             onClick={() => { setPage(target); setTeacherMenuOpen(false); }}><span><Icon size={20}/></span>{label}<ChevronRight size={17}/></button>)}</div>
