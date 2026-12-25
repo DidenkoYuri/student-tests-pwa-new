@@ -2,11 +2,11 @@ import React, { useEffect, useState } from 'react';
 import { api } from './api';
 import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, Users } from 'lucide-react';
 
-const modes = { normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
+const modes = { memory: 'Память', normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
 export function TeacherAssignments({ topics }) {
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
-  const [form, setForm] = useState({ topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
+  const [form, setForm] = useState({ kind: 'topic', topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
   const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
   async function load() {
     try { const [g, a] = await Promise.all([api.invitations(), api.teacherAssignments()]); setGroups(g); setItems(a); }
@@ -25,7 +25,7 @@ export function TeacherAssignments({ topics }) {
   async function save(e) {
     e.preventDefault();
     try {
-      await api.createAssignment({ ...form, count: form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
+      await api.createAssignment({ ...form, topicId: form.kind === 'memory' ? '__memory__' : form.topicId, mode: form.kind === 'memory' ? 'memory' : form.mode, count: form.kind === 'memory' || form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
         maxAttempts: Number(form.maxAttempts), startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
         endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null });
       setMessage('Тест назначен группе.'); await load();
@@ -47,15 +47,16 @@ export function TeacherAssignments({ topics }) {
       <section className="assignment-section">
         <h2><BookOpen size={20}/> Тест и группа</h2>
         <div className="assignment-fields">
-          <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>
+          <label>Вид теста<select value={form.kind} onChange={e => update('kind', e.target.value)}><option value="topic">Общий тест</option><option value="memory">Память</option></select></label>
+          {form.kind === 'topic' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
           <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>
         </div>
       </section>
       <section className="assignment-section">
         <h2><ClipboardList size={20}/> Параметры прохождения</h2>
         <div className="assignment-fields">
-          <label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}
+          {form.kind === 'topic' && <><label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).filter(([v]) => v !== 'memory').map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}</>}
           <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
           <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
         </div>
@@ -74,11 +75,11 @@ export function TeacherAssignments({ topics }) {
     <section className="assignment-list">
       <h2><Users size={21}/> Назначенные тесты</h2>
       {!items.length && <p className="assignment-empty">Назначений пока нет.</p>}
-      {items.map(a => <article className="assignment-item" key={a.id}><div><strong>{a.title}</strong><p>{a.groupName} · {modes[a.mode]} · {a.minutes} мин.</p></div><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
+      {items.map(a => <article className="assignment-item" key={a.id}><div><strong>{a.title}</strong><p>{a.groupName} · {a.mode === 'memory' ? 'Память' : modes[a.mode]} · {a.minutes} мин.</p></div><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
     </section>
     {selected && <section className="assignment-list"><h2><Clock3 size={21}/> Прогресс группы</h2>{monitor.map(s => <article className="assignment-item" key={s.studentId}><div><strong>{s.name}</strong><p>{({active:'Проходит', finished:'Завершено', expired:'Время истекло', paused:'Приостановлено'})[s.status] || 'Не начал'} · {s.answered} / {s.total}</p></div>
-      {s.sessionId && s.status === 'active' && <button className="secondary-button" onClick={() => pause(s.sessionId)}>Приостановить</button>}
-      {s.sessionId && ['expired','paused'].includes(s.status) && <button className="secondary-button" onClick={() => resume(s.sessionId)}>Разрешить продолжение</button>}</article>)}</section>}
+      {s.sessionId && selected && items.find(a => a.id === selected)?.mode !== 'memory' && s.status === 'active' && <button className="secondary-button" onClick={() => pause(s.sessionId)}>Приостановить</button>}
+      {s.sessionId && selected && items.find(a => a.id === selected)?.mode !== 'memory' && ['expired','paused'].includes(s.status) && <button className="secondary-button" onClick={() => resume(s.sessionId)}>Разрешить продолжение</button>}</article>)}</section>}
     <section className="assignment-list"><h2><BarChart3 size={21}/> Аналитика</h2>
       <button className="secondary-button" onClick={() => api.analytics().then(setAnalytics).catch(e => setMessage(e.message))}>Аналитика вопросов</button>
       {analytics?.map((q,i) => <p key={i}>{q.question} · {q.correct}/{q.total} верно</p>)}
@@ -89,7 +90,7 @@ export function StudentAssignments({ onStart }) {
   const [items,setItems] = useState([]), [message,setMessage] = useState('');
   useEffect(() => { api.assignments().then(setItems).catch(e => setMessage(e.message)); }, []);
   return <main className="teacher-page"><h1>Назначенные тесты</h1><p role="status">{message}</p>{items.map(a => <article className="recall-board" key={a.id}>
-    <strong>{a.title}</strong><p>{modes[a.mode]} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
+    <strong>{a.title}</strong><p>{a.mode === 'memory' ? 'Память' : modes[a.mode]} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
     <button className="primary-button" onClick={() => onStart(a)}>Начать или продолжить</button></article>)}</main>;
 }
 

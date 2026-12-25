@@ -319,6 +319,14 @@ function App() {
   async function saveMemoryOnly() {
     const facesCorrect = recallFaces.filter(id => memoryChallenge.targetFaces.includes(id)).length;
     const platesCorrect = recallPlates.filter(id => memoryChallenge.targetPlates.includes(id)).length;
+    if (session.memoryRunId) {
+      try {
+        await api.finishMemoryAssignment(session.memoryRunId, facesCorrect, platesCorrect);
+        setSession(s => ({ ...s, result: { memory: { facesCorrect, platesCorrect } } }));
+        setPage('memoryResult');
+      } catch (error) { window.alert(error.message); }
+      return;
+    }
     const payload = { clientAttemptId: session.clientAttemptId, attemptType: 'memory_faces', topicId: null,
       totalQuestions: 10, correctAnswers: facesCorrect + platesCorrect, feedbackMode: 'end',
       memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: [] };
@@ -445,6 +453,14 @@ function App() {
   async function startAssigned(assignment) {
     try {
       const started = await api.startAssignment(assignment.id);
+      if (started.memory) {
+        setMemoryChallenge(createMemoryChallenge(await api.memory()));
+        setMemoryOnly(true);
+        setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
+        setSession({ assignmentId: assignment.id, memoryRunId: started.runId, deadline: started.deadline });
+        setPage('memorize');
+        return;
+      }
       setMemoryOnly(false);
       const qs = started.questions.map(mapQuestion);
       const saved = (started.answers || []).slice(0, qs.length - 1).map((value, i) => ({ selected: value, correct: false, question: qs[i] }));

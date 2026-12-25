@@ -9,6 +9,7 @@ public sealed record AssignmentRequest(string TopicId, Guid GroupId, string Mode
 public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts);
 public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentId, DateTimeOffset Deadline, string Answers, bool Paused, bool Finished, bool Consumed);
 public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOffset Deadline, string Answers);
+public sealed record MemoryAssignmentResult(int FacesCorrect, int PlatesCorrect);
 public sealed record CheckpointRequest(List<JsonElement> Answers);
 public sealed record MonitorRow(string StudentId, string Name, string Login, Guid? SessionId, string? Status, int Answered, int Total, DateTimeOffset? Deadline);
 public static class Assignments
@@ -20,6 +21,11 @@ public static class Assignments
           group_id uuid NOT NULL REFERENCES study_groups(id) ON DELETE CASCADE,
           mode text NOT NULL, question_count int, minutes int NOT NULL,
           starts_at timestamptz, ends_at timestamptz, max_attempts int NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS memory_assignment_runs (
+          id uuid PRIMARY KEY, assignment_id uuid NOT NULL REFERENCES test_assignments(id) ON DELETE CASCADE,
+          student_id uuid NOT NULL REFERENCES "Users"("Id") ON DELETE CASCADE,
+          deadline timestamptz NOT NULL, finished boolean NOT NULL DEFAULT false
         );
         CREATE TABLE IF NOT EXISTS assignment_sessions (
           id uuid PRIMARY KEY REFERENCES secure_quiz_sessions(id) ON DELETE CASCADE,
@@ -38,28 +44,29 @@ public static class Assignments
         {
             var id = User(http);
             return await db.Database.SqlQuery<AssignmentRow>($"""
-                SELECT a.id AS "Id", a.topic_id AS "TopicId", t."Title", a.group_id AS "GroupId", g.name AS "GroupName",
+                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", g.name AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts"
-                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id JOIN "Topics" t ON t."Id"=a.topic_id
+                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
                 WHERE a.teacher_id={id} ORDER BY a.id
                 """).ToListAsync(ct);
         });
         teacher.MapPost("", async (AssignmentRequest r, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var id = User(http);
-            if (r.Mode is not ("normative" or "full" or "extended") || r.Minutes is < 1 or > 1440 ||
-                r.MaxAttempts is < 1 or > 100 || (r.Mode != "full" && r.Count is not > 0) ||
+            if (r.Mode is not ("normative" or "full" or "extended" or "memory") || r.Minutes is < 1 or > 1440 ||
+                r.MaxAttempts is < 1 or > 100 || (r.Mode is not ("full" or "memory") && r.Count is not > 0) ||
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
                 return Results.BadRequest(new { message = "Проверьте параметры назначения." });
-            if (!await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct) ||
+            if ((r.Mode != "memory" && !await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct)) ||
                 !(await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM study_groups WHERE id={r.GroupId} AND teacher_id={id}").ToListAsync(ct)).Any())
                 return Results.NotFound(new { message = "Тест или группа не найдены." });
             var key = Guid.NewGuid();
-            int? count = r.Mode == "full" ? null : r.Count;
+            int? count = r.Mode is "full" or "memory" ? null : r.Count;
+            var topicId = r.Mode == "memory" ? "__memory__" : r.TopicId;
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO test_assignments(id,teacher_id,topic_id,group_id,mode,question_count,minutes,starts_at,ends_at,max_attempts)
-                VALUES ({key},{id},{r.TopicId},{r.GroupId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts})
+                VALUES ({key},{id},{topicId},{r.GroupId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts})
                 """, ct);
             return Results.Ok(new { id = key });
         });
@@ -68,14 +75,17 @@ public static class Assignments
             var owner = User(http);
             var rows = await db.Database.SqlQuery<MonitorRow>($"""
                 SELECT u."Id"::text AS "StudentId", u."DisplayName" AS "Name", u."Login",
-                s.id AS "SessionId", CASE WHEN s.finished THEN 'finished' WHEN s.paused THEN 'paused'
+                COALESCE(s.id,m.id) AS "SessionId", CASE WHEN m.finished THEN 'finished' WHEN m.id IS NOT NULL AND m.deadline < now() THEN 'expired'
+                WHEN m.id IS NOT NULL THEN 'active' WHEN s.finished THEN 'finished' WHEN s.paused THEN 'paused'
                 WHEN s.id IS NOT NULL AND s.deadline < now() THEN 'expired' WHEN s.id IS NOT NULL THEN 'active' END AS "Status",
                 COALESCE(jsonb_array_length(s.answers::jsonb),0) AS "Answered",
-                COALESCE(jsonb_array_length(q.payload::jsonb),0) AS "Total", s.deadline AS "Deadline"
+                CASE WHEN a.mode='memory' THEN 10 ELSE COALESCE(jsonb_array_length(q.payload::jsonb),0) END AS "Total", COALESCE(s.deadline,m.deadline) AS "Deadline"
                 FROM test_assignments a JOIN study_groups g ON g.id=a.group_id
                 JOIN "Users" u ON u."StudyGroupId"=g.id AND u."Role"='student'
                 LEFT JOIN LATERAL (SELECT * FROM assignment_sessions x WHERE x.assignment_id=a.id AND x.student_id=u."Id"
                   ORDER BY x.deadline DESC LIMIT 1) s ON true
+                LEFT JOIN LATERAL (SELECT * FROM memory_assignment_runs x WHERE x.assignment_id=a.id AND x.student_id=u."Id"
+                  ORDER BY x.deadline DESC LIMIT 1) m ON true
                 LEFT JOIN secure_quiz_sessions q ON q.id=s.id
                 WHERE a.id={id} AND a.teacher_id={owner} ORDER BY u."DisplayName"
                 """).ToListAsync(ct);
@@ -125,11 +135,11 @@ public static class Assignments
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var id = User(http);
             var rows = await db.Database.SqlQuery<AssignmentRow>($"""
-                SELECT a.id AS "Id", a.topic_id AS "TopicId", t."Title", a.group_id AS "GroupId", g.name AS "GroupName",
+                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", g.name AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts"
-                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id JOIN "Topics" t ON t."Id"=a.topic_id
-                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE u."Id"={id} AND t."IsActive"
+                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
+                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE u."Id"={id} AND (a.mode='memory' OR t."IsActive")
                 """).ToListAsync(ct);
             return Results.Ok(rows);
         });
@@ -139,15 +149,28 @@ public static class Assignments
             var user = User(http);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             var rows = await db.Database.SqlQuery<AssignmentRow>($"""
-                SELECT a.id AS "Id", a.topic_id AS "TopicId", t."Title", a.group_id AS "GroupId", g.name AS "GroupName",
+                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", g.name AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts"
-                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id JOIN "Topics" t ON t."Id"=a.topic_id
-                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE a.id={id} AND u."Id"={user} AND t."IsActive" FOR UPDATE OF a
+                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
+                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE a.id={id} AND u."Id"={user} AND (a.mode='memory' OR t."IsActive") FOR UPDATE OF a
                 """).ToListAsync(ct);
             if (rows.Count == 0) return Results.NotFound();
             var a = rows[0]; var now = DateTimeOffset.UtcNow;
             if (a.StartsAt > now || a.EndsAt <= now) return Results.Conflict(new { message = "Назначение сейчас недоступно." });
+            if (a.Mode == "memory")
+            {
+                var runs = await db.Database.SqlQuery<Guid>($"""
+                    SELECT id AS "Value" FROM memory_assignment_runs WHERE assignment_id={id} AND student_id={user}
+                    """).ToListAsync(ct);
+                if (runs.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
+                var run = Guid.NewGuid();
+                var memoryDeadline = now.AddMinutes(a.Minutes);
+                if (a.EndsAt.HasValue && a.EndsAt < memoryDeadline) memoryDeadline = a.EndsAt.Value;
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO memory_assignment_runs(id,assignment_id,student_id,deadline) VALUES ({run},{id},{user},{memoryDeadline})", ct);
+                await tx.CommitAsync(ct);
+                return Results.Ok(new { memory = true, runId = run, deadline = memoryDeadline });
+            }
             var existing = await db.Database.SqlQuery<AssignmentSession>($"""
                 SELECT id AS "Id", assignment_id AS "AssignmentId", student_id AS "StudentId", deadline AS "Deadline",
                 answers AS "Answers", paused AS "Paused", finished AS "Finished", consumed AS "Consumed"
@@ -167,6 +190,24 @@ public static class Assignments
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO assignment_sessions(id,assignment_id,student_id,deadline) VALUES ({session.Value},{id},{user},{deadline})", ct);
             await tx.CommitAsync(ct);
             return await SecureQuiz.ResumeAssigned(db, session.Value, "[]", deadline, ct);
+        });
+        student.MapPost("/memory/{run:guid}/finish", async (Guid run, MemoryAssignmentResult result, HttpContext http, AppDbContext db, CancellationToken ct) =>
+        {
+            if (!http.User.IsInRole("student")) return Results.Forbid();
+            if (result.FacesCorrect is < 0 or > 5 || result.PlatesCorrect is < 0 or > 5) return Results.BadRequest();
+            var user = User(http);
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var changed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE memory_assignment_runs SET finished=true WHERE id={run} AND student_id={user} AND NOT finished AND deadline > now()
+                """, ct);
+            if (changed == 0) return Results.Conflict(new { message = "Попытка завершена или время истекло." });
+            var attempt = new Attempt { StudentId = user, ClientAttemptId = run, TotalQuestions = 10,
+                CorrectAnswers = result.FacesCorrect + result.PlatesCorrect, FeedbackMode = "end",
+                CompletedAt = DateTimeOffset.UtcNow, MemoryFacesCorrect = result.FacesCorrect, MemoryPlatesCorrect = result.PlatesCorrect };
+            db.Attempts.Add(attempt);
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.Ok(AttemptsEndpoints.ToAttemptDto(attempt));
         });
         student.MapPut("/sessions/{id:guid}/checkpoint", async (Guid id, CheckpointRequest request, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
