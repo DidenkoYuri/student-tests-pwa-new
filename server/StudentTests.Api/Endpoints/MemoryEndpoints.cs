@@ -22,9 +22,9 @@ internal static class MemoryEndpoints
         routes.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToken ct) =>
         {
             var file = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", "memory-pool.json");
-            if (!File.Exists(file)) return Results.NotFound();
+            if (!File.Exists(file)) return Results.Ok(new MemoryPool());
             return Results.Text(await File.ReadAllTextAsync(file, ct), "application/json");
-        }).WithSummary("Материалы для запоминания").Produces<MemoryPool>(200).Produces<ApiError>(404).Produces<ApiError>(500);
+        }).RequireAuthorization().WithSummary("Материалы для запоминания").Produces<MemoryPool>(200).Produces<ApiError>(404).Produces<ApiError>(500);
 
         routes.MapGet("/api/admin/memory", async (IWebHostEnvironment env, CancellationToken ct) =>
             Results.Ok(await MemoryPoolStore.Read(env, ct))).RequireAuthorization("Teacher").WithSummary("Редактируемый набор памяти").Produces<MemoryPool>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);

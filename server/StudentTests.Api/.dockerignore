@@ -1,5 +1,8 @@
 bin
 obj
 Properties
+private-keys
+**/private-keys
 *.user
 *.suo
+.env

@@ -133,16 +133,21 @@ function App() {
   }, []);
   useEffect(() => { api.passwordPolicy().then(policy => setPasswordMinLength(policy.studentMinLength)).catch(() => {}); }, []);
   useEffect(() => {
+    if (!user) { setTopicList([]); setApiOnline(false); setDataMessage(''); return; }
+    let active = true;
     api.topics().then(remote => {
+      if (!active) return;
       setTopicList(remote.map(item => ({ ...topicAppearance[item.id], ...item })));
       setApiOnline(true);
       setDataMessage('');
     }).catch(() => {
+      if (!active) return;
       setApiOnline(false);
       setTopicList([]);
       setDataMessage('Не удалось загрузить темы с сервера.');
     });
-  }, []);
+    return () => { active = false; };
+  }, [user]);
   useEffect(() => {
     if (!['history', 'profile'].includes(page) || user?.role !== 'student') return;
     api.attempts().then(remote => {
@@ -361,8 +366,10 @@ function App() {
         setDataMessage('В теме пока нет вопросов.');
         return;
       }
-    } catch {
-      setDataMessage('Не удалось загрузить вопросы с сервера.');
+    } catch (error) {
+      setDataMessage(error.status === 401 ? 'Сессия истекла. Войдите в аккаунт заново.' :
+        error.status === 403 ? 'Для прохождения теста нужен аккаунт обучающегося.' : 'Не удалось загрузить вопросы с сервера.');
+      if (error.status === 401) { setUser(null); setPage('home'); setAuthMessage('Сессия истекла. Войдите заново.'); }
       return;
     }
     setMemoryOnly(false);
@@ -380,9 +387,11 @@ function App() {
       const account = authMode === 'register'
         ? await api.register({ inviteCode: inviteCode.trim(), login: authLogin, password: authPassword })
         : await api.login({ login: authLogin, password: authPassword });
-      const profile = await api.me().catch(() => account);
+      let profile;
+      try { profile = await api.me(); }
+      catch { setAuthMessage('Не удалось подтвердить сессию. Проверьте, разрешены ли cookies для сайта, и повторите вход.'); return; }
       setUser(profile); setPage(accountHome(profile.role)); setAuthPassword(''); setInviteCode('');
-    } catch (error) { setAuthMessage(error.message === 'API 401' ? 'Логин или пароль неверны.' : error.message === 'API 409' ? 'Такой логин уже занят.' : authMode === 'register' && !(error instanceof TypeError) ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
+    } catch (error) { setAuthMessage(error.status === 401 ? 'Логин или пароль неверны.' : error.status === 409 ? 'Такой логин уже занят.' : authMode === 'register' && !(error instanceof TypeError) ? error.message : 'Не удалось войти. Проверьте подключение к серверу и данные.'); }
     finally { setAuthBusy(false); }
   }
   async function deleteSelectedStudents() {

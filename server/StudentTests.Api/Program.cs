@@ -162,6 +162,21 @@ app.UseStatusCodePages(async status =>
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.Use(async (context, next) =>
+{
+    if ((context.Request.Path.StartsWithSegments("/api/uploads") || context.Request.Path.StartsWithSegments("/uploads"))
+        && context.User.Identity?.IsAuthenticated != true)
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+    if (context.Request.Path.Value?.EndsWith("/memory-pool.json", StringComparison.OrdinalIgnoreCase) == true)
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    await next();
+});
 Directory.CreateDirectory(Path.Combine(app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot"), "uploads"));
 app.UseStaticFiles();
 // The web proxy forwards /api/ to the API container. Serve uploaded images there too.

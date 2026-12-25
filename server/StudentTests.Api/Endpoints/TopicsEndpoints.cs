@@ -23,7 +23,7 @@ internal static class TopicsEndpoints
         routes.MapGet("/api/topics", async (AppDbContext db, CancellationToken ct) =>
             Results.Ok(await db.Topics.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder)
                 .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count))
-                .ToListAsync(ct))).WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
+                .ToListAsync(ct))).RequireAuthorization().WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
 
         routes.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
         {
