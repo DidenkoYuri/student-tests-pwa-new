@@ -270,7 +270,9 @@ function App() {
       const value = ['text','number','essay'].includes(current.type) ? typed : selected;
       completed.push({ question: current, selected: value, correct: false });
     }
-    const details = session.questions.map((question, index) => {
+    if (session.memoryRunId || (memoryOnly && !session.questions)) return;
+    const sessionQuestions = session.questions ?? [];
+    const details = sessionQuestions.map((question, index) => {
       const answer = completed[index];
       return {
         question: question.q,
@@ -282,7 +284,7 @@ function App() {
     });
     const payload = {
       clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId,
-      totalQuestions: session.questions.length, correctAnswers: details.filter(a => a.isCorrect).length,
+      totalQuestions: sessionQuestions.length, correctAnswers: details.filter(a => a.isCorrect).length,
       feedbackMode: session.mode, memoryFacesCorrect: null, memoryPlatesCorrect: null, answers: details
     };
     if (page === 'recall' && memoryChallenge) {
@@ -1019,4 +1021,18 @@ function parseAnswerDetails(value) {
   } catch { return []; }
 }
 
-createRoot(document.getElementById('root')).render(<React.StrictMode><App/></React.StrictMode>);
+class AppErrorBoundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch(error) { console.error('Ошибка отображения приложения', error); }
+  render() {
+    if (this.state.failed) return <main className="auth-page" role="alert">
+      <h1>Не удалось открыть страницу</h1>
+      <p>Попробуйте вернуться к списку тестов.</p>
+      <button className="primary-button" onClick={() => window.location.reload()}>Вернуться к тестам</button>
+    </main>;
+    return this.props.children;
+  }
+}
+
+createRoot(document.getElementById('root')).render(<React.StrictMode><AppErrorBoundary><App/></AppErrorBoundary></React.StrictMode>);
