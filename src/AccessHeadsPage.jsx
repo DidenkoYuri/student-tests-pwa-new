@@ -30,7 +30,7 @@ export default function AccessHeadsPage() {
       <label>Имя руководителя<input required value={form.displayName} onChange={e => setForm({...form, displayName:e.target.value})}/></label>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
       <label>Пароль<input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>
-      <label>Роль<select value={form.role} onChange={e => setForm({...form, role:e.target.value})}><option value="faculty_head">Руководитель факультета</option><option value="group_head">Руководитель группы</option></select></label>
+      <label className="access-role-field">Роль<select value={form.role} onChange={e => setForm({...form, role:e.target.value})}><option value="faculty_head">Руководитель факультета</option><option value="group_head">Руководитель группы</option></select></label>
       <button className="primary-button">Создать руководителя</button>
     </form>
     <p role="status">{message}</p><h2>Руководители</h2>
