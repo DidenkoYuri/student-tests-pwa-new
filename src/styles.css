@@ -830,3 +830,44 @@
 .teacher-review-actions button { padding: 10px 16px; border: 1px solid #cbd6e5; border-radius: 9px; background: white; color: #293f63; font-weight: 600; }
 .teacher-review-actions button:first-child { background: #293f63; color: white; }
 @media(max-width: 700px) { .teacher-review-queue { padding: 12px; } .teacher-review-actions { flex-wrap: wrap; } }
+
+/* Shared desktop workspace for every student section. */
+@media (min-width: 1024px) {
+  .app-shell:has(.desktop-sidebar) { padding: 0; background: #e9edf4; }
+  .app-frame:has(.desktop-sidebar) {
+    width: 100%; max-width: none; height: 100dvh; max-height: none; min-height: 0;
+    border: 0; border-radius: 0; box-shadow: none; background: #e9edf4;
+    grid-template-columns: 248px minmax(0, 1fr); grid-template-rows: 76px minmax(0, 1fr);
+  }
+  .app-frame:has(.desktop-sidebar) .topbar {
+    grid-column: 1 / -1; grid-row: 1; height: 76px; padding: 0 24px;
+    background: #f9fafc; border-bottom: 1px solid #dce3ed;
+  }
+  .app-frame:has(.desktop-sidebar) .topbar .profile-button { display: grid; }
+  .app-frame:has(.desktop-sidebar) .desktop-sidebar {
+    grid-column: 1; grid-row: 2; padding: 26px 16px 18px; background: #f5f7fa;
+    border-right: 1px solid #dce3ed; overflow-y: auto;
+  }
+  .app-frame:has(.desktop-sidebar) .desktop-sidebar-label { display: block; margin: 0 10px 12px; }
+  .app-frame:has(.desktop-sidebar) > main,
+  .app-frame:has(.desktop-sidebar) > .profile-layout,
+  .app-frame:has(.desktop-sidebar) > .history-layout {
+    grid-column: 2; grid-row: 2; width: 100%; max-width: none; min-width: 0;
+    margin: 0; min-height: 0; overflow-y: auto; padding: 30px clamp(28px, 3vw, 56px) 48px;
+    background: #e9edf4;
+  }
+  .app-frame:has(.desktop-sidebar) > .home-page { display: block; }
+  .app-frame:has(.desktop-sidebar) .profile-breadcrumb {
+    display: flex; padding: 0 0 14px; margin: 0 0 24px;
+    border-bottom: 1px solid #d2dbe8; color: #61728b; font-size: 13px;
+  }
+  .app-frame:has(.desktop-sidebar) .welcome-card { margin-bottom: 28px; }
+  .app-frame:has(.desktop-sidebar) .section-heading { margin-top: 20px; }
+  .app-frame:has(.desktop-sidebar) .profile-layout h1,
+  .app-frame:has(.desktop-sidebar) .history-layout h1,
+  .app-frame:has(.desktop-sidebar) .mobile-download-page h1 { font-size: 34px; margin: 0 0 22px; }
+  .app-frame:has(.desktop-sidebar) .mobile-download-list { max-width: 900px; }
+}
+@media (max-width: 1023px) {
+  .student-breadcrumb { display: none; }
+}

@@ -553,6 +553,7 @@ function App() {
       </div>}
       {page === 'home' && user?.role === 'student' && <button className="secondary-button assigned-link" onClick={() => setPage('studentAssignments')}>Назначенные тесты <ChevronRight size={17}/></button>}
       {page === 'home' && <main className="home-page">
+        <div className="profile-breadcrumb student-breadcrumb"><span>Тесты</span><span>Личный кабинет</span></div>
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
@@ -843,7 +844,8 @@ function AndroidReleasePage({ onLogout }) {
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   }
-  return <main className="mobile-download-page"><h1>Кабинет разработчика</h1><h2>Публикация APK</h2>
+  return <main className="mobile-download-page">
+    <div className="profile-breadcrumb student-breadcrumb"><span>Мобильное приложение</span><span>Личный кабинет</span></div><h1>Кабинет разработчика</h1><h2>Публикация APK</h2>
     <p>Новая сборка заменит текущую версию для скачивания.</p>
     <form className="auth-form" onSubmit={publish}>
       <label>Файл Android до 24 МБ<input type="file" accept=".apk" required disabled={busy}
