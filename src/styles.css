@@ -905,3 +905,58 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+.group-cards {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+}
+.group-cards .group-card {
+  display: block;
+  padding: 18px 20px;
+  border: 1px solid #dce4ee;
+  border-radius: 16px;
+  background: #fff;
+}
+.group-card-heading, .group-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.group-card-heading { justify-content: space-between; gap: 8px 16px; }
+.group-card-heading strong {
+  font: 800 17px/1.35 var(--serif);
+  overflow-wrap: anywhere;
+}
+.group-registration {
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.group-registration.open { background: #e9f4ed; color: #326448; }
+.group-registration.closed { background: #edf0f4; color: #5c697b; }
+.group-card-actions { margin-top: 14px; }
+.group-card-actions .text-button {
+  margin: 0;
+  padding: 8px 11px;
+  min-height: 36px;
+  border: 1px solid #dce4ee;
+  border-radius: 9px;
+  background: #f8fafd;
+  font-size: 13px;
+}
+.group-card-actions .group-delete { color: #a34132; }
+.group-card .group-code { margin-top: 12px; max-width: 100%; padding: 8px 12px; }
+.group-card .group-performance { margin-top: 16px; padding-top: 12px; border-top: 1px solid #e3e8ef; }
+.groups-page .auth-form {
+  margin-top: 18px;
+  padding: 20px;
+  border: 1px solid #dce4ee;
+  border-radius: 16px;
+  background: #fff;
+}
+@media (max-width: 600px) {
+  .group-cards .group-card, .groups-page .auth-form { padding: 14px; }
+  .group-card-actions { gap: 8px; }
+}

@@ -88,7 +88,7 @@ export default function InvitationsPage({ performanceOnly = false }) {
     finally { setLoadingGroup(null); }
   }
   const Container = performanceOnly ? 'section' : 'main';
-  return <Container className={performanceOnly ? 'group-list-view' : 'teacher-page'}>{!performanceOnly && <><h1>Учебные группы</h1>
+  return <Container className={performanceOnly ? 'group-list-view' : 'teacher-page groups-page'}>{!performanceOnly && <><h1>Учебные группы</h1>
     <form className="auth-form" onSubmit={event => {
       event.preventDefault();
       update(() => api.issueInvitations({ groupName: group.trim(), code: code.trim() }), 'Код сохранён. Передайте его студентам группы.');
@@ -99,9 +99,17 @@ export default function InvitationsPage({ performanceOnly = false }) {
       <button className="primary-button" disabled={busy || !group.trim() || !code.trim()}>Сохранить код</button>
     </form></>}<p role="status">{message}</p>
     {performanceOnly && groups.length === 0 && !message && <p>Учебных групп пока нет.</p>}
-    {groups.map(g => <article key={g.id} className="teacher-student-card group-card"><span><strong>{g.groupName}</strong> · {g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}</span>
+    <div className="group-cards">{groups.map(g => <article key={g.id} className="group-card">
+      <div className="group-card-heading"><strong>{g.groupName}</strong><span className={`group-registration ${g.active ? 'open' : 'closed'}`}>{g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}</span></div>
+      <div className="group-card-actions">
       {!performanceOnly && <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>}
       <button className="text-button" disabled={busy || loadingGroup !== null} aria-expanded={selectedGroup === g.id} onClick={() => showStudents(g.id)}>{selectedGroup === g.id ? 'Скрыть студентов' : 'Студенты и успеваемость'}</button>
+      {!performanceOnly && <>
+      {g.active && <button className="text-button" disabled={busy} onClick={() => showCode(g.id)}>{visible[g.id] ? 'Скрыть код' : 'Показать код'}</button>}
+      <button className="text-button group-delete" disabled={busy} onClick={() => deleteGroup(g)}>Удалить группу</button>
+      {g.active && <button className="text-button" disabled={busy} onClick={() => update(() => api.revokeInvitation(g.id), 'Регистрация по коду закрыта.')}>Отключить код</button>}</>}
+      </div>
+      {visible[g.id] && <input className="group-code" readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
       {selectedGroup === g.id && <div className="group-performance">
         {loadingGroup === g.id ? <p>Загрузка…</p> : students.length === 0 ? <p>В группе пока нет студентов.</p> :
           students.map(student => {
@@ -139,11 +147,6 @@ export default function InvitationsPage({ performanceOnly = false }) {
             </section>;
           })}
       </div>}
-      {!performanceOnly && <>
-      {g.active && <button className="text-button" disabled={busy} onClick={() => showCode(g.id)}>{visible[g.id] ? 'Скрыть код' : 'Показать код'}</button>}
-      {visible[g.id] && <input readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
-      <button className="text-button" disabled={busy} onClick={() => deleteGroup(g)}>Удалить группу</button>
-      {g.active && <button className="text-button" disabled={busy} onClick={() => update(() => api.revokeInvitation(g.id), 'Регистрация по коду закрыта.')}>Отключить код</button>}</>}
-    </article>)}
+    </article>)}</div>
   </Container>;
 }
