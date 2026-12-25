@@ -5,6 +5,7 @@ export default function AccessHeadsPage() {
   const [heads, setHeads] = useState([]), [groups, setGroups] = useState([]);
   const [form, setForm] = useState({ login: '', displayName: '', password: '', role: 'faculty_head' });
   const [message, setMessage] = useState('');
+  const [deletingId, setDeletingId] = useState(null);
   async function load() {
     try { const [h,g] = await Promise.all([api.heads(), api.invitations()]); setHeads(h); setGroups(g); }
     catch(e) { setMessage(e.message); }
@@ -18,6 +19,16 @@ export default function AccessHeadsPage() {
   async function save(head) {
     try { await api.headGroups(head.id, head.groupIds); setMessage('Группы назначены.'); await load(); }
     catch(e) { setMessage(e.message); }
+  }
+  async function deleteHead(head) {
+    if (!window.confirm(`Удалить аккаунт «${head.displayName}»? Все назначения групп этого руководителя будут сняты. Студенты и группы сохранятся.`)) return;
+    setDeletingId(head.id);
+    try {
+      await api.deleteHead(head.id);
+      setHeads(current => current.filter(item => item.id !== head.id));
+      setMessage('Аккаунт руководителя удалён.');
+    } catch (error) { setMessage('Не удалось удалить руководителя. ' + error.message); }
+    finally { setDeletingId(null); }
   }
   function toggle(id, group) {
     setHeads(current => current.map(h => h.id !== id ? h : { ...h, groupIds: h.role === 'group_head'
@@ -38,6 +49,9 @@ export default function AccessHeadsPage() {
       <p>{h.role === 'faculty_head' ? 'Руководитель факультета' : 'Руководитель группы'} · {h.login}</p>
       {groups.map(g => <label key={g.id} style={{display:'block', padding:'6px 0'}}><input type="checkbox" checked={h.groupIds.includes(g.id)} onChange={() => toggle(h.id,g.id)}/> {g.groupName}</label>)}
       <button className="secondary-button" onClick={() => save(h)}>Сохранить группы</button>
+      <button type="button" className="teacher-student-delete" disabled={deletingId !== null} onClick={() => deleteHead(h)}>
+        {deletingId === h.id ? 'Удаление…' : 'Удалить руководителя'}
+      </button>
     </section>)}
   </main>;
 }

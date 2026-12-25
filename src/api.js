@@ -112,4 +112,5 @@ api.memorySettings = () => request('/memory-settings');
 api.saveMemorySettings = enabled => request('/admin/memory/settings', { method: 'PUT', body: JSON.stringify({ enabled }) });
 api.heads = () => request('/teacher/heads');
 api.createHead = value => request('/teacher/heads', { method: 'POST', body: JSON.stringify(value) });
+api.deleteHead = id => request('/teacher/heads/' + encodeURIComponent(id), { method: 'DELETE' });
 api.headGroups = (id, groupIds) => request('/teacher/heads/' + id + '/groups', { method: 'PUT', body: JSON.stringify({ groupIds }) });

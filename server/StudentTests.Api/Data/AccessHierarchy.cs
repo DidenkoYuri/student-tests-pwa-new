@@ -68,6 +68,12 @@ public static class AccessHierarchy
             await db.SaveChangesAsync(ct);
             return Results.Ok(new HeadRow(head.Id, login, name, head.Role));
         });
+        routes.MapDelete("/{id:guid}", async (Guid id, AppDbContext db, CancellationToken ct) =>
+        {
+            var deleted = await db.Users.Where(u => u.Id == id && (u.Role == "faculty_head" || u.Role == "group_head"))
+                .ExecuteDeleteAsync(ct);
+            return deleted == 1 ? Results.NoContent() : Results.NotFound();
+        }).WithSummary("Удалить аккаунт руководителя и его назначения групп");
         routes.MapPut("/{id:guid}/groups", async (Guid id, HeadGroups request, AppDbContext db, CancellationToken ct) =>
         {
             var head = await db.Users.SingleOrDefaultAsync(u => u.Id == id && (u.Role == "faculty_head" || u.Role == "group_head"), ct);
