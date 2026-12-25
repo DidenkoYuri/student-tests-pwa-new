@@ -3,7 +3,7 @@ import { api } from './api';
 
 export default function AccessHeadsPage() {
   const [heads, setHeads] = useState([]), [groups, setGroups] = useState([]);
-  const [form, setForm] = useState({ login: '', displayName: '', password: '', role: 'faculty_head' });
+  const [form, setForm] = useState({ login: '', password: '', role: 'faculty_head' });
   const [message, setMessage] = useState('');
   const [deletingId, setDeletingId] = useState(null);
   async function load() {
@@ -13,7 +13,7 @@ export default function AccessHeadsPage() {
   useEffect(() => { load(); }, []);
   async function create(e) {
     e.preventDefault();
-    try { await api.createHead(form); setForm({ login: '', displayName: '', password: '', role: 'faculty_head' }); setMessage('Руководитель создан.'); await load(); }
+    try { await api.createHead(form); setForm({ login: '', password: '', role: 'faculty_head' }); setMessage('Руководитель создан.'); await load(); }
     catch(e) { setMessage(e.message); }
   }
   async function save(head) {
@@ -38,7 +38,6 @@ export default function AccessHeadsPage() {
   return <main className="teacher-page"><h1>Уровни доступа</h1>
     <p>Создавайте руководителей и закрепляйте за ними учебные группы.</p>
     <form className="auth-form" onSubmit={create}>
-      <label>Имя руководителя<input required value={form.displayName} onChange={e => setForm({...form, displayName:e.target.value})}/></label>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
       <label>Пароль<input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>
       <label className="access-role-field">Роль<select value={form.role} onChange={e => setForm({...form, role:e.target.value})}><option value="faculty_head">Руководитель факультета</option><option value="group_head">Руководитель группы</option></select></label>

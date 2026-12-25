@@ -5,7 +5,7 @@ using StudentTests.Api.Models;
 
 namespace StudentTests.Api.Data;
 
-public sealed record CreateHead(string Login, string DisplayName, string Password, string Role);
+public sealed record CreateHead(string Login, string? DisplayName, string Password, string Role);
 public sealed record HeadGroups(Guid[] GroupIds);
 public sealed record HeadRow(Guid Id, string Login, string DisplayName, string Role);
 
@@ -55,7 +55,7 @@ public static class AccessHierarchy
         routes.MapPost("", async (CreateHead request, AppDbContext db, CancellationToken ct) =>
         {
             var login = (request.Login ?? "").Trim().ToLowerInvariant();
-            var name = (request.DisplayName ?? "").Trim();
+            var name = (request.Login ?? "").Trim();
             if (request.Role is not ("faculty_head" or "group_head") || login.Length is < 3 or > 80 ||
                 name.Length is < 1 or > 120 || request.Password is null || request.Password.Length is < 8 or > 128)
                 return Results.BadRequest(new { message = "Проверьте роль, имя, логин и пароль (от 8 символов)." });
