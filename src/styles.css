@@ -877,3 +877,14 @@
   gap: 10px;
   margin: 0 0 18px;
 }
+.brand-mark.brand-image {
+  background: transparent;
+  padding: 0;
+  overflow: hidden;
+}
+.brand-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
