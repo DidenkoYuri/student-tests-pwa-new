@@ -8,7 +8,7 @@ const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryMo
 export function TeacherAssignments({ topics }) {
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
-  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
+  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
   const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
   async function load() {
     try { const [g, a] = await Promise.all([api.invitations(), api.teacherAssignments()]); setGroups(g); setItems(a); }
@@ -59,6 +59,7 @@ export function TeacherAssignments({ topics }) {
         <h2><ClipboardList size={20}/> Параметры прохождения</h2>
         <div className="assignment-fields">
           {form.kind === 'topic' && <><label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).filter(([v]) => v !== 'memory').map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label>Тест на память<select value={form.includeMemory ? 'yes' : 'no'} onChange={e => update('includeMemory', e.target.value === 'yes')}><option value="yes">С памятью</option><option value="no">Без памяти</option></select></label>
           {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}</>}
           <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
           <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>

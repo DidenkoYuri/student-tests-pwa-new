@@ -27,7 +27,7 @@ const mobileDownloads = [
   { platform: 'iOS', description: 'Приложение для iPhone', url: import.meta.env.VITE_IOS_DOWNLOAD_URL?.trim() },
 ];
 
-const MEMORY_DISPLAY_SECONDS = 15;
+const MEMORY_DISPLAY_SECONDS = 120;
 const TEST_DURATION_SECONDS = 20 * 60;
 
 function accountHome(role) {
@@ -466,13 +466,14 @@ function App() {
         return;
       }
       setMemoryOnly(false);
+      setMemoryMode('memory');
       const qs = started.questions.map(mapQuestion);
       const saved = (started.answers || []).slice(0, qs.length - 1).map((value, i) => ({ selected: value, correct: false, question: qs[i] }));
       setTopic(topicList.find(t => t.id === assignment.topicId) || { id: assignment.topicId, title: assignment.title });
       setSession({ clientAttemptId: started.sessionId, secureSessionId: started.sessionId, topicId: assignment.topicId,
         assignmentId: assignment.id, deadline: started.deadline, questions: qs, index: Math.min(saved.length, qs.length - 1), mode: 'end' });
       setAnswers(saved); setSelected([]); setTyped(''); setChecked(false); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
-      const memoryEnabled = (await api.memorySettings()).enabled;
+      const memoryEnabled = assignment.includeMemory !== false && (await api.memorySettings()).enabled;
       setMemoryChallenge(memoryEnabled ? createMemoryChallenge(await api.memory().catch(() => null)) : null);
       setMemorySeconds(MEMORY_DISPLAY_SECONDS);
       setPage(saved.length || !memoryEnabled ? 'quiz' : 'memorize');
@@ -722,7 +723,9 @@ function App() {
           {(!memoryOnly || memoryMode !== 'memory_plates') && <><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div></>}
           {(!memoryOnly || memoryMode !== 'memory_faces') && <><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div></>}
           <div className="memory-note">Показ завершится автоматически</div>
-        </section></main>}
+        </section>
+        {!memoryOnly && <div className="result-actions"><button className="primary-button" onClick={() => { setMemorySeconds(0); setPage('quiz'); }}>Начать тест <ArrowRight size={19}/></button></div>}
+      </main>}
 {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{questionTypes[current.type] || 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
         {(current.type === 'image' || current.imageUrl) && <QuestionIllustration key={current.q + (current.imageUrl || '')} src={current.imageUrl}/>}
         {current.type !== 'gaps' && <h1 className="question-title">{current.q}</h1>}{current.hint && <p className="question-hint">{current.hint}</p>}
