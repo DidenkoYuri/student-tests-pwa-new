@@ -28,8 +28,8 @@ internal static class AttemptsEndpoints
                 request.FeedbackMode is not ("each" or "end") || request.TotalQuestions < 1 ||
                 request.CorrectAnswers < 0 || request.CorrectAnswers > request.TotalQuestions ||
                 request.MemoryFacesCorrect is < 0 || request.MemoryPlatesCorrect is < 0 ||
-                (facesOnly && (request.TopicId != null || request.MemoryFacesCorrect != request.CorrectAnswers ||
-                               request.MemoryPlatesCorrect != null || request.Answers is { Count: > 0 })) ||
+                (facesOnly && (request.TopicId != null || request.MemoryFacesCorrect == null || request.MemoryFacesCorrect > 5 ||
+                               request.MemoryPlatesCorrect is > 5 || request.CorrectAnswers != request.MemoryFacesCorrect + (request.MemoryPlatesCorrect ?? 0) || request.TotalQuestions != (request.MemoryPlatesCorrect.HasValue ? 10 : 5) || request.Answers is { Count: > 0 })) ||
                 (!facesOnly && (string.IsNullOrWhiteSpace(request.TopicId) || request.MemoryFacesCorrect > 5 || request.MemoryPlatesCorrect > 5)))
                 return Results.BadRequest(new { code = "invalid_attempt", message = "Проверьте вид попытки, режим и баллы" });
 
