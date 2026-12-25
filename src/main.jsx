@@ -65,6 +65,10 @@ function App() {
   const [feedbackMode, setFeedbackMode] = useState('each');
   const [history, setHistory] = useState([]);
   const [teacherAttempts, setTeacherAttempts] = useState([]);
+  const [reviewQueue, setReviewQueue] = useState([]);
+  const [reviewBusy, setReviewBusy] = useState('');
+  const [reviewMessage, setReviewMessage] = useState('');
+
   const [teacherStudents, setTeacherStudents] = useState([]);
   const [teacherStudentMessage, setTeacherStudentMessage] = useState('');
   const [checkedStudents, setCheckedStudents] = useState([]);
@@ -139,6 +143,31 @@ function App() {
       setHistory(remote.map(item => ({ id: item.id, topic: item.topicId, count: item.totalQuestions, correct: item.correctAnswers, needsReview: parseAnswerDetails(item.answerDetails).some(a => a.needsReview), date: new Date(item.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }), mode: item.feedbackMode === 'each' ? 'После каждого вопроса' : 'В конце теста', faces: item.memoryFacesCorrect, plates: item.memoryPlatesCorrect })));
     }).catch(() => {});
   }, [page, user]);
+  useEffect(() => {
+    if (user?.role !== 'teacher') { setReviewQueue([]); return; }
+    let active = true;
+    const load = () => api.teacherReviewQueue().then(items => { if (active) setReviewQueue(items); }).catch(() => {});
+    load();
+    const timer = window.setInterval(load, 30000);
+    window.addEventListener('focus', load);
+    return () => { active = false; window.clearInterval(timer); window.removeEventListener('focus', load); };
+  }, [user?.id, user?.role]);
+  async function reviewQueuedAnswer(id, index, correct) {
+    setReviewBusy(id + ':' + index);
+    setReviewMessage('');
+    try {
+      await api.reviewAnswer(id, index, correct);
+      setReviewQueue(current => current.map(item => item.id !== id ? item : {
+        ...item, answerDetails: JSON.stringify(parseAnswerDetails(item.answerDetails).map((answer, i) =>
+          i === index ? { ...answer, isCorrect: correct, needsReview: false } : answer))
+      }).filter(item => parseAnswerDetails(item.answerDetails).some(answer => answer.needsReview)));
+      setReviewMessage('Ответ проверен.');
+      api.teacherAttempts().then(setTeacherAttempts).catch(() => {});
+      if (selectedTeacherStudent) api.teacherStudentAttempts(selectedTeacherStudent.id).then(setStudentAttempts).catch(() => {});
+    } catch (error) {
+      setReviewMessage('Не удалось проверить ответ. ' + error.message);
+    } finally { setReviewBusy(''); }
+  }
   useEffect(() => {
     if (page !== 'teacher' || user?.role !== 'teacher') return;
     api.teacherAttempts().then(setTeacherAttempts).catch(error => setDataMessage(error.message));
@@ -366,6 +395,7 @@ function App() {
         selectedTeacherStudent ? api.teacherStudentAttempts(selectedTeacherStudent.id) : Promise.resolve(null),
       ]);
       setTeacherAttempts(attempts);
+      setReviewQueue(await api.teacherReviewQueue());
       setTeacherStudents(students);
       if (selectedAttempts) setStudentAttempts(selectedAttempts);
       setTeacherRefreshMessage('Данные обновлены.');
@@ -564,6 +594,23 @@ function App() {
           </button>
         </div>
         <p className="refresh-status" role="status">{teacherRefreshMessage}</p>
+        {(reviewQueue.length > 0 || reviewMessage) && <section className="teacher-review-queue" aria-label="Работы на проверке">
+          <h2><CircleHelp size={21}/> Работы на проверке <span>{reviewQueue.reduce((n, item) => n + parseAnswerDetails(item.answerDetails).filter(a => a.needsReview).length, 0)}</span></h2>
+          <p>Проверьте развёрнутые ответы прямо здесь.</p>
+          {reviewMessage && <p role="status">{reviewMessage}</p>}
+          {reviewQueue.flatMap(item => parseAnswerDetails(item.answerDetails).map((answer, index) => answer.needsReview &&
+            <article className="teacher-review-item" key={item.id + ':' + index}>
+              <strong>{item.studentName} · {item.topicTitle}</strong>
+              <small>{new Date(item.completedAt).toLocaleString('ru-RU')} · вопрос {index + 1}</small>
+              <p>{answer.question}</p><div className="teacher-review-answer">{answer.yourAnswer || 'Нет ответа'}</div>
+              <div className="teacher-review-actions">
+                <button disabled={!!reviewBusy} onClick={() => reviewQueuedAnswer(item.id, index, true)}>Зачесть</button>
+                <button disabled={!!reviewBusy} onClick={() => reviewQueuedAnswer(item.id, index, false)}>Не зачесть</button>
+              </div>
+            </article>
+          ))}
+        </section>}
+
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">
           <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => { setTeacherSection('attempts'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
           <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => { setTeacherSection('students'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>

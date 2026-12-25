@@ -25,6 +25,15 @@ internal static class TeacherEndpoints
                     x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
                 .ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Журнал преподавателя").Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
+        routes.MapGet("/api/teacher/review-queue", async (AppDbContext db, CancellationToken ct) =>
+            Results.Ok(await db.Attempts.AsNoTracking()
+                .Where(x => EF.Functions.JsonContains(x.AnswerDetails, "[{\"needsReview\":true}]"))
+                .OrderBy(x => x.CompletedAt)
+                .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
+                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
+                .ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Работы, ожидающие ручной проверки")
+                .Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
+
         routes.MapDelete("/api/teacher/attempts/{id:int}", async (int id, AppDbContext db, CancellationToken ct) =>
         {
             var deleted = await db.Attempts.Where(x => x.Id == id).ExecuteDeleteAsync(ct);

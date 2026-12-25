@@ -817,3 +817,16 @@
 }
 @keyframes teacher-sheet-in { from { transform: translateY(24px); opacity: .7; } to { transform: translateY(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .teacher-menu-sheet { animation: none; } }
+
+.teacher-review-queue { margin: 18px 0 24px; padding: 20px; border: 1px solid #d5dfec; border-radius: 18px; background: #f0f4fa; }
+.teacher-review-queue h2 { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 22px; color: #293f63; }
+.teacher-review-queue h2 span { border-radius: 20px; background: #293f63; color: white; padding: 3px 9px; font-size: 13px; }
+.teacher-review-queue > p { color: #526779; }
+.teacher-review-item { display: grid; gap: 8px; padding: 16px; margin-top: 12px; border: 1px solid #d5dfec; border-radius: 13px; background: white; overflow-wrap: anywhere; }
+.teacher-review-item small { color: #64748b; }
+.teacher-review-item p { margin: 0; }
+.teacher-review-answer { white-space: pre-wrap; padding: 12px; background: #f5f7fa; border-radius: 9px; }
+.teacher-review-actions { display: flex; gap: 8px; }
+.teacher-review-actions button { padding: 10px 16px; border: 1px solid #cbd6e5; border-radius: 9px; background: white; color: #293f63; font-weight: 600; }
+.teacher-review-actions button:first-child { background: #293f63; color: white; }
+@media(max-width: 700px) { .teacher-review-queue { padding: 12px; } .teacher-review-actions { flex-wrap: wrap; } }

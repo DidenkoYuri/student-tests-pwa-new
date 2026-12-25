@@ -49,6 +49,7 @@ export const api = {
   questions: (topicId, count) => request(`/topics/${encodeURIComponent(topicId)}/questions${count == null ? '' : `?count=${count}`}`),
   attempts: () => request('/attempts'),
   teacherAttempts: () => request('/teacher/attempts'),
+  teacherReviewQueue: () => request('/teacher/review-queue'),
   deleteTeacherAttempt: id => request(`/teacher/attempts/${id}`, { method: 'DELETE' }),
   reviewAnswer: (id, index, isCorrect) => request(`/teacher/attempts/${id}/review`, { method: 'POST', body: JSON.stringify({ index, isCorrect }) }),
   teacherStudents: () => request('/teacher/students'),
