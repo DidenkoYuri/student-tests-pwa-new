@@ -83,6 +83,7 @@ builder.Services.AddAuthentication(options =>
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("Teacher", policy => policy.RequireRole("teacher"));
+    options.AddPolicy("Supervisor", policy => policy.RequireRole("teacher", "faculty_head", "group_head"));
     options.AddPolicy("Developer", policy => policy.RequireRole("developer"));
 });
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
@@ -175,6 +176,7 @@ GradeScale.Map(app);
 AnswerVisibility.Map(app);
 SecureQuiz.Map(app);
 Invitations.Map(app);
+AccessHierarchy.Map(app);
 Assignments.Map(app);
 MemorySettings.Map(app);
 
@@ -197,6 +199,7 @@ using (var scope = app.Services.CreateScope())
     await SecureQuiz.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     await Assignments.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     await MemorySettings.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    await AccessHierarchy.Initialize(scope.ServiceProvider.GetRequiredService<AppDbContext>());
 }
 app.Run();
 

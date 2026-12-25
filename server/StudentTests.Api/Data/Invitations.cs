@@ -35,7 +35,7 @@ public static class Invitations
 
     public static void Map(WebApplication app)
     {
-        var routes = app.MapGroup("/api/teacher/invitations").WithTags("Учебные группы").RequireAuthorization("Teacher");
+        var routes = app.MapGroup("/api/teacher/invitations").WithTags("Учебные группы").RequireAuthorization("Supervisor");
         routes.MapPost("", async (GroupInvitation request, ClaimsPrincipal user, AppDbContext db, IDataProtectionProvider protection, CancellationToken ct) =>
         {
             var name = request.GroupName?.Trim();
@@ -56,26 +56,29 @@ public static class Invitations
                 return Results.Conflict(new { message = "Код уже занят. Выберите другой." });
             }
             return Results.NoContent();
-        }).WithSummary("Задать или заменить общий код учебной группы");
+        }).RequireAuthorization("Teacher").WithSummary("Задать или заменить общий код учебной группы");
         routes.MapGet("", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            return await db.Database.SqlQuery<GroupStatus>($"""
+            var groups = await AccessHierarchy.Groups(db, user, ct);
+            return (await db.Database.SqlQuery<GroupStatus>($"""
                 SELECT id AS "Id", name AS "GroupName", digest IS NOT NULL AS "Active"
-                FROM study_groups WHERE teacher_id={teacher} ORDER BY name
-                """).ToListAsync(ct);
+                FROM study_groups ORDER BY name
+                """).ToListAsync(ct)).Where(g => groups.Contains(g.Id));
         }).WithSummary("Учебные группы преподавателя");
         routes.MapGet("/{id:guid}/students", async (Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
+            var groups = await AccessHierarchy.Groups(db, user, ct);
+            if (!groups.Contains(id)) return Results.NotFound();
             var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var owned = await db.Database.SqlQuery<Guid>($"""
-                SELECT id AS "Value" FROM study_groups WHERE id={id} AND teacher_id={teacher}
+                SELECT id AS "Value" FROM study_groups WHERE id={id}
                 """).ToListAsync(ct);
             if (owned.Count == 0) return Results.NotFound();
             var students = await db.Database.SqlQuery<GroupStudent>($"""
                 SELECT u."Id"::text AS "Id", u."DisplayName", u."Login"
                 FROM "Users" u JOIN study_groups g ON u."StudyGroupId"=g.id
-                WHERE g.id={id} AND g.teacher_id={teacher} AND u."Role"='student'
+                WHERE g.id={id} AND u."Role"='student'
                 ORDER BY u."DisplayName", u."Login"
                 """).ToListAsync(ct);
             return Results.Ok(students);
@@ -92,7 +95,7 @@ public static class Invitations
             response.Headers.CacheControl = "no-store";
             try { return Results.Ok(new { code = protection.CreateProtector("StudyGroupCodes.v1").Unprotect(values[0]) }); }
             catch (CryptographicException) { return Results.Conflict(new { message = "Ключ изменился. Задайте новый код группы." }); }
-        }).WithSummary("Показать код своей группы");
+        }).RequireAuthorization("Teacher").WithSummary("Показать код своей группы");
         routes.MapDelete("/{id:guid}/group", async (Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
@@ -107,13 +110,13 @@ public static class Invitations
                 $"DELETE FROM study_groups WHERE id={id} AND teacher_id={teacher}", ct);
             await transaction.CommitAsync(ct);
             return Results.NoContent();
-        }).WithSummary("Удалить группу, сохранив аккаунты и результаты студентов");
+        }).RequireAuthorization("Teacher").WithSummary("Удалить группу, сохранив аккаунты и результаты студентов");
         routes.MapDelete("/{id:guid}", async (Guid id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var count = await db.Database.ExecuteSqlInterpolatedAsync(
                 $"UPDATE study_groups SET digest=NULL, protected_code=NULL WHERE id={id} AND teacher_id={teacher}", ct);
             return count == 0 ? Results.NotFound() : Results.NoContent();
-        }).WithSummary("Отключить регистрацию по коду группы");
+        }).RequireAuthorization("Teacher").WithSummary("Отключить регистрацию по коду группы");
     }
 }

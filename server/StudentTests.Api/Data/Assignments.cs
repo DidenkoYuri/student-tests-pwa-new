@@ -40,7 +40,7 @@ public static class Assignments
     static Guid User(HttpContext http) => Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
     public static void Map(WebApplication app)
     {
-        var teacher = app.MapGroup("/api/teacher/assignments").RequireAuthorization("Teacher").WithTags("Назначения");
+        var teacher = app.MapGroup("/api/teacher/assignments").RequireAuthorization("Supervisor").WithTags("Назначения");
         teacher.MapGet("", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var id = User(http);
@@ -49,7 +49,7 @@ public static class Assignments
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory"
                 FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
-                WHERE a.teacher_id={id} ORDER BY a.id
+                WHERE a.group_id = ANY({await AccessHierarchy.Groups(db, http.User, ct)}) ORDER BY a.id
                 """).ToListAsync(ct);
         });
         teacher.MapPost("", async (AssignmentRequest r, HttpContext http, AppDbContext db, CancellationToken ct) =>
@@ -60,7 +60,7 @@ public static class Assignments
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
                 return Results.BadRequest(new { message = "Проверьте параметры назначения." });
             if ((r.Mode is not ("memory" or "memory_faces" or "memory_plates") && !await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct)) ||
-                !(await db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM study_groups WHERE id={r.GroupId} AND teacher_id={id}").ToListAsync(ct)).Any())
+                !(await AccessHierarchy.Groups(db, http.User, ct)).Contains(r.GroupId))
                 return Results.NotFound(new { message = "Тест или группа не найдены." });
             var key = Guid.NewGuid();
             int? count = r.Mode is "full" or "memory" or "memory_faces" or "memory_plates" ? null : r.Count;
@@ -88,31 +88,32 @@ public static class Assignments
                 LEFT JOIN LATERAL (SELECT * FROM memory_assignment_runs x WHERE x.assignment_id=a.id AND x.student_id=u."Id"
                   ORDER BY x.deadline DESC LIMIT 1) m ON true
                 LEFT JOIN secure_quiz_sessions q ON q.id=s.id
-                WHERE a.id={id} AND a.teacher_id={owner} ORDER BY u."DisplayName"
+                WHERE a.id={id} AND a.group_id = ANY({await AccessHierarchy.Groups(db, http.User, ct)}) ORDER BY u."DisplayName"
                 """).ToListAsync(ct);
             return Results.Ok(rows);
         });
         teacher.MapPost("/sessions/{id:guid}/resume", async (Guid id, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
-            var owner = User(http);
+            var groups = await AccessHierarchy.Groups(db, http.User, ct);
             var n = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE assignment_sessions s SET paused=false, deadline=LEAST(COALESCE(a.ends_at,'infinity'::timestamptz), GREATEST(s.deadline,now()) + a.minutes * interval '1 minute')
-                FROM test_assignments a WHERE s.id={id} AND s.assignment_id=a.id AND a.teacher_id={owner} AND NOT s.finished AND (a.ends_at IS NULL OR a.ends_at > now())
+                FROM test_assignments a WHERE s.id={id} AND s.assignment_id=a.id AND a.group_id = ANY({groups}) AND NOT s.finished AND (a.ends_at IS NULL OR a.ends_at > now())
                 """, ct);
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });
         teacher.MapPost("/sessions/{id:guid}/pause", async (Guid id, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
-            var owner = User(http);
+            var groups = await AccessHierarchy.Groups(db, http.User, ct);
             var n = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE assignment_sessions s SET paused=true FROM test_assignments a
-                WHERE s.id={id} AND s.assignment_id=a.id AND a.teacher_id={owner} AND NOT s.finished
+                WHERE s.id={id} AND s.assignment_id=a.id AND a.group_id = ANY({groups}) AND NOT s.finished
                 """, ct);
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });
-        teacher.MapGet("/analytics", async (AppDbContext db, CancellationToken ct) =>
+        teacher.MapGet("/analytics", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
-            var details = await db.Attempts.AsNoTracking().Where(a => a.TopicId != null).Select(a => a.AnswerDetails).ToListAsync(ct);
+            var students = await AccessHierarchy.Students(db, http.User, ct);
+            var details = await db.Attempts.AsNoTracking().Where(a => a.TopicId != null && a.StudentId.HasValue && students.Contains(a.StudentId.Value)).Select(a => a.AnswerDetails).ToListAsync(ct);
             var counts = new Dictionary<string, (int Total, int Correct)>();
             foreach (var raw in details)
             {

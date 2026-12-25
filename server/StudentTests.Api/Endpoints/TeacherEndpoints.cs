@@ -19,32 +19,40 @@ internal static class TeacherEndpoints
     public static void Map(WebApplication app)
     {
         var routes = app.MapGroup("").WithTags("Преподаватель");
-        routes.MapGet("/api/teacher/attempts", async (AppDbContext db, CancellationToken ct) =>
-            Results.Ok(await db.Attempts.AsNoTracking().OrderByDescending(x => x.CompletedAt).Take(500)
+        routes.MapGet("/api/teacher/attempts", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var students = await AccessHierarchy.Students(db, user, ct);
+            return Results.Ok(await db.Attempts.AsNoTracking().Where(x => x.StudentId.HasValue && students.Contains(x.StudentId.Value)).OrderByDescending(x => x.CompletedAt).Take(500)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
                     x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
-                .ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Журнал преподавателя").Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
+                .ToListAsync(ct));
+        }).RequireAuthorization("Supervisor");
 
-        routes.MapGet("/api/teacher/review-queue", async (AppDbContext db, CancellationToken ct) =>
-            Results.Ok(await db.Attempts.AsNoTracking()
+        routes.MapGet("/api/teacher/review-queue", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var students = await AccessHierarchy.Students(db, user, ct);
+            return Results.Ok(await db.Attempts.AsNoTracking().Where(x => x.StudentId.HasValue && students.Contains(x.StudentId.Value))
                 .Where(x => EF.Functions.JsonContains(x.AnswerDetails, "[{\"needsReview\":true}]"))
                 .OrderBy(x => x.CompletedAt)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
                     x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
-                .ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Работы, ожидающие ручной проверки")
+                .ToListAsync(ct));
+        }).RequireAuthorization("Supervisor").WithSummary("Работы, ожидающие ручной проверки")
                 .Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
-        routes.MapDelete("/api/teacher/attempts/{id:int}", async (int id, AppDbContext db, CancellationToken ct) =>
+        routes.MapDelete("/api/teacher/attempts/{id:int}", async (int id, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
-            var deleted = await db.Attempts.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
+            var students = await AccessHierarchy.Students(db, user, ct);
+            var deleted = await db.Attempts.Where(x => x.Id == id && x.StudentId.HasValue && students.Contains(x.StudentId.Value)).ExecuteDeleteAsync(ct);
             if (deleted == 0) return Results.NotFound(new { code = "not_found", message = "Попытка не найдена" });
             return Results.NoContent();
-        }).RequireAuthorization("Teacher").WithSummary("Удаление результата попытки")
+        }).RequireAuthorization("Supervisor").WithSummary("Удаление результата попытки")
             .Produces(204).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        routes.MapPost("/api/teacher/attempts/{id:int}/review", async (int id, ReviewAnswerRequest request, AppDbContext db, CancellationToken ct) =>
+        routes.MapPost("/api/teacher/attempts/{id:int}/review", async (int id, ReviewAnswerRequest request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
-            var attempt = await db.Attempts.SingleOrDefaultAsync(x => x.Id == id, ct);
+            var students = await AccessHierarchy.Students(db, user, ct);
+            var attempt = await db.Attempts.SingleOrDefaultAsync(x => x.Id == id && x.StudentId.HasValue && students.Contains(x.StudentId.Value), ct);
             if (attempt is null) return Results.NotFound();
             var answers = JsonSerializer.Deserialize<List<AttemptAnswerRequest>>(attempt.AnswerDetails, new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? [];
             if (request.Index < 0 || request.Index >= answers.Count || !answers[request.Index].NeedsReview)
@@ -54,11 +62,12 @@ internal static class TeacherEndpoints
             attempt.AnswerDetails = JsonSerializer.Serialize(answers, new JsonSerializerOptions(JsonSerializerDefaults.Web));
             await db.SaveChangesAsync(ct);
             return Results.Ok(new { message = "Ответ проверен." });
-        }).RequireAuthorization("Teacher").WithSummary("Оценка ответа").Produces<MessageInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
+        }).RequireAuthorization("Supervisor").WithSummary("Оценка ответа").Produces<MessageInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        routes.MapGet("/api/teacher/students/{studentId}/attempts", async (string studentId, AppDbContext db, CancellationToken ct) =>
+        routes.MapGet("/api/teacher/students/{studentId}/attempts", async (string studentId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             if (!Guid.TryParse(studentId, out var id)) return Results.BadRequest(new { code = "invalid_request", message = "Некорректный идентификатор обучающегося" });
+            if (!(await AccessHierarchy.Students(db, user, ct)).Contains(id)) return Results.NotFound();
             if (!await db.Users.AnyAsync(user => user.Id == id && user.Role == "student", ct)) return Results.NotFound(new { code = "not_found", message = "Обучающийся не найден" });
             var attempts = await db.Attempts.AsNoTracking().Where(attempt => attempt.StudentId == id)
                 .OrderByDescending(attempt => attempt.CompletedAt).Take(500)
@@ -66,20 +75,24 @@ internal static class TeacherEndpoints
                     x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
                 .ToListAsync(ct);
             return Results.Ok(attempts);
-        }).RequireAuthorization("Teacher").WithSummary("История студента").Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
+        }).RequireAuthorization("Supervisor").WithSummary("История студента").Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
 
-        routes.MapGet("/api/teacher/students", async (AppDbContext db, CancellationToken ct) =>
-            Results.Ok(await db.Database.SqlQueryRaw<TeacherStudentDto>("""
+        routes.MapGet("/api/teacher/students", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var students = await AccessHierarchy.Students(db, user, ct);
+            return Results.Ok(await db.Database.SqlQueryRaw<TeacherStudentDto>("""
                 SELECT u."Id"::text AS "Id", u."DisplayName", u."Login", u."CreatedAt" AS "RegisteredAt",
                        (SELECT count(*)::int FROM "Attempts" a WHERE a."StudentId"=u."Id") AS "AttemptCount",
                        g.id AS "GroupId", g.name AS "GroupName"
                 FROM "Users" u LEFT JOIN study_groups g ON u."StudyGroupId"=g.id
                 WHERE u."Role"='student' ORDER BY g.name NULLS LAST, g.id, u."DisplayName", u."Login"
-                """).ToListAsync(ct))).RequireAuthorization("Teacher").WithSummary("Список студентов").Produces<TeacherStudentDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
+                """).ToListAsync(ct).ContinueWith(t => t.Result.Where(s => Guid.TryParse(s.Id, out var id) && students.Contains(id)).ToList(), ct));
+        }).RequireAuthorization("Supervisor");
 
-        routes.MapDelete("/api/teacher/students/{studentId}", async (string studentId, AppDbContext db, CancellationToken ct) =>
+        routes.MapDelete("/api/teacher/students/{studentId}", async (string studentId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             if (!Guid.TryParse(studentId, out var id)) return Results.BadRequest(new { code = "invalid_request", message = "Некорректный идентификатор студента" });
+            if (!(await AccessHierarchy.Students(db, user, ct)).Contains(id)) return Results.NotFound();
             var student = await db.Users.SingleOrDefaultAsync(x => x.Id == id && x.Role == "student", ct);
             if (student is null) return Results.NotFound(new { code = "not_found", message = "Студент не найден" });
 
@@ -89,6 +102,6 @@ internal static class TeacherEndpoints
             await db.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Results.Ok(new { message = "Аккаунт и его попытки удалены", deletedAttempts });
-        }).RequireAuthorization("Teacher").WithSummary("Удаление студента").Produces<DeletedStudentInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
+        }).RequireAuthorization("Supervisor").WithSummary("Удаление студента").Produces<DeletedStudentInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
     }
 }

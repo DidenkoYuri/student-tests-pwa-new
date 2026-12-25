@@ -2,6 +2,7 @@ import TeacherGuidePage from './TeacherGuidePage';
 import { TeacherAssignments, StudentAssignments } from './AssignmentsPage';
 import InvitationsPage from './InvitationsPage';
 import GradeScalePage, { gradeFor } from './GradeScalePage';
+import AccessHeadsPage from './AccessHeadsPage';
 import AnswerVisibilityPage from './AnswerVisibilityPage';
 import { memoryScore } from './memoryGrade';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -32,7 +33,7 @@ const TEST_DURATION_SECONDS = 20 * 60;
 
 function accountHome(role) {
   if (role === 'developer') return 'androidRelease';
-  return role === 'teacher' ? 'teacher' : 'home';
+  return ['teacher','faculty_head','group_head'].includes(role) ? 'teacher' : 'home';
 }
 
 function App() {
@@ -149,7 +150,7 @@ function App() {
     }).catch(() => {});
   }, [page, user]);
   useEffect(() => {
-    if (user?.role !== 'teacher') { setReviewQueue([]); return; }
+    if (!['teacher','faculty_head','group_head'].includes(user?.role)) { setReviewQueue([]); return; }
     let active = true;
     const load = () => api.teacherReviewQueue().then(items => { if (active) setReviewQueue(items); }).catch(() => {});
     load();
@@ -174,7 +175,7 @@ function App() {
     } finally { setReviewBusy(''); }
   }
   useEffect(() => {
-    if (page !== 'teacher' || user?.role !== 'teacher') return;
+    if (page !== 'teacher' || !['teacher','faculty_head','group_head'].includes(user?.role)) return;
     api.teacherAttempts().then(setTeacherAttempts).catch(error => setDataMessage(error.message));
     api.teacherStudents().then(setTeacherStudents).catch(error => setDataMessage(error.message));
   }, [page, user]);
@@ -588,12 +589,13 @@ function App() {
       {authChecked && user && <>
       <aside className="desktop-sidebar">
         <span className="desktop-sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
-        {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : user.role === 'teacher' ? <>
+        {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : ['teacher','faculty_head','group_head'].includes(user.role) ? <>
           <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
           <button className={`desktop-sidebar-link ${page === 'teacher' && ['students','groups'].includes(teacherSection) ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
-          <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>
+          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>}
           <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения</span></button>
-          <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>
+          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>}
+          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'accessHeads' ? 'active' : ''}`} onClick={() => setPage('accessHeads')}><Settings size={19}/><span>Уровни доступа</span></button>}
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'history' ? 'active' : ''}`} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button>
@@ -601,7 +603,7 @@ function App() {
         </>}
         <button className={`desktop-sidebar-link ${page === 'mobile' ? 'active' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={19}/><span>Мобильное приложение</span></button>
         {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'guide' ? 'active' : ''}`} onClick={() => setPage('guide')}><CircleHelp size={19}/><span>Инструкция</span></button>}
-        <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Преподаватель', developer: 'Разработчик'})[user.role]}</small></div></div>
+        <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Главный преподаватель', faculty_head: 'Руководитель факультета', group_head: 'Руководитель группы', developer: 'Разработчик'})[user.role]}</small></div></div>
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
       {user.role === 'teacher' && ['adminTests','admin','adminMemory'].includes(page) && <div className="teacher-tests-content"><nav className="teacher-test-nav" aria-label="Разделы тестов">
@@ -624,8 +626,9 @@ function App() {
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
-      {page === 'assignments' && user.role === 'teacher' && <TeacherAssignments topics={topicList}/>}
+      {page === 'assignments' && ['teacher','faculty_head','group_head'].includes(user.role) && <TeacherAssignments topics={topicList}/>}
       {page === 'studentAssignments' && user.role === 'student' && <StudentAssignments onStart={startAssigned}/>}
+      {page === 'accessHeads' && user.role === 'teacher' && <AccessHeadsPage/>}
       {page === 'guide' && user.role === 'teacher' && <TeacherGuidePage/>}
       {page === 'settings' && user.role === 'teacher' && <main className="teacher-page teacher-settings-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
@@ -645,12 +648,12 @@ function App() {
       {page === 'answerVisibility' && user.role === 'teacher' && <AnswerVisibilityPage onBack={() => setPage('settings')}/>}
       {page === 'gradeScale' && user.role === 'teacher' && <GradeScalePage onBack={() => setPage('settings')} onSaved={setGradeScale}/>}
 
-      {page === 'teacher' && user.role === 'teacher' && <main className="teacher-page">
+      {page === 'teacher' && ['teacher','faculty_head','group_head'].includes(user.role) && <main className="teacher-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
         <h1>{teacherSection === 'attempts' ? 'Результаты обучающихся' : selectedTeacherStudent ? selectedTeacherStudent.displayName : 'Обучающиеся'}</h1>
         <p className="history-intro">{teacherSection === 'attempts' ? `Попыток в журнале: ${teacherAttempts.length}` : selectedTeacherStudent ? `Результаты обучающегося · ${studentAttempts.length} попыток` : `Зарегистрировано обучающихся: ${teacherStudents.length}`}</p>
         <div className="teacher-actions">
-          {teacherSection === 'groups' && <button className="secondary-button" onClick={() => setPage('invitations')}>Управление учебными группами</button>}
+          {teacherSection === 'groups' && user.role === 'teacher' && <button className="secondary-button" onClick={() => setPage('invitations')}>Управление учебными группами</button>}
           <button className="secondary-button refresh-button" onClick={refreshTeacher} disabled={teacherRefreshing} aria-busy={teacherRefreshing}>
             <RotateCcw size={17} className={teacherRefreshing ? 'refresh-spin' : ''}/> {teacherRefreshing ? 'Обновление…' : 'Обновить'}
           </button>
@@ -761,10 +764,10 @@ function App() {
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong>{answerVisibility && <><p className="review-explanation">Правильный ответ: {secureReview[index]?.correctAnswer}</p><p className="review-explanation">{secureReview[index]?.explanation}</p></>}</article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
 
       {!['setup','memorize','quiz','recall','memoryResult','result','review'].includes(page) && <nav className="mobile-bottom-nav" aria-label="Основное меню">
-        {(user.role === 'teacher' ? [
+        {(['teacher','faculty_head','group_head'].includes(user.role) ? [
           ['teacher','Результаты',History, teacherSection === 'attempts' && page === 'teacher', () => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }],
           ['students','Обучающиеся',GraduationCap, page === 'teacher' && ['students','groups'].includes(teacherSection), () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
-          ['tests','Тесты',BookOpen, ['adminTests','admin','adminMemory'].includes(page), () => setPage('adminTests')],
+          ...(user.role === 'teacher' ? [['tests','Тесты',BookOpen, ['adminTests','admin','adminMemory'].includes(page), () => setPage('adminTests')]] : []),
           ['more','Ещё',MoreHorizontal, ['assignments','settings','gradeScale','answerVisibility','guide','mobile'].includes(page), () => setTeacherMenuOpen(true)],
         ] : user.role === 'developer' ? [
           ['apk','APK',Upload, page === 'androidRelease', () => setPage('androidRelease')],
@@ -774,7 +777,7 @@ function App() {
           ['profile','Профиль',GraduationCap, page === 'profile', () => setPage('profile')],
         ]).map(([id, label, Icon, active, action]) => <button key={id} ref={id === 'more' ? moreButtonRef : undefined} type="button" aria-haspopup={id === 'more' ? 'dialog' : undefined} aria-expanded={id === 'more' ? teacherMenuOpen : undefined} className={active ? 'active' : ''} aria-current={active && id !== 'more' ? 'page' : undefined} onClick={action}><span className="mobile-nav-icon"><Icon size={20}/></span><span>{label}</span></button>)}
       </nav>}
-      {user.role === 'teacher' && teacherMenuOpen && <div className="teacher-menu-overlay" onClick={() => setTeacherMenuOpen(false)}>
+      {['teacher','faculty_head','group_head'].includes(user.role) && teacherMenuOpen && <div className="teacher-menu-overlay" onClick={() => setTeacherMenuOpen(false)}>
         <section className="teacher-menu-sheet" role="dialog" aria-modal="true" aria-labelledby="teacher-menu-title"
           onClick={event => event.stopPropagation()}
           onTouchStart={event => { menuTouchStart.current = event.touches[0].clientY; }}
@@ -782,8 +785,9 @@ function App() {
           <div className="teacher-menu-handle"/>
           <div className="teacher-menu-heading"><h2 id="teacher-menu-title">Ещё</h2><button type="button" autoFocus aria-label="Закрыть меню" onClick={() => { setTeacherMenuOpen(false); moreButtonRef.current?.focus(); }}><X size={20}/></button></div>
           <div className="teacher-menu-items">{[
-            ['assignments','Назначения',Target], ['settings','Настройки',Settings],
-            ['guide','Инструкция',CircleHelp], ['mobile','Мобильное приложение',Smartphone],
+            ['assignments','Назначения',Target], ...(user.role === 'teacher' ? [
+            ['accessHeads','Уровни доступа',Settings], ['settings','Настройки',Settings],
+            ['guide','Инструкция',CircleHelp]] : []), ['mobile','Мобильное приложение',Smartphone],
           ].map(([target, label, Icon]) => <button key={target} type="button" className={page === target || (target === 'settings' && ['gradeScale','answerVisibility'].includes(page)) ? 'active' : ''}
             onClick={() => { setPage(target); setTeacherMenuOpen(false); }}><span><Icon size={20}/></span>{label}<ChevronRight size={17}/></button>)}</div>
         </section>
