@@ -283,7 +283,7 @@ function App() {
       };
     });
     const payload = {
-      clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId,
+      includesMemory: Boolean(memoryChallenge), clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId,
       totalQuestions: sessionQuestions.length, correctAnswers: details.filter(a => a.isCorrect).length,
       feedbackMode: session.mode, memoryFacesCorrect: null, memoryPlatesCorrect: null, answers: details
     };
@@ -312,9 +312,10 @@ function App() {
   }, [user?.id, session, page, answers, current, typed, selected, memoryChallenge, recallFaces, recallPlates]);
 
   useEffect(() => {
-    if (user?.role === 'student' && ['home','setup'].includes(page))
+    if (user?.role === 'student' && user.groupName && ['home','setup'].includes(page))
       api.memorySettings().then(value => setMemoryEnabledForStudent(value.enabled)).catch(() => setMemoryEnabledForStudent(false));
-  }, [user?.id, page]);
+    else setMemoryEnabledForStudent(false);
+  }, [user?.id, user?.groupName, page]);
   async function startMemoryOnly(mode = 'memory') {
     try {
       if (!(await api.memorySettings()).enabled) { setDataMessage('Тест «Память» отключён.'); return; }
@@ -323,7 +324,7 @@ function App() {
       setMemoryOnly(true);
       setMemoryMode(mode);
       setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep(mode === 'memory_plates' ? 'plates' : 'faces');
-      setSession({ clientAttemptId: crypto.randomUUID(), mode: 'end' });
+      setSession({ clientAttemptId: crypto.randomUUID(), startedAt: new Date().toISOString(), mode: 'end' });
       setPage('memorize');
     } catch { setDataMessage('Не удалось начать тест «Память».'); }
   }
@@ -338,7 +339,7 @@ function App() {
       } catch (error) { window.alert(error.message); }
       return;
     }
-    const payload = { clientAttemptId: session.clientAttemptId, attemptType: memoryMode === 'memory' ? 'memory' : memoryMode, topicId: null,
+    const payload = { startedAt: session.startedAt, clientAttemptId: session.clientAttemptId, attemptType: memoryMode === 'memory' ? 'memory' : memoryMode, topicId: null,
       totalQuestions: memoryMode === 'memory' ? 10 : 5, correctAnswers: (facesCorrect ?? 0) + (platesCorrect ?? 0), feedbackMode: 'end',
       memoryFacesCorrect: facesCorrect, memoryPlatesCorrect: platesCorrect, answers: [] };
     const key = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
@@ -543,7 +544,7 @@ function App() {
       isCorrect: entry.correct,
       needsReview: entry.question.type === 'essay' && typeof entry.selected === 'string' && Boolean(entry.selected.trim()),
     }));
-    const payload = { clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: result.correct, feedbackMode: session.mode, memoryFacesCorrect: memory?.facesCorrect ?? null, memoryPlatesCorrect: memory?.platesCorrect ?? null, answers: answerDetails };
+    const payload = { includesMemory: Boolean(memoryChallenge), clientAttemptId: session.clientAttemptId, secureSessionId: session.secureSessionId, topicId: session.topicId, totalQuestions: questions.length, correctAnswers: result.correct, feedbackMode: session.mode, memoryFacesCorrect: memory?.facesCorrect ?? null, memoryPlatesCorrect: memory?.platesCorrect ?? null, answers: answerDetails };
     const pendingKey = 'pending-attempt:' + user.id + ':' + session.clientAttemptId;
     const activeKey = 'active-attempt:' + user.id + ':' + session.clientAttemptId;
     try { localStorage.removeItem(activeKey); } catch { /* Storage may be unavailable. */ }
@@ -595,7 +596,7 @@ function App() {
       </header>
 
       {!authChecked && <main className="auth-page"><span className="brand-mark brand-image"><img src="/practica_brand.svg" alt=""/></span><p>Проверяем вход…</p></main>}
-      {authChecked && !user && page !== 'mobile' && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Код учебной группы<input required value={inviteCode} onChange={e => setInviteCode(e.target.value)} placeholder="Код от преподавателя" autoCapitalize="characters" spellCheck={false}/></label>}<label>{authMode === 'register' ? 'Логин (имя в приложении)' : 'Логин'}<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Введите ваше имя"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
+      {authChecked && !user && page !== 'mobile' && <main className="auth-page"><span className="eyebrow muted">ПЛАТФОРМА ДЛЯ ТЕСТИРОВАНИЯ</span><h1>{authMode === 'login' ? 'Войти в аккаунт' : 'Создать аккаунт'}</h1><p className="auth-intro">Сохраняйте результаты и возвращайтесь к своей истории тестов.</p><form className="auth-form" onSubmit={submitAuth}>{authMode === 'register' && <label>Код учебной группы (необязательно)<input value={inviteCode} onChange={e => setInviteCode(e.target.value)} placeholder="Код от преподавателя" autoCapitalize="characters" spellCheck={false}/></label>}<label>{authMode === 'register' ? 'Логин (имя в приложении)' : 'Логин'}<input type="text" autoComplete="username" value={authLogin} onChange={event => setAuthLogin(event.target.value)} required minLength={3} maxLength={80} placeholder="Введите ваше имя"/></label><label>Пароль<input type="password" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} value={authPassword} onChange={event => setAuthPassword(event.target.value)} required minLength={authMode === 'register' ? passwordMinLength : undefined} maxLength={128} placeholder={authMode === 'register' ? `Не короче ${passwordMinLength} символов` : 'Введите пароль'}/></label>{authMessage && <p className="auth-message" role="alert">{authMessage}</p>}<button className="primary-button" disabled={authBusy}>{authBusy ? 'Подождите…' : authMode === 'login' ? 'Войти' : 'Зарегистрироваться'} <ArrowRight size={18}/></button></form><button className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthMessage(''); }}>{authMode === 'login' ? 'Новый обучающийся? Создать аккаунт' : 'Уже есть аккаунт? Войти'}</button><p className="auth-teacher-note">Преподаватели входят по выданным им учетным данным.</p></main>}
 
       {authChecked && user && <>
       <aside className="desktop-sidebar">
@@ -625,11 +626,12 @@ function App() {
       {page === 'adminMemory' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && <AdminTestsPage/>}
       </div>}
-      {page === 'home' && user?.role === 'student' && <button className="secondary-button assigned-link" onClick={() => setPage('studentAssignments')}>Назначенные тесты <ChevronRight size={17}/></button>}
+      {page === 'home' && user?.role === 'student' && user.groupName && <button className="secondary-button assigned-link" onClick={() => setPage('studentAssignments')}>Назначенные тесты <ChevronRight size={17}/></button>}
       {page === 'home' && <main className="home-page">
         <div className="profile-breadcrumb student-breadcrumb"><span>Тесты</span><span>Личный кабинет</span></div>
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
+        {!user.groupName && user.role === 'student' && <p>Вы вошли без учебной группы. Для доступа к тестам получите код группы у преподавателя.</p>}
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
         {memoryEnabledForStudent && <div className="standalone-memory">{[['memory','Лица и номера'],['memory_faces','Только лица'],['memory_plates','Только номера']].map(([mode,label]) => <button key={mode} className="secondary-button" onClick={() => startMemoryOnly(mode)}><Sparkles size={18}/> Память · {label}</button>)}</div>}
         <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>

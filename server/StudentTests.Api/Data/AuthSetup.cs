@@ -48,6 +48,11 @@ public static class AuthSetup
             CREATE UNIQUE INDEX IF NOT EXISTS "IX_Attempts_StudentId_ClientAttemptId"
             ON "Attempts" ("StudentId", "ClientAttemptId");
             """);
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "Attempts" ADD COLUMN IF NOT EXISTS "AttemptType" text NULL;
+            ALTER TABLE "Attempts" ADD COLUMN IF NOT EXISTS "IncludesMemory" boolean NULL;
+            ALTER TABLE "Attempts" ADD COLUMN IF NOT EXISTS "StartedAt" timestamptz NULL;
+            """);
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryFacesCorrect\" integer NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"MemoryPlatesCorrect\" integer NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Attempts\" ADD COLUMN IF NOT EXISTS \"AnswerDetails\" jsonb NOT NULL DEFAULT '[]'::jsonb");

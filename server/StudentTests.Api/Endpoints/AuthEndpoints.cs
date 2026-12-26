@@ -108,12 +108,14 @@ internal static class AuthEndpoints
         var minimumPasswordLength = 4;
         if (login.Length is < 3 or > 80 || !Regex.IsMatch(login, @"^[\p{L}\p{N}._@+ -]+$") || string.IsNullOrEmpty(request.Password) || request.Password.Length < minimumPasswordLength || request.Password.Length > 128)
             return Results.BadRequest(new { code = "invalid_request", message = $"Проверьте логин (3–80 символов, буквы, цифры, пробелы или . _ @ + -); пароль должен содержать не менее {minimumPasswordLength} символов" });
-        if (string.IsNullOrWhiteSpace(request.InviteCode))
-            return Results.BadRequest(new ApiError("invite_required", "Введите код приглашения от преподавателя."));
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
-        var groupId = request.InviteCode.Trim().Length <= 64 ? await Invitations.Resolve(db, request.InviteCode, ct) : null;
-        if (groupId == null)
-            return Results.BadRequest(new ApiError("invalid_invite", "Код группы неверен или отключён."));
+        Guid? groupId = null;
+        if (!string.IsNullOrWhiteSpace(request.InviteCode))
+        {
+            groupId = request.InviteCode.Trim().Length <= 64 ? await Invitations.Resolve(db, request.InviteCode, ct) : null;
+            if (groupId == null)
+                return Results.BadRequest(new ApiError("invalid_invite", "Код группы неверен или отключён."));
+        }
         if (await db.Users.AnyAsync(x => x.Login == login || x.Email == login, ct)) return Results.Conflict(new { code = "conflict", message = "Такой логин уже занят" });
         var user = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, DisplayName = displayName, StudyGroupId = groupId, Role = "student", CreatedAt = DateTimeOffset.UtcNow };
         user.PasswordHash = new PasswordHasher<AppUser>().HashPassword(user, request.Password);

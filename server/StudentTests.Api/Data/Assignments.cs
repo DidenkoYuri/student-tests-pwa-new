@@ -27,6 +27,7 @@ public static class Assignments
           student_id uuid NOT NULL REFERENCES "Users"("Id") ON DELETE CASCADE,
           deadline timestamptz NOT NULL, finished boolean NOT NULL DEFAULT false
         );
+        ALTER TABLE memory_assignment_runs ADD COLUMN IF NOT EXISTS started_at timestamptz NULL;
         ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS include_memory boolean NOT NULL DEFAULT true;
         CREATE TABLE IF NOT EXISTS assignment_sessions (
           id uuid PRIMARY KEY REFERENCES secure_quiz_sessions(id) ON DELETE CASCADE,
@@ -169,7 +170,7 @@ public static class Assignments
                 var run = Guid.NewGuid();
                 var memoryDeadline = now.AddMinutes(a.Minutes);
                 if (a.EndsAt.HasValue && a.EndsAt < memoryDeadline) memoryDeadline = a.EndsAt.Value;
-                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO memory_assignment_runs(id,assignment_id,student_id,deadline) VALUES ({run},{id},{user},{memoryDeadline})", ct);
+                await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO memory_assignment_runs(id,assignment_id,student_id,deadline,started_at) VALUES ({run},{id},{user},{memoryDeadline},{now})", ct);
                 await tx.CommitAsync(ct);
                 return Results.Ok(new { memory = true, mode = a.Mode, runId = run, deadline = memoryDeadline });
             }
@@ -211,13 +212,18 @@ public static class Assignments
                 UPDATE memory_assignment_runs SET finished=true WHERE id={run} AND student_id={user} AND NOT finished AND deadline > now()
                 """, ct);
             if (changed == 0) return Results.Conflict(new { message = "Попытка завершена или время истекло." });
-            var attempt = new Attempt { StudentId = user, ClientAttemptId = run, TotalQuestions = mode == "memory" ? 10 : 5,
+            var started = await db.Database.SqlQuery<DateTimeOffset>($"""
+                SELECT COALESCE(r.started_at, deadline - (a.minutes * interval '1 minute')) AS "Value"
+                FROM memory_assignment_runs r JOIN test_assignments a ON a.id=r.assignment_id
+                WHERE r.id={run} AND r.student_id={user}
+                """).SingleAsync(ct);
+            var attempt = new Attempt { StudentId = user, AttemptType = mode, IncludesMemory = true, StartedAt = started, ClientAttemptId = run, TotalQuestions = mode == "memory" ? 10 : 5,
                 CorrectAnswers = (result.FacesCorrect ?? 0) + (result.PlatesCorrect ?? 0), FeedbackMode = "end",
                 CompletedAt = DateTimeOffset.UtcNow, MemoryFacesCorrect = result.FacesCorrect, MemoryPlatesCorrect = result.PlatesCorrect };
             db.Attempts.Add(attempt);
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
-            return Results.Ok(AttemptsEndpoints.ToAttemptDto(attempt));
+            return Results.Ok(AttemptsEndpoints.ToAttemptDto(attempt, await AttemptScoring.Scale(db, ct)));
         });
         student.MapPut("/sessions/{id:guid}/checkpoint", async (Guid id, CheckpointRequest request, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {

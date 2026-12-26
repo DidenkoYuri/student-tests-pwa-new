@@ -27,6 +27,7 @@ public static class SecureQuiz
             if (!http.User.IsInRole("student")) return Results.Forbid();
             if (request.Count is <= 0) return Results.BadRequest();
             var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (!await StudentAccess.HasGroup(db, student, ct)) return Results.Forbid();
             if (!await db.Topics.AnyAsync(t => t.Id == topicId && t.IsActive, ct)) return Results.NotFound();
             var id = await CreateAssigned(db, topicId, student, request.Count, ct);
             if (id is null) return Results.BadRequest();
@@ -114,6 +115,14 @@ public static class SecureQuiz
     private sealed record SecureQuestion(string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers,
         string[] AcceptedTextAnswers, string Explanation, string? ImageUrl, int[] Order);
     internal sealed record Detail(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect, bool NeedsReview, string Explanation);
+
+    internal static async Task<DateTimeOffset?> StartedAt(AppDbContext db, Guid id, Guid student, CancellationToken ct)
+    {
+        var rows = await db.Database.SqlQuery<DateTimeOffset>($"""
+            SELECT created_at AS "Value" FROM secure_quiz_sessions WHERE id={id} AND student_id={student}
+            """).ToListAsync(ct);
+        return rows.Count == 0 ? null : rows[0];
+    }
 
     internal static async Task<List<Detail>?> ReadCompleted(AppDbContext db, Guid id, Guid student, CancellationToken ct)
     {

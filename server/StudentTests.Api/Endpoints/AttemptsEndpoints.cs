@@ -23,6 +23,7 @@ internal static class AttemptsEndpoints
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            if (!await StudentAccess.HasGroup(db, studentId, ct)) return Results.Forbid();
             var facesOnly = request.AttemptType is "memory" or "memory_faces" or "memory_plates";
             if (request.ClientAttemptId is null || request.ClientAttemptId == Guid.Empty)
                 return Results.BadRequest(new { code = "client_attempt_id_required", message = "Укажите clientAttemptId для сохранения попытки." });
@@ -40,6 +41,7 @@ internal static class AttemptsEndpoints
                 (!facesOnly && (string.IsNullOrWhiteSpace(request.TopicId) || request.MemoryFacesCorrect > 5 || request.MemoryPlatesCorrect > 5)))
                 return Results.BadRequest(new { code = "invalid_attempt", message = "Проверьте вид попытки, режим и баллы" });
 
+            var scale = await AttemptScoring.Scale(db, ct);
             var payloadHash = request.ClientAttemptId.HasValue
                 ? Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(request))) : null;
             async Task<IResult?> Replay()
@@ -48,7 +50,7 @@ internal static class AttemptsEndpoints
                 var existing = await db.Attempts.AsNoTracking().SingleOrDefaultAsync(x =>
                     x.StudentId == studentId && x.ClientAttemptId == request.ClientAttemptId, ct);
                 if (existing == null) return null;
-                return existing.PayloadHash == payloadHash ? Results.Ok(ToAttemptDto(existing)) :
+                return existing.PayloadHash == payloadHash ? Results.Ok(ToAttemptDto(existing, scale)) :
                     Results.Conflict(new { code = "attempt_conflict", message = "Этот идентификатор уже использован для другого результата" });
             }
             async Task<IResult> CompleteReplay(IResult result)
@@ -71,6 +73,11 @@ internal static class AttemptsEndpoints
             var attempt = new Attempt
             {
                 TopicId = request.TopicId,
+                AttemptType = request.AttemptType,
+                IncludesMemory = facesOnly || request.MemoryFacesCorrect.HasValue || request.MemoryPlatesCorrect.HasValue || request.IncludesMemory == true,
+                StartedAt = !facesOnly && request.SecureSessionId.HasValue
+                    ? await SecureQuiz.StartedAt(db, request.SecureSessionId.Value, studentId, ct)
+                    : request.StartedAt is { } start && start <= DateTimeOffset.UtcNow && start >= DateTimeOffset.UtcNow.AddDays(-1) ? start : null,
                 TotalQuestions = request.TotalQuestions,
                 CorrectAnswers = secureDetails?.Count(d => d.IsCorrect) ?? request.CorrectAnswers,
                 FeedbackMode = request.FeedbackMode,
@@ -93,19 +100,68 @@ internal static class AttemptsEndpoints
             }
             if (request.SecureSessionId.HasValue)
                 await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE assignment_sessions SET finished=true WHERE id={request.SecureSessionId.Value} AND student_id={studentId}", ct);
-            return Results.Created((string?)null, ToAttemptDto(attempt));
+            return Results.Created((string?)null, ToAttemptDto(attempt, scale));
         }).RequireAuthorization().Produces<AttemptDto>(201).Produces<AttemptDto>(200).WithSummary("Сохранение попытки").Produces<AttemptDto>(201).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(409).Produces<ApiError>(500);
 
         routes.MapGet("/api/attempts", async (AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            return Results.Ok(await db.Attempts.AsNoTracking().Where(x => x.StudentId == studentId).OrderByDescending(x => x.CompletedAt).Take(100)
-                .Select(x => new AttemptDto(x.Id, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.ClientAttemptId, x.TopicId == null ? "memory_faces" : "topic"))
-                .ToListAsync(ct));
+            var scale = await AttemptScoring.Scale(db, ct);
+            var allowed = await AttemptScoring.CanViewAnswers(db, studentId, ct);
+            var attempts = await db.Attempts.AsNoTracking().Where(x => x.StudentId == studentId)
+                .OrderByDescending(x => x.CompletedAt).Take(100).ToListAsync(ct);
+            return Results.Ok(attempts.Select(a => ToAttemptDto(a, scale, allowed)));
         }).RequireAuthorization().WithSummary("Последние 100 попыток студента").Produces<AttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
     }
 
-    internal static AttemptDto ToAttemptDto(Attempt a) => new(a.Id, a.TopicId, a.TotalQuestions, a.CorrectAnswers, a.FeedbackMode, a.CompletedAt, a.MemoryFacesCorrect, a.MemoryPlatesCorrect, a.ClientAttemptId, a.TopicId == null ? "memory_faces" : "topic");
+    internal static AttemptDto ToAttemptDto(Attempt a, GradeScaleValues? scale = null, bool showAnswers = false)
+    {
+        scale ??= new GradeScaleValues(50, 70, 90);
+        var type = a.AttemptType ?? (a.TopicId != null ? "topic" :
+            a.MemoryFacesCorrect.HasValue && a.MemoryPlatesCorrect.HasValue ? "memory" :
+            a.MemoryPlatesCorrect.HasValue ? "memory_plates" : "memory_faces");
+        var memory = a.IncludesMemory ?? (type != "topic" || a.MemoryFacesCorrect.HasValue || a.MemoryPlatesCorrect.HasValue);
+        var percent = AttemptScoring.Percent(a.CorrectAnswers, a.TotalQuestions);
+        int? memoryPercent = memory && (a.MemoryFacesCorrect.HasValue || a.MemoryPlatesCorrect.HasValue)
+            ? AttemptScoring.Percent((a.MemoryFacesCorrect ?? 0) + (a.MemoryPlatesCorrect ?? 0),
+                (a.MemoryFacesCorrect.HasValue ? 5 : 0) + (a.MemoryPlatesCorrect.HasValue ? 5 : 0)) : null;
+        using var doc = JsonDocument.Parse(a.AnswerDetails);
+        JsonElement? details = doc.RootElement.Clone();
+        if (!showAnswers && details.Value.ValueKind == JsonValueKind.Array)
+        {
+            var safe = details.Value.EnumerateArray().Select(e => {
+                if (e.ValueKind != JsonValueKind.Object) return e.Clone();
+                var fields = e.EnumerateObject().Where(p => p.Name is "question" or "yourAnswer" or "isCorrect" or "needsReview");
+                return JsonSerializer.SerializeToElement(fields.ToDictionary(p => p.Name, p => p.Value.Clone()));
+            }).ToArray();
+            details = JsonSerializer.SerializeToElement(safe);
+        }
+        return new(a.Id, a.TopicId, a.TotalQuestions, a.CorrectAnswers, a.FeedbackMode, a.CompletedAt,
+            a.MemoryFacesCorrect, a.MemoryPlatesCorrect, a.ClientAttemptId, type, memory, a.StartedAt,
+            a.StartedAt.HasValue ? Math.Max(0, (a.CompletedAt - a.StartedAt.Value).TotalSeconds) : null,
+            percent, AttemptScoring.Grade(percent, scale), memoryPercent,
+            memoryPercent.HasValue ? AttemptScoring.Grade(memoryPercent.Value, scale) : null, details);
+    }
+}
 
+internal static class AttemptScoring
+{
+    internal static int Percent(int correct, int total) => total <= 0 ? 0 : (int)Math.Round(100.0 * correct / total, MidpointRounding.AwayFromZero);
+    internal static int Grade(int percent, GradeScaleValues s) => percent >= s.Grade5 ? 5 : percent >= s.Grade4 ? 4 : percent >= s.Grade3 ? 3 : 2;
+    internal static Task<GradeScaleValues> Scale(AppDbContext db, CancellationToken ct) =>
+        db.Database.SqlQueryRaw<GradeScaleValues>("SELECT grade3 AS \"Grade3\", grade4 AS \"Grade4\", grade5 AS \"Grade5\" FROM grade_scale WHERE id=1").SingleAsync(ct);
+    internal static Task<bool> CanViewAnswers(AppDbContext db, Guid id, CancellationToken ct) =>
+        db.Database.SqlQuery<bool>($"""
+            SELECT COALESCE((SELECT allowed FROM student_answer_visibility WHERE student_id={id}),
+                (SELECT allowed FROM answer_visibility WHERE id=1)) AS "Value"
+            """).SingleAsync(ct);
+}
+
+internal static class StudentAccess
+{
+    internal static Task<bool> HasGroup(AppDbContext db, Guid id, CancellationToken ct) =>
+        db.Users.AnyAsync(u => u.Id == id && u.StudyGroupId != null, ct);
+    internal static async Task<bool> CanReadCatalog(HttpContext http, AppDbContext db, CancellationToken ct) =>
+        !http.User.IsInRole("student") || (Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) && await HasGroup(db, id, ct));
 }

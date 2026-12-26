@@ -19,8 +19,9 @@ internal static class MemoryEndpoints
     public static void Map(WebApplication app)
     {
         var routes = app.MapGroup("").WithTags("Память");
-        routes.MapGet("/api/memory-items", async (IWebHostEnvironment env, CancellationToken ct) =>
+        routes.MapGet("/api/memory-items", async (IWebHostEnvironment env, AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
+            if (!await StudentAccess.CanReadCatalog(http, db, ct)) return Results.Forbid();
             var file = Path.Combine(env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", "memory-pool.json");
             if (!File.Exists(file)) return Results.Ok(new MemoryPool());
             return Results.Text(await File.ReadAllTextAsync(file, ct), "application/json");

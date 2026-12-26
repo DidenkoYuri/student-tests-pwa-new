@@ -32,6 +32,9 @@ public sealed class Attempt
     public string? TopicId { get; set; }
     public Guid? ClientAttemptId { get; set; }
     public string? PayloadHash { get; set; }
+    public string? AttemptType { get; set; }
+    public bool? IncludesMemory { get; set; }
+    public DateTimeOffset? StartedAt { get; set; }
     public Topic? Topic { get; set; }
     public int TotalQuestions { get; set; }
     public int CorrectAnswers { get; set; }

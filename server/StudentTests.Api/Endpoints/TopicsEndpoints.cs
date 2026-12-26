@@ -20,10 +20,12 @@ internal static class TopicsEndpoints
     public static void Map(WebApplication app)
     {
         var routes = app.MapGroup("").WithTags("Тесты");
-        routes.MapGet("/api/topics", async (AppDbContext db, CancellationToken ct) =>
-            Results.Ok(await db.Topics.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder)
-                .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count))
-                .ToListAsync(ct))).RequireAuthorization().WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
+        routes.MapGet("/api/topics", async (AppDbContext db, HttpContext http, CancellationToken ct) =>
+        {
+            if (!await StudentAccess.CanReadCatalog(http, db, ct)) return Results.Ok(Array.Empty<TopicDto>());
+            return Results.Ok(await db.Topics.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder)
+                .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count)).ToListAsync(ct));
+        }).RequireAuthorization().WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
 
         routes.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
         {
