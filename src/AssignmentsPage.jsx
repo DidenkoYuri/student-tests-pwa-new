@@ -6,12 +6,14 @@ const modes = { memory: 'Память', normative: 'Нормативный', ful
 const memoryModes = { memory: 'Лица и номера', memory_faces: 'Только лица', memory_plates: 'Только номера' };
 const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryModes[mode] : modes[mode];
 export function TeacherAssignments({ topics }) {
+  const [students, setStudents] = useState([]);
+  const [recipient, setRecipient] = useState('group');
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
   const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
   const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
   async function load() {
-    try { const [g, a] = await Promise.all([api.invitations(), api.teacherAssignments()]); setGroups(g); setItems(a); }
+    try { const [g, a, s] = await Promise.all([api.invitations(), api.teacherAssignments(), api.teacherStudents().catch(() => [])]); setGroups(g); setItems(a); setStudents(s.filter(x => !x.groupId)); }
     catch (e) { setMessage(e.message); }
   }
   useEffect(() => { load(); }, []);
@@ -27,10 +29,10 @@ export function TeacherAssignments({ topics }) {
   async function save(e) {
     e.preventDefault();
     try {
-      await api.createAssignment({ ...form, topicId: form.kind === 'memory' ? '__memory__' : form.topicId, mode: form.kind === 'memory' ? form.memoryMode : form.mode, count: form.kind === 'memory' || form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
+      await api.createAssignment({ ...form, groupId: recipient === 'group' ? form.groupId : null, studentId: recipient === 'student' ? form.studentId : null, topicId: form.kind === 'memory' ? '__memory__' : form.topicId, mode: form.kind === 'memory' ? form.memoryMode : form.mode, count: form.kind === 'memory' || form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
         maxAttempts: Number(form.maxAttempts), startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
         endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null });
-      setMessage('Тест назначен группе.'); await load();
+      setMessage('Тест назначен.'); await load();
     } catch (e) { setMessage(e.message); }
   }
   async function pause(id) {
@@ -52,7 +54,9 @@ export function TeacherAssignments({ topics }) {
           <label>Вид теста<select value={form.kind} onChange={e => update('kind', e.target.value)}><option value="topic">Общий тест</option><option value="memory">Память</option></select></label>
           {form.kind === 'memory' && <label>Режим памяти<select value={form.memoryMode} onChange={e => update('memoryMode', e.target.value)}>{Object.entries(memoryModes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
           {form.kind === 'topic' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
-          <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>
+          <label>Получатель<select value={recipient} onChange={e => setRecipient(e.target.value)}><option value="group">Группа</option><option value="student">Студент без группы</option></select></label>
+          {recipient === 'group' ? <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label> :
+            <label>Студент<select required value={form.studentId || ''} onChange={e => update('studentId', e.target.value)}><option value="">Выберите студента</option>{students.map(s => <option key={s.id} value={s.id}>{s.displayName} · {s.login}</option>)}</select></label>}
         </div>
       </section>
       <section className="assignment-section">

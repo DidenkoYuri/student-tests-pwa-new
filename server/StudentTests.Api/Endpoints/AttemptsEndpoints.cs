@@ -23,7 +23,13 @@ internal static class AttemptsEndpoints
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            if (!await StudentAccess.HasGroup(db, studentId, ct)) return Results.Forbid();
+            if (!await StudentAccess.HasGroup(db, studentId, ct))
+            {
+                if (!request.SecureSessionId.HasValue || !await db.Database.SqlQuery<bool>($"""
+                    SELECT EXISTS(SELECT 1 FROM assignment_sessions s JOIN test_assignments a ON a.id=s.assignment_id
+                        WHERE s.id={request.SecureSessionId.Value} AND s.student_id={studentId} AND a.student_id={studentId}) AS "Value"
+                    """).SingleAsync(ct)) return Results.Forbid();
+            }
             var facesOnly = request.AttemptType is "memory" or "memory_faces" or "memory_plates";
             if (request.ClientAttemptId is null || request.ClientAttemptId == Guid.Empty)
                 return Results.BadRequest(new { code = "client_attempt_id_required", message = "Укажите clientAttemptId для сохранения попытки." });

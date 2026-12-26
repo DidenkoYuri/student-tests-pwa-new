@@ -627,12 +627,12 @@ function App() {
       {page === 'adminMemory' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && <AdminTestsPage/>}
       </div>}
-      {page === 'home' && user?.role === 'student' && user.groupName && <button className="secondary-button assigned-link" onClick={() => setPage('studentAssignments')}>Назначенные тесты <ChevronRight size={17}/></button>}
+      {page === 'home' && user?.role === 'student' && <button className="secondary-button assigned-link" onClick={() => setPage('studentAssignments')}>Назначенные тесты <ChevronRight size={17}/></button>}
       {page === 'home' && <main className="home-page">
         <div className="profile-breadcrumb student-breadcrumb"><span>Тесты</span><span>Личный кабинет</span></div>
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
-        {!user.groupName && user.role === 'student' && <p>Вы вошли без учебной группы. Для доступа к тестам получите код группы у преподавателя.</p>}
+        {!user.groupName && user.role === 'student' && <p>Вы вошли без учебной группы. Индивидуальные задания доступны в разделе «Назначенные тесты».</p>}
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
         {memoryEnabledForStudent && <div className="standalone-memory">{[['memory','Лица и номера'],['memory_faces','Только лица'],['memory_plates','Только номера']].map(([mode,label]) => <button key={mode} className="secondary-button" onClick={() => startMemoryOnly(mode)}><Sparkles size={18}/> Память · {label}</button>)}</div>}
         <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>

@@ -5,8 +5,8 @@ using StudentTests.Api.Models;
 
 namespace StudentTests.Api.Data;
 
-public sealed record AssignmentRequest(string TopicId, Guid GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true);
-public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory);
+public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true, Guid? StudentId = null);
+public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid? GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory, Guid? StudentId);
 public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentId, DateTimeOffset Deadline, string Answers, bool Paused, bool Finished, bool Consumed);
 public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOffset Deadline, string Answers);
 public sealed record MemoryAssignmentResult(int? FacesCorrect, int? PlatesCorrect);
@@ -29,6 +29,13 @@ public static class Assignments
         );
         ALTER TABLE memory_assignment_runs ADD COLUMN IF NOT EXISTS started_at timestamptz NULL;
         ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS include_memory boolean NOT NULL DEFAULT true;
+        ALTER TABLE test_assignments ALTER COLUMN group_id DROP NOT NULL;
+        ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS student_id uuid REFERENCES "Users"("Id") ON DELETE CASCADE;
+        DO $$ BEGIN
+          IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname='assignment_single_target') THEN
+            ALTER TABLE test_assignments ADD CONSTRAINT assignment_single_target CHECK ((group_id IS NULL) <> (student_id IS NULL));
+          END IF;
+        END $$;
         CREATE TABLE IF NOT EXISTS assignment_sessions (
           id uuid PRIMARY KEY REFERENCES secure_quiz_sessions(id) ON DELETE CASCADE,
           assignment_id uuid NOT NULL REFERENCES test_assignments(id) ON DELETE CASCADE,
@@ -46,11 +53,11 @@ public static class Assignments
         {
             var id = User(http);
             return await db.Database.SqlQuery<AssignmentRow>($"""
-                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", g.name AS "GroupName",
+                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", a.student_id AS "StudentId", COALESCE(g.name,u."DisplayName") AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory"
-                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
-                WHERE a.group_id = ANY({await AccessHierarchy.Groups(db, http.User, ct)}) ORDER BY a.id
+                FROM test_assignments a LEFT JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Users" u ON u."Id"=a.student_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
+                WHERE a.group_id = ANY({await AccessHierarchy.Groups(db, http.User, ct)}) OR (a.student_id IS NOT NULL AND {http.User.IsInRole("teacher")}) ORDER BY a.id
                 """).ToListAsync(ct);
         });
         teacher.MapPost("", async (AssignmentRequest r, HttpContext http, AppDbContext db, CancellationToken ct) =>
@@ -60,15 +67,17 @@ public static class Assignments
                 r.MaxAttempts is < 1 or > 100 || (r.Mode is not ("full" or "memory" or "memory_faces" or "memory_plates") && r.Count is not > 0) ||
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
                 return Results.BadRequest(new { message = "Проверьте параметры назначения." });
-            if ((r.Mode is not ("memory" or "memory_faces" or "memory_plates") && !await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct)) ||
-                !(await AccessHierarchy.Groups(db, http.User, ct)).Contains(r.GroupId))
-                return Results.NotFound(new { message = "Тест или группа не найдены." });
+            if (r.GroupId.HasValue == r.StudentId.HasValue ||
+                (r.Mode is not ("memory" or "memory_faces" or "memory_plates") && !await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct)) ||
+                (r.GroupId.HasValue && !(await AccessHierarchy.Groups(db, http.User, ct)).Contains(r.GroupId.Value)) ||
+                (r.StudentId.HasValue && (!http.User.IsInRole("teacher") || !await db.Users.AnyAsync(u => u.Id == r.StudentId && u.Role == "student", ct))))
+                return Results.NotFound(new { message = "Тест или получатель не найдены." });
             var key = Guid.NewGuid();
             int? count = r.Mode is "full" or "memory" or "memory_faces" or "memory_plates" ? null : r.Count;
             var topicId = r.Mode is "memory" or "memory_faces" or "memory_plates" ? "__memory__" : r.TopicId;
             await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO test_assignments(id,teacher_id,topic_id,group_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory)
-                VALUES ({key},{id},{topicId},{r.GroupId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory})
+                INSERT INTO test_assignments(id,teacher_id,topic_id,group_id,student_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory)
+                VALUES ({key},{id},{topicId},{r.GroupId},{r.StudentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory})
                 """, ct);
             return Results.Ok(new { id = key });
         });
@@ -82,14 +91,14 @@ public static class Assignments
                 WHEN s.id IS NOT NULL AND s.deadline < now() THEN 'expired' WHEN s.id IS NOT NULL THEN 'active' END AS "Status",
                 COALESCE(jsonb_array_length(s.answers::jsonb),0) AS "Answered",
                 CASE WHEN a.mode IN ('memory_faces','memory_plates') THEN 5 WHEN a.mode='memory' THEN 10 ELSE COALESCE(jsonb_array_length(q.payload::jsonb),0) END AS "Total", COALESCE(s.deadline,m.deadline) AS "Deadline"
-                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id
-                JOIN "Users" u ON u."StudyGroupId"=g.id AND u."Role"='student'
+                FROM test_assignments a
+                JOIN "Users" u ON (u."StudyGroupId"=a.group_id OR u."Id"=a.student_id) AND u."Role"='student' 
                 LEFT JOIN LATERAL (SELECT * FROM assignment_sessions x WHERE x.assignment_id=a.id AND x.student_id=u."Id"
                   ORDER BY x.deadline DESC LIMIT 1) s ON true
                 LEFT JOIN LATERAL (SELECT * FROM memory_assignment_runs x WHERE x.assignment_id=a.id AND x.student_id=u."Id"
                   ORDER BY x.deadline DESC LIMIT 1) m ON true
                 LEFT JOIN secure_quiz_sessions q ON q.id=s.id
-                WHERE a.id={id} AND a.group_id = ANY({await AccessHierarchy.Groups(db, http.User, ct)}) ORDER BY u."DisplayName"
+                WHERE a.id={id} AND (a.group_id = ANY({await AccessHierarchy.Groups(db, http.User, ct)}) OR (a.student_id IS NOT NULL AND {http.User.IsInRole("teacher")})) ORDER BY u."DisplayName"
                 """).ToListAsync(ct);
             return Results.Ok(rows);
         });
@@ -98,7 +107,7 @@ public static class Assignments
             var groups = await AccessHierarchy.Groups(db, http.User, ct);
             var n = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE assignment_sessions s SET paused=false, deadline=LEAST(COALESCE(a.ends_at,'infinity'::timestamptz), GREATEST(s.deadline,now()) + a.minutes * interval '1 minute')
-                FROM test_assignments a WHERE s.id={id} AND s.assignment_id=a.id AND a.group_id = ANY({groups}) AND NOT s.finished AND (a.ends_at IS NULL OR a.ends_at > now())
+                FROM test_assignments a WHERE s.id={id} AND s.assignment_id=a.id AND (a.group_id = ANY({groups}) OR (a.student_id IS NOT NULL AND {http.User.IsInRole("teacher")})) AND NOT s.finished AND (a.ends_at IS NULL OR a.ends_at > now())
                 """, ct);
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });
@@ -107,7 +116,7 @@ public static class Assignments
             var groups = await AccessHierarchy.Groups(db, http.User, ct);
             var n = await db.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE assignment_sessions s SET paused=true FROM test_assignments a
-                WHERE s.id={id} AND s.assignment_id=a.id AND a.group_id = ANY({groups}) AND NOT s.finished
+                WHERE s.id={id} AND s.assignment_id=a.id AND (a.group_id = ANY({groups}) OR (a.student_id IS NOT NULL AND {http.User.IsInRole("teacher")})) AND NOT s.finished
                 """, ct);
             return n == 0 ? Results.NotFound() : Results.NoContent();
         });
@@ -138,11 +147,11 @@ public static class Assignments
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var id = User(http);
             var rows = await db.Database.SqlQuery<AssignmentRow>($"""
-                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", g.name AS "GroupName",
+                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", a.student_id AS "StudentId", COALESCE(g.name,recipient."DisplayName") AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory"
-                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
-                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE u."Id"={id} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive")
+                FROM test_assignments a LEFT JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Users" recipient ON recipient."Id"=a.student_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
+                JOIN "Users" u ON (u."StudyGroupId"=a.group_id OR u."Id"=a.student_id) WHERE u."Id"={id} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive")
                 """).ToListAsync(ct);
             return Results.Ok(rows);
         });
@@ -152,11 +161,11 @@ public static class Assignments
             var user = User(http);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             var rows = await db.Database.SqlQuery<AssignmentRow>($"""
-                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", g.name AS "GroupName",
+                SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", a.student_id AS "StudentId", COALESCE(g.name,recipient."DisplayName") AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
                 a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory"
-                FROM test_assignments a JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
-                JOIN "Users" u ON u."StudyGroupId"=g.id WHERE a.id={id} AND u."Id"={user} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive") FOR UPDATE OF a
+                FROM test_assignments a LEFT JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Users" recipient ON recipient."Id"=a.student_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
+                JOIN "Users" u ON (u."StudyGroupId"=a.group_id OR u."Id"=a.student_id) WHERE a.id={id} AND u."Id"={user} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive") FOR UPDATE OF a
                 """).ToListAsync(ct);
             if (rows.Count == 0) return Results.NotFound();
             var a = rows[0]; var now = DateTimeOffset.UtcNow;
