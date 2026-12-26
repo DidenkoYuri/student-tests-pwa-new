@@ -24,7 +24,8 @@ export default function StudentGroupEditor({ student, onSaved }) {
     finally { setBusy(false); }
   }
   return <form className="student-group-editor" onSubmit={save}>
-    <label>Учебная группа
+    <div className="student-group-heading"><strong>Учебная группа</strong><span>Выберите группу для доступа к её тестам.</span></div>
+    <label>Группа
       <select value={groupId} onChange={event => setGroupId(event.target.value)} disabled={!ready || busy}>
         <option value="">Без группы</option>
         {groups.map(group => <option key={group.id} value={group.id}>{group.groupName}</option>)}
