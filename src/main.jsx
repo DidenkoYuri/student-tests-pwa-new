@@ -608,7 +608,7 @@ function App() {
           <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>}
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'invitations' ? 'active' : ''}`} onClick={() => setPage('invitations')}><Users size={19}/><span>Учебные группы</span></button>}
-          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'accessHeads' ? 'active' : ''}`} onClick={() => setPage('accessHeads')}><Settings size={19}/><span>Уровни доступа</span></button>}
+          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'accessHeads' ? 'active' : ''}`} onClick={() => setPage('accessHeads')}><Settings size={19}/><span>Руководители</span></button>}
         </> : <>
           <button className={`desktop-sidebar-link ${['home','memorize','quiz','recall','memoryResult','result','review','setup'].includes(page) ? 'active' : ''}`} onClick={() => { setTab('tests'); setPage('home'); }}><Home size={19}/><span>Тесты</span></button>
           <button className={`desktop-sidebar-link ${page === 'history' ? 'active' : ''}`} onClick={() => { setTab('history'); setPage('history'); }}><History size={19}/><span>История</span></button>
@@ -805,7 +805,7 @@ function App() {
           <div className="teacher-menu-heading"><h2 id="teacher-menu-title">Ещё</h2><button type="button" autoFocus aria-label="Закрыть меню" onClick={() => { setTeacherMenuOpen(false); moreButtonRef.current?.focus(); }}><X size={20}/></button></div>
           <div className="teacher-menu-items">{[
             ['assignments','Назначения',Target], ...(user.role === 'teacher' ? [
-            ['invitations','Учебные группы',Users], ['accessHeads','Уровни доступа',Settings], ['settings','Настройки',Settings],
+            ['invitations','Учебные группы',Users], ['accessHeads','Руководители',Settings], ['settings','Настройки',Settings],
             ['guide','Инструкция',CircleHelp]] : []), ['mobile','Мобильное приложение',Smartphone],
           ].map(([target, label, Icon]) => <button key={target} type="button" className={page === target || (target === 'settings' && ['gradeScale','answerVisibility'].includes(page)) ? 'active' : ''}
             onClick={() => { setPage(target); setTeacherMenuOpen(false); }}><span><Icon size={20}/></span>{label}<ChevronRight size={17}/></button>)}</div>

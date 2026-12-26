@@ -35,7 +35,7 @@ export default function AccessHeadsPage() {
       ? (h.groupIds.includes(group) ? [] : [group])
       : h.groupIds.includes(group) ? h.groupIds.filter(g => g !== group) : [...h.groupIds, group] }));
   }
-  return <main className="teacher-page"><h1>Уровни доступа</h1>
+  return <main className="teacher-page"><h1>Руководители</h1>
     <p>Создавайте руководителей и закрепляйте за ними учебные группы.</p>
     <form className="auth-form" onSubmit={create}>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
