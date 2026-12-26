@@ -26,7 +26,7 @@ internal static class TeacherEndpoints
             var showTiming = await db.Users.AnyAsync(u => u.Id == viewerId && u.Role == "teacher", ct);
             return Results.Ok(await db.Attempts.AsNoTracking().Where(x => x.StudentId.HasValue && students.Contains(x.StudentId.Value)).OrderByDescending(x => x.CompletedAt).Take(500)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
-                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
+                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, showTiming ? x.CompletedAt : new DateTimeOffset(x.CompletedAt.Year, x.CompletedAt.Month, 1, 0, 0, 0, TimeSpan.Zero), x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
                     showTiming ? x.StartedAt : null,
                     showTiming && x.StartedAt.HasValue ? (x.CompletedAt - x.StartedAt.Value).TotalSeconds : null))
                 .ToListAsync(ct));
@@ -41,7 +41,7 @@ internal static class TeacherEndpoints
                 .Where(x => EF.Functions.JsonContains(x.AnswerDetails, "[{\"needsReview\":true}]"))
                 .OrderBy(x => x.CompletedAt)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
-                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
+                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, showTiming ? x.CompletedAt : new DateTimeOffset(x.CompletedAt.Year, x.CompletedAt.Month, 1, 0, 0, 0, TimeSpan.Zero), x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
                     showTiming ? x.StartedAt : null,
                     showTiming && x.StartedAt.HasValue ? (x.CompletedAt - x.StartedAt.Value).TotalSeconds : null))
                 .ToListAsync(ct));
@@ -82,7 +82,7 @@ internal static class TeacherEndpoints
             var attempts = await db.Attempts.AsNoTracking().Where(attempt => attempt.StudentId == id)
                 .OrderByDescending(attempt => attempt.CompletedAt).Take(500)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student!.DisplayName, x.Student!.Login,
-                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
+                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, showTiming ? x.CompletedAt : new DateTimeOffset(x.CompletedAt.Year, x.CompletedAt.Month, 1, 0, 0, 0, TimeSpan.Zero), x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
                     showTiming ? x.StartedAt : null,
                     showTiming && x.StartedAt.HasValue ? (x.CompletedAt - x.StartedAt.Value).TotalSeconds : null))
                 .ToListAsync(ct);
