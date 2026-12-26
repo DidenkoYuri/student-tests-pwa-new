@@ -134,11 +134,11 @@ export default function InvitationsPage({ performanceOnly = false }) {
                   attempts.map(a => {
                     const memory = memoryScore(a);
                     return <div key={a.id}>
-                      {a.topicId && <p>{a.topicTitle || 'Тест'} · {a.correctAnswers}/{a.totalQuestions} · {resultLabel(a.correctAnswers, a.totalQuestions, scale)} · {new Date(a.completedAt).toLocaleDateString('ru-RU')}</p>}
+                      {a.topicId && <p>{a.topicTitle || 'Тест'} · {a.correctAnswers}/{a.totalQuestions} · {resultLabel(a.correctAnswers, a.totalQuestions, scale)} · {new Date(a.completedAt).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</p>}
                       {memory.total > 0 && <p>Память · {resultLabel(memory.correct, memory.total, scale)}
                         {memory.faces != null && ` · лица ${memory.faces}/${memory.faceTotal}`}
                         {memory.plates != null && ` · номера ${memory.plates}/5`}
-                        {!a.topicId && ` · ${new Date(a.completedAt).toLocaleDateString('ru-RU')}`}
+                        {!a.topicId && ` · ${new Date(a.completedAt).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}`}
                       </p>}
                       <button type="button" className="teacher-student-delete" disabled={deletingAttempt !== null} onClick={() => deleteAttempt(a, student)}>Удалить результат</button>
                     </div>;

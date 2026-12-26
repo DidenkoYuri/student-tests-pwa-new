@@ -680,7 +680,7 @@ function App() {
           {reviewQueue.flatMap(item => parseAnswerDetails(item.answerDetails).map((answer, index) => answer.needsReview &&
             <article className="teacher-review-item" key={item.id + ':' + index}>
               <strong>{item.studentName} · {item.topicTitle}</strong>
-              <small>{new Date(item.completedAt).toLocaleString('ru-RU')} · вопрос {index + 1}</small>
+              <small>{new Date(item.completedAt).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })} · вопрос {index + 1}</small>
               <p>{answer.question}</p><div className="teacher-review-answer">{answer.yourAnswer || 'Нет ответа'}</div>
               <div className="teacher-review-actions">
                 <button disabled={!!reviewBusy} onClick={() => reviewQueuedAnswer(item.id, index, true)}>Зачесть</button>
@@ -697,7 +697,7 @@ function App() {
         </div>
         {teacherSection === 'groups' && <InvitationsPage performanceOnly/>}
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
-        {teacherSection === 'attempts' && <TeacherAttemptList onDelete={deleteTeacherAttempt} items={teacherAttempts} gradeScale={gradeScale} fullTiming={user.role === 'teacher'} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
+        {teacherSection === 'attempts' && <TeacherAttemptList onDelete={deleteTeacherAttempt} items={teacherAttempts} gradeScale={gradeScale} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
         {teacherSection === 'students' && !selectedTeacherStudent && teacherStudents.length > 0 && <div className="teacher-bulk-actions">
           <label><input type="checkbox" checked={teacherStudents.every(s => checkedStudents.includes(s.id))} disabled={deletingStudents}
             onChange={e => setCheckedStudents(e.target.checked ? teacherStudents.map(s => s.id) : [])}/> Выбрать всех</label>
@@ -723,7 +723,7 @@ function App() {
             setSelectedTeacherStudent(updated);
             setTeacherStudents(items => items.map(item => item.id === updated.id ? updated : item));
           }}/>}
-          {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList onDelete={deleteTeacherAttempt} items={studentAttempts} gradeScale={gradeScale} fullTiming={user.role === 'teacher'} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
+          {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList onDelete={deleteTeacherAttempt} items={studentAttempts} gradeScale={gradeScale} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
         </section>}
       </main>}
       {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} gradeScale={gradeScale} onLogout={logout} onHistory={() => setPage('history')}/>}
@@ -983,7 +983,7 @@ function MobileDownloads() {
   </main>;
 }
 
-function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText, onDelete, fullTiming }) {
+function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText, onDelete }) {
   const [deleting, setDeleting] = useState(null);
   async function remove(item) {
     if (!window.confirm(`Удалить результат «${item.topicTitle}» обучающегося «${item.studentName}»? Действие необратимо.`)) return;
@@ -1005,8 +1005,7 @@ function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText, onDelete
   return <div className="teacher-attempt-list">{reviewMessage && <p role="status">{reviewMessage}</p>}{items.map(item => {
     const answers = parseAnswerDetails(item.answerDetails);
     return <article className="teacher-attempt-card" key={item.id}>
-      <div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{fullTiming ? new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' }) : new Date(item.completedAt).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</time></div>
-      {fullTiming && item.durationSeconds != null && <small>Время прохождения: {Math.floor(item.durationSeconds / 60)} мин {Math.floor(item.durationSeconds % 60)} с</small>}
+      <div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time dateTime={item.completedAt}>{new Date(item.completedAt).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</time></div>
       <div className="teacher-attempt-score"><b>{item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round((item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length) / item.totalQuestions * 100) : 0}%</strong></div>
       {gradeScale && item.topicId && item.totalQuestions > 0 && !answers.some(answer => answer.needsReview) && <div className="teacher-memory-score">Оценка: {gradeFor(item.correctAnswers * 100 / item.totalQuestions, gradeScale)}</div>}
       {(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && (() => {
