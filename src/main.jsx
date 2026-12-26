@@ -1006,6 +1006,7 @@ function TeacherAttemptList({ items, gradeScale, emptyTitle, emptyText, onDelete
     const answers = parseAnswerDetails(item.answerDetails);
     return <article className="teacher-attempt-card" key={item.id}>
       <div className="teacher-attempt-head"><div><strong>{item.studentName}</strong><span>{item.studentLogin || 'Старая попытка без профиля'}</span></div><time>{new Date(item.completedAt).toLocaleString('ru-RU', { dateStyle: 'medium', timeStyle: 'short' })}</time></div>
+      {item.durationSeconds != null && <small>Время прохождения: {Math.floor(item.durationSeconds / 60)} мин {Math.floor(item.durationSeconds % 60)} с</small>}
       <div className="teacher-attempt-score"><b>{item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length}<small> / {item.totalQuestions}</small></b><span>{item.topicTitle}</span><strong>{item.totalQuestions ? Math.round((item.correctAnswers + answers.filter((answer, index) => answer.needsReview && reviewed[`${item.id}:${index}`] === true).length) / item.totalQuestions * 100) : 0}%</strong></div>
       {gradeScale && item.topicId && item.totalQuestions > 0 && !answers.some(answer => answer.needsReview) && <div className="teacher-memory-score">Оценка: {gradeFor(item.correctAnswers * 100 / item.totalQuestions, gradeScale)}</div>}
       {(item.memoryFacesCorrect != null || item.memoryPlatesCorrect != null) && (() => {

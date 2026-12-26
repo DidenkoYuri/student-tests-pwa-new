@@ -14,7 +14,7 @@ record LoginRequest(string Login, string Password);
 record MobileRefreshRequest(string RefreshToken);
 record MemoryPlateRequest(string Value);
 record UserDto(string Id, string DisplayName, string Login, string Role, string? GroupName = null);
-record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails);
+record TeacherAttemptDto(int Id, string StudentName, string StudentLogin, string TopicTitle, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, string AnswerDetails, DateTimeOffset? StartedAt = null, double? DurationSeconds = null);
 record TeacherStudentDto(string Id, string DisplayName, string Login, DateTimeOffset RegisteredAt, int AttemptCount, Guid? GroupId, string? GroupName);
 record ImportManifest(ImportTopic? Topic, List<ImportQuestion>? Questions, ImportMemory? Memory);
 record ImportTopic(string? Id, string? Title, string? Description, int? SortOrder = null);

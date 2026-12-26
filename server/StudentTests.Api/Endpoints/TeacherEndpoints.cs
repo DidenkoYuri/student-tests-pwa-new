@@ -22,20 +22,28 @@ internal static class TeacherEndpoints
         routes.MapGet("/api/teacher/attempts", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             var students = await AccessHierarchy.Students(db, user, ct);
+            var viewerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var showTiming = await db.Users.AnyAsync(u => u.Id == viewerId && u.Role == "teacher", ct);
             return Results.Ok(await db.Attempts.AsNoTracking().Where(x => x.StudentId.HasValue && students.Contains(x.StudentId.Value)).OrderByDescending(x => x.CompletedAt).Take(500)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
-                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
+                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
+                    showTiming ? x.StartedAt : null,
+                    showTiming && x.StartedAt.HasValue ? (x.CompletedAt - x.StartedAt.Value).TotalSeconds : null))
                 .ToListAsync(ct));
         }).RequireAuthorization("Supervisor");
 
         routes.MapGet("/api/teacher/review-queue", async (ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             var students = await AccessHierarchy.Students(db, user, ct);
+            var viewerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var showTiming = await db.Users.AnyAsync(u => u.Id == viewerId && u.Role == "teacher", ct);
             return Results.Ok(await db.Attempts.AsNoTracking().Where(x => x.StudentId.HasValue && students.Contains(x.StudentId.Value))
                 .Where(x => EF.Functions.JsonContains(x.AnswerDetails, "[{\"needsReview\":true}]"))
                 .OrderBy(x => x.CompletedAt)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student == null ? "Без профиля" : x.Student.DisplayName, x.Student == null ? "" : x.Student.Login,
-                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
+                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
+                    showTiming ? x.StartedAt : null,
+                    showTiming && x.StartedAt.HasValue ? (x.CompletedAt - x.StartedAt.Value).TotalSeconds : null))
                 .ToListAsync(ct));
         }).RequireAuthorization("Supervisor").WithSummary("Работы, ожидающие ручной проверки")
                 .Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
@@ -69,10 +77,14 @@ internal static class TeacherEndpoints
             if (!Guid.TryParse(studentId, out var id)) return Results.BadRequest(new { code = "invalid_request", message = "Некорректный идентификатор обучающегося" });
             if (!(await AccessHierarchy.Students(db, user, ct)).Contains(id)) return Results.NotFound();
             if (!await db.Users.AnyAsync(user => user.Id == id && user.Role == "student", ct)) return Results.NotFound(new { code = "not_found", message = "Обучающийся не найден" });
+            var viewerId = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var showTiming = await db.Users.AnyAsync(u => u.Id == viewerId && u.Role == "teacher", ct);
             var attempts = await db.Attempts.AsNoTracking().Where(attempt => attempt.StudentId == id)
                 .OrderByDescending(attempt => attempt.CompletedAt).Take(500)
                 .Select(x => new TeacherAttemptDto(x.Id, x.Student!.DisplayName, x.Student!.Login,
-                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails))
+                    x.Topic == null ? "Проверка памяти" : x.Topic.Title, x.TopicId, x.TotalQuestions, x.CorrectAnswers, x.FeedbackMode, x.CompletedAt, x.MemoryFacesCorrect, x.MemoryPlatesCorrect, x.AnswerDetails,
+                    showTiming ? x.StartedAt : null,
+                    showTiming && x.StartedAt.HasValue ? (x.CompletedAt - x.StartedAt.Value).TotalSeconds : null))
                 .ToListAsync(ct);
             return Results.Ok(attempts);
         }).RequireAuthorization("Supervisor").WithSummary("История студента").Produces<TeacherAttemptDto[]>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
