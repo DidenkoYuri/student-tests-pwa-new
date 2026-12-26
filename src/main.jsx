@@ -3,6 +3,7 @@ import { TeacherAssignments, StudentAssignments } from './AssignmentsPage';
 import InvitationsPage from './InvitationsPage';
 import GradeScalePage, { gradeFor } from './GradeScalePage';
 import AccessHeadsPage from './AccessHeadsPage';
+import StudentGroupEditor from './StudentGroupEditor';
 import AnswerVisibilityPage from './AnswerVisibilityPage';
 import { memoryScore } from './memoryGrade';
 import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
@@ -717,6 +718,11 @@ function App() {
         </article>)}</div>}
         {teacherSection === 'students' && selectedTeacherStudent && <section className="teacher-student-history">
           <button className="secondary-button" type="button" onClick={closeTeacherStudent}><ArrowLeft size={16}/> Все обучающиеся</button>
+          {user.role === 'teacher' && <StudentGroupEditor student={selectedTeacherStudent} onSaved={async (groupId, groupName) => {
+            const updated = { ...selectedTeacherStudent, groupId, groupName };
+            setSelectedTeacherStudent(updated);
+            setTeacherStudents(items => items.map(item => item.id === updated.id ? updated : item));
+          }}/>}
           {studentAttemptsBusy ? <p className="admin-status" role="status">Загружаю результаты…</p> : teacherStudentMessage ? null : <TeacherAttemptList onDelete={deleteTeacherAttempt} items={studentAttempts} gradeScale={gradeScale} emptyTitle="Пока нет попыток" emptyText="Результаты появятся здесь после прохождения тестов."/>}
         </section>}
       </main>}

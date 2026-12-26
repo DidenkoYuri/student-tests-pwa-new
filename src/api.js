@@ -56,6 +56,7 @@ export const api = {
   deleteTeacherAttempt: id => request(`/teacher/attempts/${id}`, { method: 'DELETE' }),
   reviewAnswer: (id, index, isCorrect) => request(`/teacher/attempts/${id}/review`, { method: 'POST', body: JSON.stringify({ index, isCorrect }) }),
   teacherStudents: () => request('/teacher/students'),
+  setStudentGroup: (id, groupId) => request('/teacher/students/' + encodeURIComponent(id) + '/group', { method: 'PUT', body: JSON.stringify({ groupId }) }),
   teacherStudentAttempts: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}/attempts`),
   deleteTeacherStudent: studentId => request(`/teacher/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' }),
   adminTopics: () => request('/admin/topics'),

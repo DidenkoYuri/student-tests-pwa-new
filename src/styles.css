@@ -960,3 +960,18 @@
   .group-cards .group-card, .groups-page .auth-form { padding: 14px; }
   .group-card-actions { gap: 8px; }
 }
+.student-group-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  padding: 18px;
+  margin: 16px 0;
+  border: 1px solid #d5dfeb;
+  border-radius: 16px;
+  background: #fff;
+}
+.student-group-editor label { display: grid; gap: 8px; flex: 1 1 220px; }
+.student-group-editor select { width: 100%; }
+.student-group-editor [role="status"] { flex-basis: 100%; }
+.student-group-editor [role="status"]:empty { display: none; }

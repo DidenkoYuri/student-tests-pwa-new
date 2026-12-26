@@ -89,6 +89,18 @@ internal static class TeacherEndpoints
                 """).ToListAsync(ct).ContinueWith(t => t.Result.Where(s => Guid.TryParse(s.Id, out var id) && students.Contains(id)).ToList(), ct));
         }).RequireAuthorization("Supervisor");
 
+        routes.MapPut("/api/teacher/students/{studentId:guid}/group", async (Guid studentId, StudentGroupRequest request, AppDbContext db, CancellationToken ct) =>
+        {
+            var student = await db.Users.SingleOrDefaultAsync(u => u.Id == studentId && u.Role == "student", ct);
+            if (student is null) return Results.NotFound(new { message = "Студент не найден." });
+            if (request.GroupId is Guid groupId &&
+                !(await db.Database.SqlQuery<Guid>($"""SELECT id AS "Value" FROM study_groups WHERE id={groupId}""").ToListAsync(ct)).Contains(groupId))
+                return Results.NotFound(new { message = "Учебная группа не найдена." });
+            student.StudyGroupId = request.GroupId;
+            await db.SaveChangesAsync(ct);
+            return Results.Ok(new { student.Id, student.StudyGroupId });
+        }).RequireAuthorization("Teacher").WithSummary("Назначить или изменить группу студента");
+
         routes.MapDelete("/api/teacher/students/{studentId}", async (string studentId, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
         {
             if (!Guid.TryParse(studentId, out var id)) return Results.BadRequest(new { code = "invalid_request", message = "Некорректный идентификатор студента" });
@@ -105,3 +117,5 @@ internal static class TeacherEndpoints
         }).RequireAuthorization("Supervisor").WithSummary("Удаление студента").Produces<DeletedStudentInfo>(200).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(500);
     }
 }
+
+public sealed record StudentGroupRequest(Guid? GroupId);
