@@ -24,7 +24,9 @@ internal static class AttemptsEndpoints
             if (!http.User.IsInRole("student")) return Results.Forbid();
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var facesOnly = request.AttemptType is "memory" or "memory_faces" or "memory_plates";
-            if (request.AttemptType is not ("topic" or "memory" or "memory_faces" or "memory_plates") || request.ClientAttemptId == Guid.Empty ||
+            if (request.ClientAttemptId is null || request.ClientAttemptId == Guid.Empty)
+                return Results.BadRequest(new { code = "client_attempt_id_required", message = "Укажите clientAttemptId для сохранения попытки." });
+            if (request.AttemptType is not ("topic" or "memory" or "memory_faces" or "memory_plates") ||
                 request.FeedbackMode is not ("each" or "end") || request.TotalQuestions < 1 ||
                 request.CorrectAnswers < 0 || request.CorrectAnswers > request.TotalQuestions ||
                 request.MemoryFacesCorrect is < 0 || request.MemoryPlatesCorrect is < 0 ||
@@ -49,7 +51,13 @@ internal static class AttemptsEndpoints
                 return existing.PayloadHash == payloadHash ? Results.Ok(ToAttemptDto(existing)) :
                     Results.Conflict(new { code = "attempt_conflict", message = "Этот идентификатор уже использован для другого результата" });
             }
-            if (await Replay() is { } replay) return replay;
+            async Task<IResult> CompleteReplay(IResult result)
+            {
+                if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK } && request.SecureSessionId.HasValue)
+                    await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE assignment_sessions SET finished=true WHERE id={request.SecureSessionId.Value} AND student_id={studentId}", ct);
+                return result;
+            }
+            if (await Replay() is { } replay) return await CompleteReplay(replay);
             List<SecureQuiz.Detail>? secureDetails = null;
             if (!facesOnly)
             {
@@ -80,11 +88,11 @@ internal static class AttemptsEndpoints
             try { await db.SaveChangesAsync(ct); }
             catch (DbUpdateException error) when (error.InnerException is PostgresException { SqlState: "23505", ConstraintName: "IX_Attempts_StudentId_ClientAttemptId" })
             {
-                if (await Replay() is { } concurrentReplay) return concurrentReplay;
+                if (await Replay() is { } concurrentReplay) return await CompleteReplay(concurrentReplay);
                 throw;
             }
             if (request.SecureSessionId.HasValue)
-                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE assignment_sessions SET finished=true WHERE id={request.SecureSessionId.Value}", ct);
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE assignment_sessions SET finished=true WHERE id={request.SecureSessionId.Value} AND student_id={studentId}", ct);
             return Results.Created((string?)null, ToAttemptDto(attempt));
         }).RequireAuthorization().Produces<AttemptDto>(201).Produces<AttemptDto>(200).WithSummary("Сохранение попытки").Produces<AttemptDto>(201).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(409).Produces<ApiError>(500);
 
