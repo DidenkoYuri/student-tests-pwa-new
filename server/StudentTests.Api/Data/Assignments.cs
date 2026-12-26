@@ -5,7 +5,7 @@ using StudentTests.Api.Models;
 
 namespace StudentTests.Api.Data;
 
-public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true, Guid? StudentId = null);
+public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true, Guid? StudentId = null, bool AllUngrouped = false);
 public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid? GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory, Guid? StudentId);
 public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentId, DateTimeOffset Deadline, string Answers, bool Paused, bool Finished, bool Consumed);
 public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOffset Deadline, string Answers);
@@ -67,14 +67,29 @@ public static class Assignments
                 r.MaxAttempts is < 1 or > 100 || (r.Mode is not ("full" or "memory" or "memory_faces" or "memory_plates") && r.Count is not > 0) ||
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
                 return Results.BadRequest(new { message = "Проверьте параметры назначения." });
-            if (r.GroupId.HasValue == r.StudentId.HasValue ||
+            if ((Convert.ToInt32(r.GroupId.HasValue) + Convert.ToInt32(r.StudentId.HasValue) + Convert.ToInt32(r.AllUngrouped) != 1 ||
+                (r.AllUngrouped && !http.User.IsInRole("teacher")) ||
+                (r.StudentId.HasValue && !await db.Users.AnyAsync(u => u.Id == r.StudentId && u.StudyGroupId == null, ct)) ||
                 (r.Mode is not ("memory" or "memory_faces" or "memory_plates") && !await db.Topics.AnyAsync(t => t.Id == r.TopicId && t.IsActive, ct)) ||
                 (r.GroupId.HasValue && !(await AccessHierarchy.Groups(db, http.User, ct)).Contains(r.GroupId.Value)) ||
-                (r.StudentId.HasValue && (!http.User.IsInRole("teacher") || !await db.Users.AnyAsync(u => u.Id == r.StudentId && u.Role == "student", ct))))
+                (r.StudentId.HasValue && (!http.User.IsInRole("teacher") || !await db.Users.AnyAsync(u => u.Id == r.StudentId && u.Role == "student", ct)))))
                 return Results.NotFound(new { message = "Тест или получатель не найдены." });
             var key = Guid.NewGuid();
             int? count = r.Mode is "full" or "memory" or "memory_faces" or "memory_plates" ? null : r.Count;
             var topicId = r.Mode is "memory" or "memory_faces" or "memory_plates" ? "__memory__" : r.TopicId;
+            if (r.AllUngrouped)
+            {
+                var ids = await db.Users.Where(u => u.Role == "student" && u.StudyGroupId == null).Select(u => u.Id).ToListAsync(ct);
+                if (ids.Count == 0) return Results.BadRequest(new { message = "Нет студентов без группы." });
+                await using var tx = await db.Database.BeginTransactionAsync(ct);
+                foreach (var studentId in ids)
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        INSERT INTO test_assignments(id,teacher_id,topic_id,student_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory)
+                        VALUES ({Guid.NewGuid()},{id},{topicId},{studentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory})
+                        """, ct);
+                await tx.CommitAsync(ct);
+                return Results.Ok(new { assigned = ids.Count });
+            }
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO test_assignments(id,teacher_id,topic_id,group_id,student_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory)
                 VALUES ({key},{id},{topicId},{r.GroupId},{r.StudentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory})
