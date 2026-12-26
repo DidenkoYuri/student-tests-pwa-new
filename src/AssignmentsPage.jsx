@@ -43,6 +43,15 @@ export function TeacherAssignments({ topics }) {
     try { await api.resumeAssignment(id); await inspect(selected); setMessage('Продолжение разрешено.'); }
     catch (e) { setMessage(e.message); }
   }
+  async function removeAssignment(item) {
+    if (!window.confirm(`Удалить назначение «${item.title}» для «${item.groupName}»? История завершённых тестов сохранится.`)) return;
+    try {
+      await api.deleteAssignment(item.id);
+      if (selected === item.id) { setSelected(null); setMonitor([]); }
+      setItems(current => current.filter(a => a.id !== item.id));
+      setMessage('Назначение удалено.');
+    } catch (e) { setMessage(e.message); }
+  }
   return <main className="teacher-page assignments-page">
     <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
     <h1>Назначения тестов</h1>
@@ -84,7 +93,7 @@ export function TeacherAssignments({ topics }) {
     <section className="assignment-list">
       <h2><Users size={21}/> Назначенные тесты</h2>
       {!items.length && <p className="assignment-empty">Назначений пока нет.</p>}
-      {items.map(a => <article className="assignment-item" key={a.id}><div><strong>{a.title}</strong><p>{a.groupName} · {assignmentMode(a.mode)} · {a.minutes} мин.</p></div><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
+      {items.map(a => <article className="assignment-item" key={a.id}><div><strong>{a.title}</strong><p>{a.groupName} · {assignmentMode(a.mode)} · {a.minutes} мин.</p></div><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button><button className="teacher-student-delete" onClick={() => removeAssignment(a)}>Удалить назначение</button></article>)}
     </section>
     {selected && <section className="assignment-list"><h2><Clock3 size={21}/> Прогресс группы</h2>{monitor.map(s => <article className="assignment-item" key={s.studentId}><div><strong>{s.name}</strong><p>{({active:'Проходит', finished:'Завершено', expired:'Время истекло', paused:'Приостановлено'})[s.status] || 'Не начал'} · {s.answered} / {s.total}</p></div>
       {s.sessionId && selected && !memoryModes[items.find(a => a.id === selected)?.mode] && s.status === 'active' && <button className="secondary-button" onClick={() => pause(s.sessionId)}>Приостановить</button>}
@@ -97,8 +106,17 @@ export function TeacherAssignments({ topics }) {
 }
 export function StudentAssignments({ onStart }) {
   const [items,setItems] = useState([]), [message,setMessage] = useState('');
-  useEffect(() => { api.assignments().then(setItems).catch(e => setMessage(e.message)); }, []);
-  return <main className="teacher-page"><h1>Назначенные тесты</h1><p role="status">{message}</p>{items.map(a => <article className="recall-board" key={a.id}>
+  const [loading,setLoading] = useState(false);
+  async function refresh() {
+    setLoading(true); setMessage('');
+    try { setItems(await api.assignments()); }
+    catch (e) { setMessage(e.message || 'Не удалось загрузить назначения.'); }
+    finally { setLoading(false); }
+  }
+  useEffect(() => { refresh(); window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh); }, []);
+  return <main className="teacher-page"><h1>Назначенные тесты</h1>
+    <button className="secondary-button" disabled={loading} onClick={refresh}>{loading ? 'Загрузка…' : 'Обновить назначения'}</button>
+    <p role="status">{message || (!loading && !items.length ? 'Пока нет назначенных тестов.' : '')}</p>{items.map(a => <article className="recall-board" key={a.id}>
     <strong>{a.title}</strong><p>{assignmentMode(a.mode)} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
     <button className="primary-button" onClick={() => onStart(a)}>Начать или продолжить</button></article>)}</main>;
 }

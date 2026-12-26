@@ -96,6 +96,15 @@ public static class Assignments
                 """, ct);
             return Results.Ok(new { id = key });
         });
+        teacher.MapDelete("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, CancellationToken ct) =>
+        {
+            var groups = await AccessHierarchy.Groups(db, http.User, ct);
+            var removed = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM test_assignments WHERE id={id} AND
+                  (group_id = ANY({groups}) OR (student_id IS NOT NULL AND {http.User.IsInRole("teacher")}))
+                """, ct);
+            return removed == 0 ? Results.NotFound() : Results.NoContent();
+        });
         teacher.MapGet("/{id:guid}/monitor", async (Guid id, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var owner = User(http);
