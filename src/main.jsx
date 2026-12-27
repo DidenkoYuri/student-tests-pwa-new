@@ -491,7 +491,7 @@ function App() {
         setMemoryChallenge(createMemoryChallenge(await api.memory()));
         setMemoryOnly(true);
         setMemoryMode(started.mode || 'memory');
-        setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
+        setMemorySeconds((assignment.previewMinutes || 2) * 60); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
         setSession({ assignmentId: assignment.id, memoryRunId: started.runId, deadline: started.deadline, memoryMinutes: assignment.minutes });
         setPage('memorize');
         return;
@@ -506,7 +506,7 @@ function App() {
       setAnswers(saved); setSelected([]); setTyped(''); setChecked(false); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
       const memoryEnabled = assignment.includeMemory !== false && (await api.memorySettings()).enabled;
       setMemoryChallenge(memoryEnabled ? createMemoryChallenge(await api.memory().catch(() => null)) : null);
-      setMemorySeconds(MEMORY_DISPLAY_SECONDS);
+      setMemorySeconds((assignment.previewMinutes || 2) * 60);
       setPage(saved.length || !memoryEnabled ? 'quiz' : 'memorize');
     } catch (e) { setDataMessage(e.message); window.alert(e.message); }
   }

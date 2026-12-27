@@ -5,8 +5,8 @@ using StudentTests.Api.Models;
 
 namespace StudentTests.Api.Data;
 
-public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true, Guid? StudentId = null, bool AllUngrouped = false, int MemoryMinutes = 2);
-public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid? GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory, Guid? StudentId, int MemoryMinutes);
+public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true, Guid? StudentId = null, bool AllUngrouped = false, int MemoryMinutes = 2, int PreviewMinutes = 2);
+public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid? GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory, Guid? StudentId, int MemoryMinutes, int PreviewMinutes);
 public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentId, DateTimeOffset Deadline, string Answers, bool Paused, bool Finished, bool Consumed);
 public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOffset Deadline, string Answers);
 public sealed record MemoryAssignmentResult(int? FacesCorrect, int? PlatesCorrect);
@@ -30,6 +30,7 @@ public static class Assignments
         ALTER TABLE memory_assignment_runs ADD COLUMN IF NOT EXISTS started_at timestamptz NULL;
         ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS include_memory boolean NOT NULL DEFAULT true;
         ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS memory_minutes int NOT NULL DEFAULT 2;
+        ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS preview_minutes int NOT NULL DEFAULT 2;
         ALTER TABLE test_assignments ALTER COLUMN group_id DROP NOT NULL;
         ALTER TABLE test_assignments ADD COLUMN IF NOT EXISTS student_id uuid REFERENCES "Users"("Id") ON DELETE CASCADE;
         DO $$ BEGIN
@@ -56,7 +57,7 @@ public static class Assignments
             return await db.Database.SqlQuery<AssignmentRow>($"""
                 SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", a.student_id AS "StudentId", COALESCE(g.name,u."DisplayName") AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
-                a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory", a.memory_minutes AS "MemoryMinutes"
+                a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory", a.memory_minutes AS "MemoryMinutes", a.preview_minutes AS "PreviewMinutes"
                 FROM test_assignments a LEFT JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Users" u ON u."Id"=a.student_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
                 WHERE a.group_id = ANY({await AccessHierarchy.Groups(db, http.User, ct)}) OR (a.student_id IS NOT NULL AND {http.User.IsInRole("teacher")}) ORDER BY a.id
                 """).ToListAsync(ct);
@@ -64,7 +65,7 @@ public static class Assignments
         teacher.MapPost("", async (AssignmentRequest r, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var id = User(http);
-            if (r.Mode is not ("normative" or "full" or "extended" or "memory" or "memory_faces" or "memory_plates") || r.Minutes is < 1 or > 1440 || r.MemoryMinutes is < 1 or > 1440 ||
+            if (r.Mode is not ("normative" or "full" or "extended" or "memory" or "memory_faces" or "memory_plates") || r.Minutes is < 1 or > 1440 || r.MemoryMinutes is < 1 or > 1440 || r.PreviewMinutes is < 1 or > 1440 ||
                 r.MaxAttempts is < 1 or > 100 || (r.Mode is not ("full" or "memory" or "memory_faces" or "memory_plates") && r.Count is not > 0) ||
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
                 return Results.BadRequest(new { message = "Проверьте параметры назначения." });
@@ -86,16 +87,16 @@ public static class Assignments
                 foreach (var studentId in ids)
                 {
                     await db.Database.ExecuteSqlInterpolatedAsync($"""
-                        INSERT INTO test_assignments(id,teacher_id,topic_id,student_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory,memory_minutes)
-                        VALUES ({Guid.NewGuid()},{id},{topicId},{studentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory},{r.MemoryMinutes})
+                        INSERT INTO test_assignments(id,teacher_id,topic_id,student_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory,memory_minutes,preview_minutes)
+                        VALUES ({Guid.NewGuid()},{id},{topicId},{studentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory},{r.MemoryMinutes},{r.PreviewMinutes})
                         """, ct);
                 }
                 await tx.CommitAsync(ct);
                 return Results.Ok(new { assigned = ids.Count });
             }
             await db.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO test_assignments(id,teacher_id,topic_id,group_id,student_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory,memory_minutes)
-                VALUES ({key},{id},{topicId},{r.GroupId},{r.StudentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory},{r.MemoryMinutes})
+                INSERT INTO test_assignments(id,teacher_id,topic_id,group_id,student_id,mode,question_count,minutes,starts_at,ends_at,max_attempts,include_memory,memory_minutes,preview_minutes)
+                VALUES ({key},{id},{topicId},{r.GroupId},{r.StudentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory},{r.MemoryMinutes},{r.PreviewMinutes})
                 """, ct);
             return Results.Ok(new { id = key });
         });
@@ -176,7 +177,7 @@ public static class Assignments
             var rows = await db.Database.SqlQuery<AssignmentRow>($"""
                 SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", a.student_id AS "StudentId", COALESCE(g.name,recipient."DisplayName") AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
-                a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory", a.memory_minutes AS "MemoryMinutes"
+                a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory", a.memory_minutes AS "MemoryMinutes", a.preview_minutes AS "PreviewMinutes"
                 FROM test_assignments a LEFT JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Users" recipient ON recipient."Id"=a.student_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
                 JOIN "Users" u ON (u."StudyGroupId"=a.group_id OR u."Id"=a.student_id) WHERE u."Id"={id} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive")
                 """).ToListAsync(ct);
@@ -190,7 +191,7 @@ public static class Assignments
             var rows = await db.Database.SqlQuery<AssignmentRow>($"""
                 SELECT a.id AS "Id", a.topic_id AS "TopicId", COALESCE(t."Title", 'Память') AS "Title", a.group_id AS "GroupId", a.student_id AS "StudentId", COALESCE(g.name,recipient."DisplayName") AS "GroupName",
                 a.mode AS "Mode", a.question_count AS "Count", a.minutes AS "Minutes", a.starts_at AS "StartsAt",
-                a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory", a.memory_minutes AS "MemoryMinutes"
+                a.ends_at AS "EndsAt", a.max_attempts AS "MaxAttempts", a.include_memory AS "IncludeMemory", a.memory_minutes AS "MemoryMinutes", a.preview_minutes AS "PreviewMinutes"
                 FROM test_assignments a LEFT JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Users" recipient ON recipient."Id"=a.student_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
                 JOIN "Users" u ON (u."StudyGroupId"=a.group_id OR u."Id"=a.student_id) WHERE a.id={id} AND u."Id"={user} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive") FOR UPDATE OF a
                 """).ToListAsync(ct);
@@ -204,7 +205,7 @@ public static class Assignments
                     """).ToListAsync(ct);
                 if (runs.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
                 var run = Guid.NewGuid();
-                var memoryDeadline = now.AddMinutes(a.Minutes);
+                var memoryDeadline = now.AddMinutes(a.Minutes + a.PreviewMinutes);
                 if (a.EndsAt.HasValue && a.EndsAt < memoryDeadline) memoryDeadline = a.EndsAt.Value;
                 await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO memory_assignment_runs(id,assignment_id,student_id,deadline,started_at) VALUES ({run},{id},{user},{memoryDeadline},{now})", ct);
                 await tx.CommitAsync(ct);
@@ -224,7 +225,7 @@ public static class Assignments
             if (existing.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
             var session = await SecureQuiz.CreateAssigned(db, a.TopicId, user, a.Count, ct);
             if (session is null) return Results.BadRequest(new { message = "В тесте нет вопросов." });
-            var deadline = now.AddMinutes(a.Minutes).AddSeconds(a.IncludeMemory ? 120 : 0).AddMinutes(a.IncludeMemory ? a.MemoryMinutes : 0);
+            var deadline = now.AddMinutes(a.Minutes).AddMinutes(a.IncludeMemory ? a.PreviewMinutes + a.MemoryMinutes : 0);
             if (a.EndsAt.HasValue && a.EndsAt < deadline) deadline = a.EndsAt.Value;
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO assignment_sessions(id,assignment_id,student_id,deadline) VALUES ({session.Value},{id},{user},{deadline})", ct);
             await tx.CommitAsync(ct);
