@@ -286,6 +286,8 @@
 .assignment-topic-choices input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
 .assignment-fields .assignment-all-questions{display:flex;flex-direction:row;align-items:center;gap:10px;align-self:end;height:46px;min-height:46px;padding:0 12px;border:1px solid #cfdbea;border-radius:11px;background:#f9fbfd;cursor:pointer}
 .assignment-fields .assignment-all-questions input[type=checkbox]{appearance:auto;flex:0 0 19px;width:19px;height:19px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
+.assignment-fields .assignment-all-questions input[type=checkbox]:focus:not(:focus-visible){outline:none}
+.assignment-fields .assignment-all-questions input[type=checkbox]:focus-visible{outline:2px solid #8299bc;outline-offset:3px;border-radius:3px}
 .assignment-fields .assignment-all-questions:has(input:checked){border-color:#8299bc;background:#e8eef8}
 .mobile-header-link+.profile-button{margin-left:10px}
 .mobile-download-page{flex:1;padding:26px 20px;overflow:auto}
