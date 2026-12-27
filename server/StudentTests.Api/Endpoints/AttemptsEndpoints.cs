@@ -53,7 +53,7 @@ internal static class AttemptsEndpoints
             async Task<IResult?> Replay()
             {
                 if (!request.ClientAttemptId.HasValue) return null;
-                var existing = await db.Attempts.AsNoTracking().SingleOrDefaultAsync(x =>
+                var existing = await db.Attempts.AsNoTracking().Include(x => x.Topic).SingleOrDefaultAsync(x =>
                     x.StudentId == studentId && x.ClientAttemptId == request.ClientAttemptId, ct);
                 if (existing == null) return null;
                 return existing.PayloadHash == payloadHash ? Results.Ok(ToAttemptDto(existing, scale)) :
@@ -74,7 +74,8 @@ internal static class AttemptsEndpoints
                 secureDetails = await SecureQuiz.ReadCompleted(db, request.SecureSessionId.Value, studentId, ct);
                 if (secureDetails is null || secureDetails.Count != request.TotalQuestions) return Results.BadRequest(new { code = "invalid_session", message = "Попытка не завершена." });
             }
-            if (!facesOnly && !await db.Topics.AnyAsync(x => x.Id == request.TopicId, ct))
+            var topicTitle = facesOnly ? "Память" : await db.Topics.Where(x => x.Id == request.TopicId).Select(x => x.Title).SingleOrDefaultAsync(ct);
+            if (!facesOnly && topicTitle is null)
                 return Results.NotFound(new { code = "topic_not_found", message = "Тема не найдена" });
             var attempt = new Attempt
             {
@@ -106,7 +107,7 @@ internal static class AttemptsEndpoints
             }
             if (request.SecureSessionId.HasValue)
                 await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE assignment_sessions SET finished=true WHERE id={request.SecureSessionId.Value} AND student_id={studentId}", ct);
-            return Results.Created((string?)null, ToAttemptDto(attempt, scale));
+            return Results.Created((string?)null, ToAttemptDto(attempt, scale, topicTitle: topicTitle));
         }).RequireAuthorization().Produces<AttemptDto>(201).Produces<AttemptDto>(200).WithSummary("Сохранение попытки").Produces<AttemptDto>(201).Produces<ApiError>(400).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(404).Produces<ApiError>(409).Produces<ApiError>(500);
 
         routes.MapGet("/api/attempts", async (AppDbContext db, HttpContext http, CancellationToken ct) =>
@@ -115,13 +116,13 @@ internal static class AttemptsEndpoints
             var studentId = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
             var scale = await AttemptScoring.Scale(db, ct);
             var allowed = await AttemptScoring.CanViewAnswers(db, studentId, ct);
-            var attempts = await db.Attempts.AsNoTracking().Where(x => x.StudentId == studentId)
+            var attempts = await db.Attempts.AsNoTracking().Include(x => x.Topic).Where(x => x.StudentId == studentId)
                 .OrderByDescending(x => x.CompletedAt).Take(100).ToListAsync(ct);
             return Results.Ok(attempts.Select(a => ToAttemptDto(a, scale, allowed)));
         }).RequireAuthorization().WithSummary("Последние 100 попыток студента").Produces<AttemptDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
     }
 
-    internal static AttemptDto ToAttemptDto(Attempt a, GradeScaleValues? scale = null, bool showAnswers = false)
+    internal static AttemptDto ToAttemptDto(Attempt a, GradeScaleValues? scale = null, bool showAnswers = false, string? topicTitle = null)
     {
         scale ??= new GradeScaleValues(50, 70, 90);
         var type = a.AttemptType ?? (a.TopicId != null ? "topic" :
@@ -143,7 +144,7 @@ internal static class AttemptsEndpoints
             }).ToArray();
             details = JsonSerializer.SerializeToElement(safe);
         }
-        return new(a.Id, a.TopicId, a.TotalQuestions, a.CorrectAnswers, a.FeedbackMode, a.CompletedAt,
+        return new(a.Id, a.TopicId, topicTitle ?? a.Topic?.Title ?? (type != "topic" ? "Память" : null), a.TotalQuestions, a.CorrectAnswers, a.FeedbackMode, a.CompletedAt,
             a.MemoryFacesCorrect, a.MemoryPlatesCorrect, a.ClientAttemptId, type, memory, a.StartedAt,
             a.StartedAt.HasValue ? Math.Max(0, (a.CompletedAt - a.StartedAt.Value).TotalSeconds) : null,
             percent, AttemptScoring.Grade(percent, scale), memoryPercent,

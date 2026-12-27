@@ -8,7 +8,7 @@ record QuestionDto(int Id, string Type, string Text, string? Hint, string[] Opti
 record CreateAttemptRequest(string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers, Guid? ClientAttemptId = null, string AttemptType = "topic", Guid? SecureSessionId = null, DateTimeOffset? StartedAt = null, bool? IncludesMemory = null);
 record AttemptAnswerRequest(string Question, string YourAnswer, string CorrectAnswer, bool IsCorrect, bool NeedsReview = false);
 record ReviewAnswerRequest(int Index, bool IsCorrect);
-record AttemptDto(int Id, string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, Guid? ClientAttemptId, string AttemptType, bool IncludesMemory, DateTimeOffset? StartedAt, double? DurationSeconds, int Percent, int Grade, int? MemoryPercent, int? MemoryGrade, System.Text.Json.JsonElement? AnswerDetails);
+record AttemptDto(int Id, string? TopicId, string? TopicTitle, int TotalQuestions, int CorrectAnswers, string FeedbackMode, DateTimeOffset CompletedAt, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, Guid? ClientAttemptId, string AttemptType, bool IncludesMemory, DateTimeOffset? StartedAt, double? DurationSeconds, int Percent, int Grade, int? MemoryPercent, int? MemoryGrade, System.Text.Json.JsonElement? AnswerDetails);
 record RegisterRequest(string Login, string Password, string? InviteCode);
 record LoginRequest(string Login, string Password);
 record MobileRefreshRequest(string RefreshToken);
