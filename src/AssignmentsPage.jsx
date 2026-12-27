@@ -33,7 +33,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     e.preventDefault();
     if (saving) return;
     const ids = form.kind === 'memory' ? ['__memory__'] : testChoice === 'all' ? topics.map(t => t.id) : testChoice === 'multiple' ? topicIds : [form.topicId];
-    const targets = recipient === 'all' ? [...groups.map(g => ({ groupId: g.id })), ...(isMainTeacher && students.length ? [{ allUngrouped: true }] : [])] : recipient === 'ungrouped' ? [{ allUngrouped: true }] : recipient === 'student' ? [{ studentId: form.studentId }] : [{ groupId: form.groupId }];
+    const targets = recipient === 'grouped' ? groups.map(g => ({ groupId: g.id })) : recipient === 'all' ? [...groups.map(g => ({ groupId: g.id })), ...(isMainTeacher && students.length ? [{ allUngrouped: true }] : [])] : recipient === 'ungrouped' ? [{ allUngrouped: true }] : recipient === 'student' ? [{ studentId: form.studentId }] : [{ groupId: form.groupId }];
     if (!recipient || (recipient === 'group' && !form.groupId) || (recipient === 'student' && !form.studentId) || !ids.length || ids.some(id => !id) || !targets.length) { setMessage('Выберите получателей и тесты.'); return; }
     setSaving(true);
     let completed = 0;
@@ -73,7 +73,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
       <section className="assignment-section">
         <h2><Users size={20}/> 1. Получатели</h2>
         <div className="assignment-fields">
-          <label>Кому назначить<select required value={recipient} onChange={e => setRecipient(e.target.value)}><option value="">Выберите получателей</option><option value="all">Для всех доступных получателей</option><option value="group">Группа</option>{isMainTeacher && <><option value="ungrouped">Все студенты без группы</option><option value="student">Студент без группы</option></>}</select></label>
+          <label>Кому назначить<select required value={recipient} onChange={e => setRecipient(e.target.value)}><option value="">Выберите получателей</option><option value="all">Для всех доступных получателей</option><option value="grouped">Для всех прикрепленных к группам студентов</option><option value="group">Группа</option>{isMainTeacher && <><option value="ungrouped">Все студенты без группы</option><option value="student">Студент без группы</option></>}</select></label>
           {recipient === 'group' && <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>}
           {recipient === 'student' && <label>Студент<select required value={form.studentId || ''} onChange={e => update('studentId', e.target.value)}><option value="">Выберите студента</option>{students.map(s => <option key={s.id} value={s.id}>{s.displayName} · {s.login}</option>)}</select></label>}
           {recipient === 'ungrouped' && <p>Студентов без группы: {students.length}</p>}
@@ -108,7 +108,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
           <label>Доступ до<input type="datetime-local" min={form.startsAt || undefined} value={form.endsAt} onChange={e => update('endsAt', e.target.value)}/></label>
         </div>
       </section>
-      <p className="assignment-hint">Получатели — {recipient === 'all' ? 'все доступные' : recipient === 'ungrouped' ? 'студенты без группы' : recipient === 'group' ? groups.find(g => g.id === form.groupId)?.groupName || 'выберите группу' : recipient === 'student' ? students.find(s => s.id === form.studentId)?.displayName || 'выберите студента' : 'не выбраны'} · {form.kind === 'memory' ? 'Память' : testChoice === 'all' ? 'Все тесты' : testChoice === 'multiple' ? `Выбрано тестов: ${topicIds.length}` : topics.find(t => t.id === form.topicId)?.title || 'Выберите тест'}</p>
+      <p className="assignment-hint">Получатели — {recipient === 'grouped' ? 'студенты доступных групп' : recipient === 'all' ? 'все доступные' : recipient === 'ungrouped' ? 'студенты без группы' : recipient === 'group' ? groups.find(g => g.id === form.groupId)?.groupName || 'выберите группу' : recipient === 'student' ? students.find(s => s.id === form.studentId)?.displayName || 'выберите студента' : 'не выбраны'} · {form.kind === 'memory' ? 'Память' : testChoice === 'all' ? 'Все тесты' : testChoice === 'multiple' ? `Выбрано тестов: ${topicIds.length}` : topics.find(t => t.id === form.topicId)?.title || 'Выберите тест'}</p>
       <button className="primary-button assignment-submit" disabled={saving}>{saving ? 'Назначаю…' : 'Назначить тесты'}</button>
     </form>
     {message && <p className="assignment-message" role="status">{message}</p>}
