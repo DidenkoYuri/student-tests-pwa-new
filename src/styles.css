@@ -282,8 +282,10 @@
 .mobile-header-link:not(.guest-link){margin-left:auto}
 .topbar .profile-button{display:grid;place-items:center;padding:0;line-height:1}
 .assignment-topic-choices{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow:auto}
-.assignment-topic-choices label{display:flex;flex-direction:row;align-items:center;gap:8px}
-.assignment-topic-choices input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
+.assignment-fields .assignment-topic-choices label{display:flex;flex-direction:row;align-items:center;gap:12px;padding:12px 14px;border:1px solid #cfdbea;border-radius:11px;background:#f9fbfd;line-height:1.4;cursor:pointer}
+.assignment-fields .assignment-topic-choices label:has(input:checked){border-color:#8299bc;background:#e8eef8}
+.assignment-fields .assignment-topic-choices input[type=checkbox]{width:19px;height:19px;min-height:0;flex:0 0 19px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
+.assignment-fields .assignment-topic-choices input[type=checkbox]:focus:not(:focus-visible){outline:none}
 .assignment-fields .assignment-all-questions{display:flex;flex-direction:row;align-items:center;gap:10px;align-self:end;height:46px;min-height:46px;padding:0 12px;border:1px solid #cfdbea;border-radius:11px;background:#f9fbfd;cursor:pointer}
 .assignment-fields .assignment-all-questions input[type=checkbox]{appearance:auto;flex:0 0 19px;width:19px;height:19px;margin:0;padding:0;accent-color:var(--accent);cursor:pointer}
 .assignment-fields .assignment-all-questions input[type=checkbox]:focus:not(:focus-visible){outline:none}
