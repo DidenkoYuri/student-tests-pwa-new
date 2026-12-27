@@ -10,6 +10,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
   const [recipient, setRecipient] = useState('');
   const [testChoice, setTestChoice] = useState('one');
   const [topicIds, setTopicIds] = useState([]);
+  const [excludedTopicIds, setExcludedTopicIds] = useState([]);
   const [saving, setSaving] = useState(false);
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
@@ -32,7 +33,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
   async function save(e) {
     e.preventDefault();
     if (saving) return;
-    const ids = form.kind === 'memory' ? ['__memory__'] : testChoice === 'all' ? topics.map(t => t.id) : testChoice === 'multiple' ? topicIds : [form.topicId];
+    const ids = form.kind === 'memory' ? ['__memory__'] : testChoice === 'all' ? topics.map(t => t.id) : testChoice === 'except' ? topics.filter(t => !excludedTopicIds.includes(t.id)).map(t => t.id) : testChoice === 'multiple' ? topicIds : [form.topicId];
     const targets = recipient === 'grouped' ? groups.map(g => ({ groupId: g.id })) : recipient === 'all' ? [...groups.map(g => ({ groupId: g.id })), ...(isMainTeacher && students.length ? [{ allUngrouped: true }] : [])] : recipient === 'ungrouped' ? [{ allUngrouped: true }] : recipient === 'student' ? [{ studentId: form.studentId }] : [{ groupId: form.groupId }];
     if (!recipient || (recipient === 'group' && !form.groupId) || (recipient === 'student' && !form.studentId) || !ids.length || ids.some(id => !id) || !targets.length) { setMessage('Выберите получателей и тесты.'); return; }
     setSaving(true);
@@ -84,9 +85,10 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
         <div className="assignment-fields">
           <label>Вид теста<select value={form.kind === 'memory' ? 'memory' : form.includeMemory ? 'topic-memory' : 'topic'} onChange={e => setForm(f => ({ ...f, kind: e.target.value === 'memory' ? 'memory' : 'topic', includeMemory: e.target.value === 'topic-memory' }))}><option value="topic-memory">Тематические тесты с памятью</option><option value="topic">Тематические тесты без памяти</option><option value="memory">Тест на память отдельно</option></select></label>
           {form.kind === 'memory' && <label>Режим памяти<select value={form.memoryMode} onChange={e => update('memoryMode', e.target.value)}>{Object.entries(memoryModes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-          {form.kind === 'topic' && <label>Выбор тестов<select value={testChoice} onChange={e => setTestChoice(e.target.value)}><option value="one">Один тест</option><option value="multiple">Несколько тестов</option><option value="all">Все тесты</option></select></label>}
+          {form.kind === 'topic' && <label>Выбор тестов<select value={testChoice} onChange={e => setTestChoice(e.target.value)}><option value="one">Один тест</option><option value="multiple">Несколько тестов</option><option value="all">Все тесты</option><option value="except">Выбрать все, кроме</option></select></label>}
           {form.kind === 'topic' && testChoice === 'one' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
           {form.kind === 'topic' && testChoice === 'multiple' && <div className="assignment-topic-choices">{topics.map(t => <label key={t.id}><input type="checkbox" checked={topicIds.includes(t.id)} onChange={e => { const checked = e.target.checked; setTopicIds(ids => checked ? [...ids, t.id] : ids.filter(id => id !== t.id)); }}/> {t.title}</label>)}</div>}
+          {form.kind === 'topic' && testChoice === 'except' && <div><p className="assignment-hint">Отметьте тесты, которые нужно исключить.</p><div className="assignment-topic-choices">{topics.map(t => <label key={t.id}><input type="checkbox" checked={excludedTopicIds.includes(t.id)} onChange={e => { const checked = e.target.checked; setExcludedTopicIds(ids => checked ? [...ids, t.id] : ids.filter(id => id !== t.id)); }}/> {t.title}</label>)}</div></div>}
         </div>
       </section>
       <section className="assignment-section">
@@ -108,7 +110,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
           <label>Доступ до<input type="datetime-local" min={form.startsAt || undefined} value={form.endsAt} onChange={e => update('endsAt', e.target.value)}/></label>
         </div>
       </section>
-      <p className="assignment-hint">Получатели — {recipient === 'grouped' ? 'студенты доступных групп' : recipient === 'all' ? 'все доступные' : recipient === 'ungrouped' ? 'студенты без группы' : recipient === 'group' ? groups.find(g => g.id === form.groupId)?.groupName || 'выберите группу' : recipient === 'student' ? students.find(s => s.id === form.studentId)?.displayName || 'выберите студента' : 'не выбраны'} · {form.kind === 'memory' ? 'Память' : testChoice === 'all' ? 'Все тесты' : testChoice === 'multiple' ? `Выбрано тестов: ${topicIds.length}` : topics.find(t => t.id === form.topicId)?.title || 'Выберите тест'}</p>
+      <p className="assignment-hint">Получатели — {recipient === 'grouped' ? 'студенты доступных групп' : recipient === 'all' ? 'все доступные' : recipient === 'ungrouped' ? 'студенты без группы' : recipient === 'group' ? groups.find(g => g.id === form.groupId)?.groupName || 'выберите группу' : recipient === 'student' ? students.find(s => s.id === form.studentId)?.displayName || 'выберите студента' : 'не выбраны'} · {form.kind === 'memory' ? 'Память' : testChoice === 'all' ? 'Все тесты' : testChoice === 'except' ? `Выбрано тестов: ${topics.filter(t => !excludedTopicIds.includes(t.id)).length}` : testChoice === 'multiple' ? `Выбрано тестов: ${topicIds.length}` : topics.find(t => t.id === form.topicId)?.title || 'Выберите тест'}</p>
       <button className="primary-button assignment-submit" disabled={saving}>{saving ? 'Назначаю…' : 'Назначить тесты'}</button>
     </form>
     {message && <p className="assignment-message" role="status">{message}</p>}
