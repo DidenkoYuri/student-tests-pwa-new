@@ -284,6 +284,8 @@
 .assignment-topic-choices{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow:auto}
 .assignment-topic-choices label{display:flex;flex-direction:row;align-items:center;gap:8px}
 .assignment-topic-choices input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
+.assignment-fields .assignment-all-questions{flex-direction:row;align-items:center;gap:8px;align-self:end;min-height:44px}
+.assignment-all-questions input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
 .mobile-header-link+.profile-button{margin-left:10px}
 .mobile-download-page{flex:1;padding:26px 20px;overflow:auto}
 .mobile-download-page h1{margin:12px 0 8px;font:800 28px/1.2 var(--serif);letter-spacing:-1px}

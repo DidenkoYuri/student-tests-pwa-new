@@ -4,7 +4,7 @@ import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, Users } from 
 
 const modes = { memory: 'Память', normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
 const memoryModes = { memory: 'Лица и номера', memory_faces: 'Только лица', memory_plates: 'Только номера' };
-const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryModes[mode] : modes[mode];
+const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryModes[mode] : 'Тематический тест';
 export function TeacherAssignments({ topics, isMainTeacher }) {
   const [students, setStudents] = useState([]);
   const [recipient, setRecipient] = useState('');
@@ -92,8 +92,8 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
       <section className="assignment-section">
         <h2><ClipboardList size={20}/> 3. Параметры прохождения</h2>
         <div className="assignment-fields">
-          {form.kind === 'topic' && <><label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).filter(([v]) => v !== 'memory').map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}</>}
+          {form.kind === 'topic' && <><label>Количество вопросов<input type="number" min="1" required={form.mode !== 'full'} disabled={form.mode === 'full'} value={form.count} onChange={e => update('count', e.target.value)}/></label>
+          <label className="assignment-all-questions"><input type="checkbox" checked={form.mode === 'full'} onChange={e => update('mode', e.target.checked ? 'full' : 'normative')}/> Все вопросы теста</label></>}
           <label>{form.kind === 'memory' ? 'Время на прохождение теста на память, минут' : 'Время на прохождение основного теста, минут'}<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
           {(form.kind === 'memory' || form.includeMemory) && <label>Время предварительного просмотра, минут<input type="number" min="1" max="1440" required value={form.previewMinutes} onChange={e => update('previewMinutes', e.target.value)}/></label>}
           {form.kind === 'topic' && form.includeMemory && <label>Время проверки памяти после теста, минут<input type="number" min="1" max="1440" required value={form.memoryMinutes} onChange={e => update('memoryMinutes', e.target.value)}/></label>}
