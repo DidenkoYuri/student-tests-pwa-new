@@ -121,6 +121,7 @@ function App() {
   const [recallFaces, setRecallFaces] = useState([]);
   const [recallPlates, setRecallPlates] = useState([]);
   const [recallStep, setRecallStep] = useState('faces');
+  const [recallSeconds, setRecallSeconds] = useState(null);
   const [importFile, setImportFile] = useState(null);
   const [importStatus, setImportStatus] = useState('');
   const [importBusy, setImportBusy] = useState(false);
@@ -201,8 +202,24 @@ function App() {
     return () => window.clearInterval(timer);
   }, [page, memoryOnly, memoryMode]);
   useEffect(() => {
+    if (page !== 'recall') return undefined;
+    const minutes = session?.memoryMinutes;
+    if (!minutes) { setRecallSeconds(null); return undefined; }
+    const deadline = Math.min(Date.now() + minutes * 60000, session?.deadline ? new Date(session.deadline).getTime() : Infinity);
+    const tick = () => setRecallSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
+    tick();
+    const timer = window.setInterval(tick, 1000);
+    return () => { window.clearInterval(timer); setRecallSeconds(null); };
+  }, [page, session?.memoryMinutes, session?.deadline]);
+  useEffect(() => {
+    if (page === 'recall' && recallSeconds === 0 && memoryChallenge) {
+      if (memoryOnly) saveMemoryOnly();
+      else submitMemoryRecall();
+    }
+  }, [page, recallSeconds]);
+  useEffect(() => {
     if (page !== 'quiz' || !session || session.result) return undefined;
-    const deadline = session.deadline ? new Date(session.deadline).getTime() : Date.now() + TEST_DURATION_SECONDS * 1000;
+    const deadline = session.deadline ? new Date(session.deadline).getTime() - (session.memoryMinutes || 0) * 60000 : Date.now() + TEST_DURATION_SECONDS * 1000;
     const updateRemaining = () => setTestSeconds(Math.max(0, Math.ceil((deadline - Date.now()) / 1000)));
     updateRemaining();
     const timer = window.setInterval(updateRemaining, 1000);
@@ -475,7 +492,7 @@ function App() {
         setMemoryOnly(true);
         setMemoryMode(started.mode || 'memory');
         setMemorySeconds(MEMORY_DISPLAY_SECONDS); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
-        setSession({ assignmentId: assignment.id, memoryRunId: started.runId, deadline: started.deadline });
+        setSession({ assignmentId: assignment.id, memoryRunId: started.runId, deadline: started.deadline, memoryMinutes: assignment.minutes });
         setPage('memorize');
         return;
       }
@@ -485,7 +502,7 @@ function App() {
       const saved = (started.answers || []).slice(0, qs.length - 1).map((value, i) => ({ selected: value, correct: false, question: qs[i] }));
       setTopic(topicList.find(t => t.id === assignment.topicId) || { id: assignment.topicId, title: assignment.title });
       setSession({ clientAttemptId: started.sessionId, secureSessionId: started.sessionId, topicId: assignment.topicId,
-        assignmentId: assignment.id, deadline: started.deadline, questions: qs, index: Math.min(saved.length, qs.length - 1), mode: 'end' });
+        assignmentId: assignment.id, deadline: started.deadline, memoryMinutes: assignment.memoryMinutes || 2, questions: qs, index: Math.min(saved.length, qs.length - 1), mode: 'end' });
       setAnswers(saved); setSelected([]); setTyped(''); setChecked(false); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
       const memoryEnabled = assignment.includeMemory !== false && (await api.memorySettings()).enabled;
       setMemoryChallenge(memoryEnabled ? createMemoryChallenge(await api.memory().catch(() => null)) : null);
@@ -762,7 +779,7 @@ function App() {
         <div className="quiz-bottom">{session.mode === 'each' && !checked && <><span className="quiet-note">Не торопись — ты справишься</span><button className="primary-button" onClick={submitAnswer} disabled={!hasAnswer(current, typed, selected)}>Подтвердить <ArrowRight size={19}/></button></>}{session.mode === 'each' && checked ? <button className="primary-button" onClick={() => goNext()}>{session.index + 1 === questions.length ? 'К результатам' : 'Дальше'} <ArrowRight size={19}/></button> : session.mode === 'end' ? <><div className="end-mode-note">Ответ можно будет посмотреть после теста</div><button className="primary-button" onClick={submitAnswer} disabled={!hasAnswer(current, typed, selected)}>{session.index + 1 === questions.length ? 'Завершить тест' : 'Подтвердить'} <ArrowRight size={19}/></button></> : null}</div>
       </main>}
 
-      {page === 'recall' && memoryChallenge && <MemoryRecall challenge={memoryChallenge} step={recallStep} memoryMode={memoryOnly ? memoryMode : 'memory'} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={memoryOnly ? saveMemoryOnly : submitMemoryRecall}/>}
+      {page === 'recall' && memoryChallenge && <>{recallSeconds != null && <div className="recall-time" role="timer">Время проверки памяти · {formatCountdown(recallSeconds)}</div>}<MemoryRecall challenge={memoryChallenge} step={recallStep} memoryMode={memoryOnly ? memoryMode : 'memory'} faces={recallFaces} plates={recallPlates} onToggle={toggleRecall} onNext={() => setRecallStep('plates')} onBack={() => setRecallStep('faces')} onSubmit={memoryOnly ? saveMemoryOnly : submitMemoryRecall}/></>}
       {page === 'memoryResult' && session?.result?.memory && <main className="result-page memory-result-page">
         <div className="result-sparkle"><Sparkles size={23}/></div><span className="eyebrow muted">ТЕСТ · ПАМЯТЬ</span><h1>Результат запоминания</h1>
         <div className="memory-score-list">

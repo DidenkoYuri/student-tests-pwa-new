@@ -13,7 +13,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
   const [saving, setSaving] = useState(false);
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
-  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
+  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, memoryMinutes: 2, maxAttempts: 1, startsAt: '', endsAt: '' });
   const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
   async function load() {
     try { const [g, a, s] = await Promise.all([api.invitations(), api.teacherAssignments(), api.teacherStudents().catch(() => [])]); setGroups(g); setItems(a); setStudents(s.filter(x => !x.groupId)); }
@@ -40,7 +40,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     try {
       for (const target of targets) for (const topicId of ids) {
       await api.createAssignment({ ...form, groupId: null, studentId: null, allUngrouped: false, ...target, topicId, mode: form.kind === 'memory' ? form.memoryMode : form.mode, count: form.kind === 'memory' || form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
-        maxAttempts: Number(form.maxAttempts), startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
+        memoryMinutes: Number(form.memoryMinutes), maxAttempts: Number(form.maxAttempts), startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
         endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null });
       completed++;
       }
@@ -95,6 +95,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
           {form.kind === 'topic' && <><label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).filter(([v]) => v !== 'memory').map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}</>}
           <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
+          {form.kind === 'topic' && form.includeMemory && <label>Время проверки памяти после теста, минут<input type="number" min="1" max="1440" required value={form.memoryMinutes} onChange={e => update('memoryMinutes', e.target.value)}/><small>На предварительный просмотр отводится 2 минуты.</small></label>}
           <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
         </div>
       </section>
