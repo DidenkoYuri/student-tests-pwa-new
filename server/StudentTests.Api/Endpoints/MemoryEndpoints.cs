@@ -21,12 +21,13 @@ internal static class MemoryEndpoints
         var routes = app.MapGroup("").WithTags("Память");
         routes.MapGet("/api/memory-items", async (IWebHostEnvironment env, AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
-            if (!await StudentAccess.CanReadCatalog(http, db, ct))
+            if (http.User.IsInRole("student"))
             {
                 var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
                 var assigned = await db.Database.SqlQuery<bool>($"""
-                    SELECT EXISTS(SELECT 1 FROM test_assignments a WHERE a.student_id={student}
-                      AND a.include_memory AND (a.starts_at IS NULL OR a.starts_at <= now())
+                    SELECT EXISTS(SELECT 1 FROM test_assignments a JOIN "Users" u ON u."Id"={student}
+                      AND (a.student_id=u."Id" OR a.group_id=u."StudyGroupId")
+                      AND (a.include_memory OR a.mode IN ('memory','memory_faces','memory_plates')) AND (a.starts_at IS NULL OR a.starts_at <= now())
                       AND (a.ends_at IS NULL OR a.ends_at > now())) AS "Value"
                     """).SingleAsync(ct);
                 if (!assigned) return Results.Forbid();

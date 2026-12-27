@@ -227,7 +227,7 @@ function App() {
   }, [page, session?.result]);
   useEffect(() => {
     if (page !== 'quiz' || testSeconds !== 0 || !session) return;
-    if (session.assignmentId) { setDataMessage('Время истекло. Попросите преподавателя разрешить продолжение.'); window.alert('Время истекло. Попросите преподавателя разрешить продолжение.'); setPage('studentAssignments'); return; }
+    if (session.assignmentId) { setDataMessage('Время истекло. Попросите преподавателя разрешить продолжение.'); window.alert('Время истекло. Попросите преподавателя разрешить продолжение.'); setPage('home'); return; }
     const timedAnswers = [...answers];
     if (timedAnswers.length <= session.index && current) {
       const currentAnswer = ['text','number','essay'].includes(current.type) ? typed : selected;
@@ -390,7 +390,6 @@ function App() {
     } catch (error) {
       setDataMessage(error.status === 401 ? 'Сессия истекла. Войдите в аккаунт заново.' :
         error.status === 403 ? 'Для прохождения теста нужен аккаунт обучающегося.' : 'Не удалось загрузить вопросы с сервера.');
-      if (error.status === 401) { setUser(null); setPage('home'); setAuthMessage('Сессия истекла. Войдите заново.'); }
       return;
     }
     setMemoryOnly(false);
@@ -644,22 +643,21 @@ function App() {
       {page === 'adminMemory' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
       {page === 'adminTests' && <AdminTestsPage/>}
       </div>}
-      {page === 'home' && user?.role === 'student' && <button className="secondary-button assigned-link" onClick={() => setPage('studentAssignments')}>Назначенные тесты <ChevronRight size={17}/></button>}
       {page === 'home' && <main className="home-page">
         <div className="profile-breadcrumb student-breadcrumb"><span>Тесты</span><span>Личный кабинет</span></div>
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
-        {!user.groupName && user.role === 'student' && <p>Вы вошли без учебной группы. Индивидуальные задания доступны в разделе «Назначенные тесты».</p>}
+        {user.role === 'student' ? <StudentAssignments onStart={startAssigned} embedded/> : <>
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
         {memoryEnabledForStudent && <div className="standalone-memory">{[['memory','Лица и номера'],['memory_faces','Только лица'],['memory_plates','Только номера']].map(([mode,label]) => <button key={mode} className="secondary-button" onClick={() => startMemoryOnly(mode)}><Sparkles size={18}/> Память · {label}</button>)}</div>}
         <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
         {topicList.some(item => item.questionCount > 0) && <section className="continue-card"><span className="continue-icon"><Clock3 size={18}/></span><div><strong>Есть пять минут?</strong><p>Начни с короткого теста из 10 вопросов</p></div><button onClick={() => { const available = topicList.filter(item => item.questionCount > 0); setTopic(available[Math.floor(Math.random() * available.length)]); setCount(10); setPage('setup'); }} aria-label="Начать короткий тест"><ArrowRight size={20}/></button></section>}
+        </>}
       </main>}
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
       {page === 'assignments' && ['teacher','faculty_head','group_head'].includes(user.role) && <TeacherAssignments topics={topicList} isMainTeacher={user.role === 'teacher'}/>}
-      {page === 'studentAssignments' && user.role === 'student' && <StudentAssignments onStart={startAssigned}/>}
       {page === 'accessHeads' && user.role === 'teacher' && <AccessHeadsPage/>}
       {page === 'guide' && user.role === 'teacher' && <TeacherGuidePage/>}
       {page === 'settings' && user.role === 'teacher' && <main className="teacher-page teacher-settings-page">

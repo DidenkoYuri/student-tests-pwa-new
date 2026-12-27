@@ -126,7 +126,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     </section>
   </main>;
 }
-export function StudentAssignments({ onStart }) {
+export function StudentAssignments({ onStart, embedded = false }) {
   const [items,setItems] = useState([]), [message,setMessage] = useState('');
   const [loading,setLoading] = useState(false);
   async function refresh() {
@@ -136,10 +136,11 @@ export function StudentAssignments({ onStart }) {
     finally { setLoading(false); }
   }
   useEffect(() => { refresh(); window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh); }, []);
-  return <main className="teacher-page"><h1>Назначенные тесты</h1>
+  const content = <><div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Тесты</h2></div></div>
     <button className="secondary-button" disabled={loading} onClick={refresh}>{loading ? 'Загрузка…' : 'Обновить назначения'}</button>
     <p role="status">{message || (!loading && !items.length ? 'Пока нет назначенных тестов.' : '')}</p>{items.map(a => <article className="recall-board" key={a.id}>
     <strong>{a.title}</strong><p>{assignmentMode(a.mode)} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
-    <button className="primary-button" onClick={() => onStart(a)}>Начать или продолжить</button></article>)}</main>;
+    <button className="primary-button" onClick={() => onStart(a)}>Начать или продолжить</button></article>)}</>;
+  return embedded ? content : <main className="teacher-page">{content}</main>;
 }
 

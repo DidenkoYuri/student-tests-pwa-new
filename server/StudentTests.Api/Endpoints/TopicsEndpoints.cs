@@ -22,8 +22,19 @@ internal static class TopicsEndpoints
         var routes = app.MapGroup("").WithTags("Тесты");
         routes.MapGet("/api/topics", async (AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
-            if (!await StudentAccess.CanReadCatalog(http, db, ct)) return Results.Ok(Array.Empty<TopicDto>());
-            return Results.Ok(await db.Topics.AsNoTracking().Where(x => x.IsActive).OrderBy(x => x.SortOrder)
+            var query = db.Topics.AsNoTracking().Where(x => x.IsActive);
+            if (http.User.IsInRole("student"))
+            {
+                var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+                var ids = await db.Database.SqlQuery<string>($"""
+                    SELECT DISTINCT a.topic_id AS "Value" FROM test_assignments a
+                    JOIN "Users" u ON u."StudyGroupId"=a.group_id OR u."Id"=a.student_id
+                    WHERE u."Id"={student} AND a.mode NOT IN ('memory','memory_faces','memory_plates')
+                    AND (a.starts_at IS NULL OR a.starts_at <= now()) AND (a.ends_at IS NULL OR a.ends_at > now())
+                    """).ToListAsync(ct);
+                query = query.Where(x => ids.Contains(x.Id));
+            }
+            return Results.Ok(await query.OrderBy(x => x.SortOrder)
                 .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count)).ToListAsync(ct));
         }).RequireAuthorization().WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
 

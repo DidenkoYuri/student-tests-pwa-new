@@ -27,11 +27,7 @@ public static class SecureQuiz
             if (!http.User.IsInRole("student")) return Results.Forbid();
             if (request.Count is <= 0) return Results.BadRequest();
             var student = Guid.Parse(http.User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-            if (!await StudentAccess.HasGroup(db, student, ct)) return Results.Forbid();
-            if (!await db.Topics.AnyAsync(t => t.Id == topicId && t.IsActive, ct)) return Results.NotFound();
-            var id = await CreateAssigned(db, topicId, student, request.Count, ct);
-            if (id is null) return Results.BadRequest();
-            return await ResumeAssigned(db, id.Value, "[]", null, ct);
+            return Results.Forbid(); // Student sessions are created through assigned tests.
 
         });
         routes.MapPost("/finish", async (FinishSecureQuiz request, AppDbContext db, HttpContext http, CancellationToken ct) =>
