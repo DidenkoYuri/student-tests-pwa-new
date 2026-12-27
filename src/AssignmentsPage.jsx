@@ -82,7 +82,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
       <section className="assignment-section">
         <h2><BookOpen size={20}/> 2. Тесты</h2>
         <div className="assignment-fields">
-          <label>Вид теста<select value={form.kind} onChange={e => update('kind', e.target.value)}><option value="topic">Тематические тесты</option><option value="memory">Память отдельно</option></select></label>
+          <label>Вид теста<select value={form.kind === 'memory' ? 'memory' : form.includeMemory ? 'topic-memory' : 'topic'} onChange={e => setForm(f => ({ ...f, kind: e.target.value === 'memory' ? 'memory' : 'topic', includeMemory: e.target.value === 'topic-memory' }))}><option value="topic-memory">Тематические тесты с памятью</option><option value="topic">Тематические тесты без памяти</option><option value="memory">Тест на память отдельно</option></select></label>
           {form.kind === 'memory' && <label>Режим памяти<select value={form.memoryMode} onChange={e => update('memoryMode', e.target.value)}>{Object.entries(memoryModes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
           {form.kind === 'topic' && <label>Выбор тестов<select value={testChoice} onChange={e => setTestChoice(e.target.value)}><option value="one">Один тест</option><option value="multiple">Несколько тестов</option><option value="all">Все тесты</option></select></label>}
           {form.kind === 'topic' && testChoice === 'one' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
@@ -93,7 +93,6 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
         <h2><ClipboardList size={20}/> 3. Параметры прохождения</h2>
         <div className="assignment-fields">
           {form.kind === 'topic' && <><label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).filter(([v]) => v !== 'memory').map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-          <label>Тест на память<select value={form.includeMemory ? 'yes' : 'no'} onChange={e => update('includeMemory', e.target.value === 'yes')}><option value="yes">С памятью</option><option value="no">Без памяти</option></select></label>
           {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}</>}
           <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
           <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
