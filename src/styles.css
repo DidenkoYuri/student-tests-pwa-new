@@ -745,6 +745,12 @@
 .assignment-delete-tools { justify-content: space-between; flex-wrap: wrap; margin: 12px 0; }
 .assignment-delete-tools label, .assignment-delete-check { cursor: pointer; font-weight: 700; }
 .assignment-delete-tools input, .assignment-delete-check input { width: 19px; height: 19px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
+.assignment-group-card { border: 1px solid #cfdbea; border-radius: 12px; margin: 10px 0; padding: 14px; background: #f9fbfd; }
+.assignment-group-card summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; }
+.assignment-group-card summary > span:first-child { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.assignment-group-card summary small, .assignment-expand { color: #647588; font-size: 13px; }
+.assignment-group-select { display: flex; align-items: center; gap: 8px; margin: 14px 0; font-size: 13px; cursor: pointer; }
+.assignment-group-select input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .assignment-item p { margin: 4px 0 0; }
 .assignment-item .secondary-button, .assignment-list > .secondary-button { position: static; }
 .assignment-message { color: var(--accent); }

@@ -16,6 +16,11 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
   const [deleting, setDeleting] = useState(false);
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
+  const groupedItems = Object.values(items.reduce((groups, item) => {
+    const key = JSON.stringify([item.topicId, item.mode, item.count, item.minutes, item.maxAttempts, item.includeMemory, item.memoryMinutes, item.previewMinutes, item.startsAt, item.endsAt]);
+    (groups[key] ||= { key, items: [] }).items.push(item);
+    return groups;
+  }, {}));
   const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, memoryMinutes: 2, previewMinutes: 2, maxAttempts: 1, startsAt: '', endsAt: '' });
   const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
   async function load() {
@@ -125,7 +130,11 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
         <label><input type="checkbox" checked={items.every(a => deleteIds.includes(a.id))} disabled={deleting} onChange={e => setDeleteIds(e.target.checked ? items.map(a => a.id) : [])}/> Удалить все назначения</label>
         <button className="teacher-student-delete" disabled={!deleteIds.length || deleting} onClick={() => removeAssignments(deleteIds)}>{deleting ? 'Удаляю…' : `Удалить выбранные (${deleteIds.length})`}</button>
       </div>}
-      {items.map(a => <article className="assignment-item" key={a.id}><label className="assignment-delete-check"><input type="checkbox" aria-label={`Выбрать для удаления: ${a.title}, ${a.groupName}`} disabled={deleting} checked={deleteIds.includes(a.id)} onChange={e => { const checked = e.target.checked; setDeleteIds(ids => checked ? [...ids, a.id] : ids.filter(id => id !== a.id)); }}/><span><strong>{a.title}</strong><p>{a.groupName} · {assignmentMode(a.mode)} · {a.minutes} мин.</p></span></label><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
+      {groupedItems.map(group => { const a = group.items[0]; const ids = group.items.map(x => x.id); return <details className="assignment-group-card" key={group.key}>
+        <summary><span><strong>{a.title}</strong><small>{group.items.length} назначений · {assignmentMode(a.mode)} · {a.minutes} мин. · {a.maxAttempts} попыток</small></span><span className="assignment-expand">Получатели и прогресс</span></summary>
+        <label className="assignment-group-select"><input type="checkbox" checked={ids.every(id => deleteIds.includes(id))} disabled={deleting} onChange={e => { const checked = e.target.checked; setDeleteIds(current => checked ? [...new Set([...current, ...ids])] : current.filter(id => !ids.includes(id))); }}/> Выбрать все назначения этого теста</label>
+        {group.items.map(item => <article className="assignment-item" key={item.id}><label className="assignment-delete-check"><input type="checkbox" aria-label={`Выбрать для удаления: ${item.title}, ${item.groupName}`} disabled={deleting} checked={deleteIds.includes(item.id)} onChange={e => { const checked = e.target.checked; setDeleteIds(ids => checked ? [...ids, item.id] : ids.filter(id => id !== item.id)); }}/><span><strong>{item.groupName}</strong></span></label><button className="secondary-button" onClick={() => inspect(item.id)}>Показать прогресс</button></article>)}
+      </details>; })}
     </section>
     {selected && <section className="assignment-list"><h2><Clock3 size={21}/> Прогресс группы</h2>{monitor.map(s => <article className="assignment-item" key={s.studentId}><div><strong>{s.name}</strong><p>{({active:'Проходит', finished:'Завершено', expired:'Время истекло', paused:'Приостановлено'})[s.status] || 'Не начал'} · {s.answered} / {s.total}</p></div>
       {s.sessionId && selected && !memoryModes[items.find(a => a.id === selected)?.mode] && s.status === 'active' && <button className="secondary-button" onClick={() => pause(s.sessionId)}>Приостановить</button>}
