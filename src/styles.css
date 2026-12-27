@@ -739,6 +739,10 @@
 .assignment-submit { justify-self: start; min-width: 190px; min-height: 48px; }
 .assignment-list { max-width: 1000px; margin-top: 20px; }
 .assignment-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-top: 1px solid #e4eaf2; }
+.assignment-delete-tools, .assignment-delete-tools label, .assignment-delete-check { display: flex; align-items: center; gap: 10px; }
+.assignment-delete-tools { justify-content: space-between; flex-wrap: wrap; margin: 12px 0; }
+.assignment-delete-tools label, .assignment-delete-check { cursor: pointer; font-weight: 700; }
+.assignment-delete-tools input, .assignment-delete-check input { width: 19px; height: 19px; margin: 0; flex-shrink: 0; accent-color: var(--accent); }
 .assignment-item p { margin: 4px 0 0; }
 .assignment-item .secondary-button, .assignment-list > .secondary-button { position: static; }
 .assignment-message { color: var(--accent); }

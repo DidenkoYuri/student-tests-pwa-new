@@ -12,6 +12,8 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
   const [topicIds, setTopicIds] = useState([]);
   const [excludedTopicIds, setExcludedTopicIds] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [deleteIds, setDeleteIds] = useState([]);
+  const [deleting, setDeleting] = useState(false);
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
   const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, memoryMinutes: 2, previewMinutes: 2, maxAttempts: 1, startsAt: '', endsAt: '' });
@@ -57,14 +59,16 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     try { await api.resumeAssignment(id); await inspect(selected); setMessage('Продолжение разрешено.'); }
     catch (e) { setMessage(e.message); }
   }
-  async function removeAssignment(item) {
-    if (!window.confirm(`Удалить назначение «${item.title}» для «${item.groupName}»? История завершённых тестов сохранится.`)) return;
-    try {
-      await api.deleteAssignment(item.id);
-      if (selected === item.id) { setSelected(null); setMonitor([]); }
-      setItems(current => current.filter(a => a.id !== item.id));
-      setMessage('Назначение удалено.');
-    } catch (e) { setMessage(e.message); }
+  async function removeAssignments(ids) {
+    if (!ids.length || deleting || !window.confirm(`Удалить назначения (${ids.length})? История завершённых тестов сохранится.`)) return;
+    setDeleting(true);
+    const results = await Promise.allSettled(ids.map(id => api.deleteAssignment(id)));
+    const removed = ids.filter((id, index) => results[index].status === 'fulfilled');
+    if (removed.includes(selected)) { setSelected(null); setMonitor([]); }
+    setItems(current => current.filter(a => !removed.includes(a.id)));
+    setDeleteIds(current => current.filter(id => !removed.includes(id)));
+    setMessage(`Удалено назначений: ${removed.length} из ${ids.length}.` + (removed.length < ids.length ? ' Часть назначений удалить не удалось. Повторите попытку.' : ''));
+    setDeleting(false);
   }
   return <main className="teacher-page assignments-page">
     <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
@@ -117,7 +121,11 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     <section className="assignment-list">
       <h2><Users size={21}/> Назначенные тесты</h2>
       {!items.length && <p className="assignment-empty">Назначений пока нет.</p>}
-      {items.map(a => <article className="assignment-item" key={a.id}><div><strong>{a.title}</strong><p>{a.groupName} · {assignmentMode(a.mode)} · {a.minutes} мин.</p></div><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button><button className="teacher-student-delete" onClick={() => removeAssignment(a)}>Удалить назначение</button></article>)}
+      {!!items.length && <div className="assignment-delete-tools">
+        <label><input type="checkbox" checked={items.every(a => deleteIds.includes(a.id))} disabled={deleting} onChange={e => setDeleteIds(e.target.checked ? items.map(a => a.id) : [])}/> Удалить все назначения</label>
+        <button className="teacher-student-delete" disabled={!deleteIds.length || deleting} onClick={() => removeAssignments(deleteIds)}>{deleting ? 'Удаляю…' : `Удалить выбранные (${deleteIds.length})`}</button>
+      </div>}
+      {items.map(a => <article className="assignment-item" key={a.id}><label className="assignment-delete-check"><input type="checkbox" aria-label={`Выбрать для удаления: ${a.title}, ${a.groupName}`} disabled={deleting} checked={deleteIds.includes(a.id)} onChange={e => { const checked = e.target.checked; setDeleteIds(ids => checked ? [...ids, a.id] : ids.filter(id => id !== a.id)); }}/><span><strong>{a.title}</strong><p>{a.groupName} · {assignmentMode(a.mode)} · {a.minutes} мин.</p></span></label><button className="secondary-button" onClick={() => inspect(a.id)}>Показать прогресс</button></article>)}
     </section>
     {selected && <section className="assignment-list"><h2><Clock3 size={21}/> Прогресс группы</h2>{monitor.map(s => <article className="assignment-item" key={s.studentId}><div><strong>{s.name}</strong><p>{({active:'Проходит', finished:'Завершено', expired:'Время истекло', paused:'Приостановлено'})[s.status] || 'Не начал'} · {s.answered} / {s.total}</p></div>
       {s.sessionId && selected && !memoryModes[items.find(a => a.id === selected)?.mode] && s.status === 'active' && <button className="secondary-button" onClick={() => pause(s.sessionId)}>Приостановить</button>}
