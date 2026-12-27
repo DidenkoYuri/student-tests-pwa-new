@@ -281,6 +281,9 @@
 .mobile-header-link{display:flex;align-items:center;gap:6px;margin-left:auto;padding:8px 10px;border:0;border-radius:10px;background:#E9EEF6;color:#283C5F;font-size:12px;font-weight:700}
 .mobile-header-link:not(.guest-link){margin-left:auto}
 .topbar .profile-button{display:grid;place-items:center;padding:0;line-height:1}
+.assignment-topic-choices{display:flex;flex-direction:column;gap:8px;max-height:240px;overflow:auto}
+.assignment-topic-choices label{display:flex;flex-direction:row;align-items:center;gap:8px}
+.assignment-topic-choices input[type=checkbox]{width:18px;height:18px;flex-shrink:0;accent-color:var(--accent)}
 .mobile-header-link+.profile-button{margin-left:10px}
 .mobile-download-page{flex:1;padding:26px 20px;overflow:auto}
 .mobile-download-page h1{margin:12px 0 8px;font:800 28px/1.2 var(--serif);letter-spacing:-1px}

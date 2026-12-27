@@ -641,7 +641,7 @@ function App() {
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
       {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
-      {page === 'assignments' && ['teacher','faculty_head','group_head'].includes(user.role) && <TeacherAssignments topics={topicList}/>}
+      {page === 'assignments' && ['teacher','faculty_head','group_head'].includes(user.role) && <TeacherAssignments topics={topicList} isMainTeacher={user.role === 'teacher'}/>}
       {page === 'studentAssignments' && user.role === 'student' && <StudentAssignments onStart={startAssigned}/>}
       {page === 'accessHeads' && user.role === 'teacher' && <AccessHeadsPage/>}
       {page === 'guide' && user.role === 'teacher' && <TeacherGuidePage/>}

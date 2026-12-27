@@ -5,9 +5,12 @@ import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, Users } from 
 const modes = { memory: 'Память', normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
 const memoryModes = { memory: 'Лица и номера', memory_faces: 'Только лица', memory_plates: 'Только номера' };
 const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryModes[mode] : modes[mode];
-export function TeacherAssignments({ topics }) {
+export function TeacherAssignments({ topics, isMainTeacher }) {
   const [students, setStudents] = useState([]);
-  const [recipient, setRecipient] = useState('group');
+  const [recipient, setRecipient] = useState('');
+  const [testChoice, setTestChoice] = useState('one');
+  const [topicIds, setTopicIds] = useState([]);
+  const [saving, setSaving] = useState(false);
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
   const [monitor, setMonitor] = useState([]), [analytics, setAnalytics] = useState(null), [message, setMessage] = useState('');
   const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, maxAttempts: 1, startsAt: '', endsAt: '' });
@@ -28,12 +31,22 @@ export function TeacherAssignments({ topics }) {
   }, [selected]);
   async function save(e) {
     e.preventDefault();
+    if (saving) return;
+    const ids = form.kind === 'memory' ? ['__memory__'] : testChoice === 'all' ? topics.map(t => t.id) : testChoice === 'multiple' ? topicIds : [form.topicId];
+    const targets = recipient === 'all' ? [...groups.map(g => ({ groupId: g.id })), ...(isMainTeacher && students.length ? [{ allUngrouped: true }] : [])] : recipient === 'ungrouped' ? [{ allUngrouped: true }] : recipient === 'student' ? [{ studentId: form.studentId }] : [{ groupId: form.groupId }];
+    if (!recipient || (recipient === 'group' && !form.groupId) || (recipient === 'student' && !form.studentId) || !ids.length || ids.some(id => !id) || !targets.length) { setMessage('Выберите получателей и тесты.'); return; }
+    setSaving(true);
+    let completed = 0;
     try {
-      const result = await api.createAssignment({ ...form, groupId: recipient === 'group' ? form.groupId : null, studentId: recipient === 'student' ? form.studentId : null, allUngrouped: recipient === 'ungrouped', topicId: form.kind === 'memory' ? '__memory__' : form.topicId, mode: form.kind === 'memory' ? form.memoryMode : form.mode, count: form.kind === 'memory' || form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
+      for (const target of targets) for (const topicId of ids) {
+      await api.createAssignment({ ...form, groupId: null, studentId: null, allUngrouped: false, ...target, topicId, mode: form.kind === 'memory' ? form.memoryMode : form.mode, count: form.kind === 'memory' || form.mode === 'full' ? null : Number(form.count), minutes: Number(form.minutes),
         maxAttempts: Number(form.maxAttempts), startsAt: form.startsAt ? new Date(form.startsAt).toISOString() : null,
         endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null });
-      setMessage(result.assigned != null ? `Тест назначен студентам без группы: ${result.assigned}.` : 'Тест назначен.'); await load();
-    } catch (e) { setMessage(e.message); }
+      completed++;
+      }
+      setMessage('Назначения сохранены.'); await load();
+    } catch (e) { setMessage(`Сохранено назначений: ${completed}. ${e.message} Проверьте список перед повтором.`); await load(); }
+    finally { setSaving(false); }
   }
   async function pause(id) {
     try { await api.pauseAssignment(id); await inspect(selected); setMessage('Попытка приостановлена.'); }
@@ -55,22 +68,29 @@ export function TeacherAssignments({ topics }) {
   return <main className="teacher-page assignments-page">
     <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
     <h1>Назначения тестов</h1>
-    <p className="assignments-intro">Назначайте тесты учебным группам и следите за прохождением.</p>
+    <p className="assignments-intro">Выберите получателей, тесты и параметры прохождения.</p>
     <form className="assignment-form" onSubmit={save}>
       <section className="assignment-section">
-        <h2><BookOpen size={20}/> Тест и группа</h2>
+        <h2><Users size={20}/> 1. Получатели</h2>
         <div className="assignment-fields">
-          <label>Вид теста<select value={form.kind} onChange={e => update('kind', e.target.value)}><option value="topic">Общий тест</option><option value="memory">Память</option></select></label>
-          {form.kind === 'memory' && <label>Режим памяти<select value={form.memoryMode} onChange={e => update('memoryMode', e.target.value)}>{Object.entries(memoryModes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
-          {form.kind === 'topic' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
-          <label>Получатель<select value={recipient} onChange={e => setRecipient(e.target.value)}><option value="group">Группа</option><option value="student">Студент без группы</option><option value="ungrouped">Все студенты без группы</option></select></label>
+          <label>Кому назначить<select required value={recipient} onChange={e => setRecipient(e.target.value)}><option value="">Выберите получателей</option><option value="all">Для всех доступных получателей</option><option value="group">Группа</option>{isMainTeacher && <><option value="ungrouped">Все студенты без группы</option><option value="student">Студент без группы</option></>}</select></label>
           {recipient === 'group' && <label>Группа<select required value={form.groupId} onChange={e => update('groupId', e.target.value)}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>}
           {recipient === 'student' && <label>Студент<select required value={form.studentId || ''} onChange={e => update('studentId', e.target.value)}><option value="">Выберите студента</option>{students.map(s => <option key={s.id} value={s.id}>{s.displayName} · {s.login}</option>)}</select></label>}
-          {recipient === 'ungrouped' && <p>Получателей без группы сейчас: {students.length}. Назначение получат только они.</p>}
+          {recipient === 'ungrouped' && <p>Студентов без группы: {students.length}</p>}
         </div>
       </section>
       <section className="assignment-section">
-        <h2><ClipboardList size={20}/> Параметры прохождения</h2>
+        <h2><BookOpen size={20}/> 2. Тесты</h2>
+        <div className="assignment-fields">
+          <label>Вид теста<select value={form.kind} onChange={e => update('kind', e.target.value)}><option value="topic">Тематические тесты</option><option value="memory">Память отдельно</option></select></label>
+          {form.kind === 'memory' && <label>Режим памяти<select value={form.memoryMode} onChange={e => update('memoryMode', e.target.value)}>{Object.entries(memoryModes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
+          {form.kind === 'topic' && <label>Выбор тестов<select value={testChoice} onChange={e => setTestChoice(e.target.value)}><option value="one">Один тест</option><option value="multiple">Несколько тестов</option><option value="all">Все тесты</option></select></label>}
+          {form.kind === 'topic' && testChoice === 'one' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
+          {form.kind === 'topic' && testChoice === 'multiple' && <div className="assignment-topic-choices">{topics.map(t => <label key={t.id}><input type="checkbox" checked={topicIds.includes(t.id)} onChange={e => { const checked = e.target.checked; setTopicIds(ids => checked ? [...ids, t.id] : ids.filter(id => id !== t.id)); }}/> {t.title}</label>)}</div>}
+        </div>
+      </section>
+      <section className="assignment-section">
+        <h2><ClipboardList size={20}/> 3. Параметры прохождения</h2>
         <div className="assignment-fields">
           {form.kind === 'topic' && <><label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).filter(([v]) => v !== 'memory').map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>Тест на память<select value={form.includeMemory ? 'yes' : 'no'} onChange={e => update('includeMemory', e.target.value === 'yes')}><option value="yes">С памятью</option><option value="no">Без памяти</option></select></label>
@@ -87,7 +107,8 @@ export function TeacherAssignments({ topics }) {
           <label>Доступ до<input type="datetime-local" min={form.startsAt || undefined} value={form.endsAt} onChange={e => update('endsAt', e.target.value)}/></label>
         </div>
       </section>
-      <button className="primary-button assignment-submit">Назначить тест</button>
+      <p className="assignment-hint">Получатели — {recipient === 'all' ? 'все доступные' : recipient === 'ungrouped' ? 'студенты без группы' : recipient === 'group' ? groups.find(g => g.id === form.groupId)?.groupName || 'выберите группу' : recipient === 'student' ? students.find(s => s.id === form.studentId)?.displayName || 'выберите студента' : 'не выбраны'} · {form.kind === 'memory' ? 'Память' : testChoice === 'all' ? 'Все тесты' : testChoice === 'multiple' ? `Выбрано тестов: ${topicIds.length}` : topics.find(t => t.id === form.topicId)?.title || 'Выберите тест'}</p>
+      <button className="primary-button assignment-submit" disabled={saving}>{saving ? 'Назначаю…' : 'Назначить тесты'}</button>
     </form>
     {message && <p className="assignment-message" role="status">{message}</p>}
     <section className="assignment-list">
