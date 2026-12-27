@@ -28,7 +28,7 @@ internal static class AuthEndpoints
                 """).ToListAsync(ct);
             return Results.Ok(new UserDto(id.ToString(), principal.FindFirstValue(ClaimTypes.Name)!,
                 principal.FindFirstValue("login") ?? principal.FindFirstValue(ClaimTypes.Email)!,
-                principal.FindFirstValue(ClaimTypes.Role)!, group.FirstOrDefault()));
+                principal.FindFirstValue(ClaimTypes.Role)!, group.FirstOrDefault(), group.Count != 0));
         }).RequireAuthorization().WithSummary("Текущий аккаунт").Produces<UserDto>(200).Produces<ApiError>(401).Produces<ApiError>(500);
 
         routes.MapGet("/api/auth/password-policy", (IWebHostEnvironment env) => Results.Ok(new
@@ -138,7 +138,7 @@ internal static class AuthEndpoints
         return Results.Ok(ToUserDto(user));
     }
 
-    internal static UserDto ToUserDto(AppUser user) => new(user.Id.ToString(), user.DisplayName, user.Login, user.Role);
+    internal static UserDto ToUserDto(AppUser user) => new(user.Id.ToString(), user.DisplayName, user.Login, user.Role, HasGroupAccess: user.StudyGroupId.HasValue);
     internal static Task SignIn(HttpContext http, AppUser user) => http.SignInAsync(CookieAuthenticationDefaults.AuthenticationScheme,
         new ClaimsPrincipal(new ClaimsIdentity([
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Name, user.DisplayName),
