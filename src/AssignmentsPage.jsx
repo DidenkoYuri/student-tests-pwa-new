@@ -94,7 +94,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
         <div className="assignment-fields">
           {form.kind === 'topic' && <><label>Профиль<select value={form.mode} onChange={e => setForm(f => ({ ...f, mode: e.target.value, count: e.target.value === 'normative' ? 10 : 20 }))}>{Object.entries(modes).filter(([v]) => v !== 'memory').map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           {form.mode !== 'full' && <label>Количество вопросов<input type="number" min="1" required value={form.count} onChange={e => update('count', e.target.value)}/></label>}</>}
-          <label>Время, минут<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
+          <label>{form.kind === 'memory' ? 'Время на прохождение теста на память, минут' : 'Время на прохождение основного теста, минут'}<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
           {(form.kind === 'memory' || form.includeMemory) && <label>Время предварительного просмотра, минут<input type="number" min="1" max="1440" required value={form.previewMinutes} onChange={e => update('previewMinutes', e.target.value)}/></label>}
           {form.kind === 'topic' && form.includeMemory && <label>Время проверки памяти после теста, минут<input type="number" min="1" max="1440" required value={form.memoryMinutes} onChange={e => update('memoryMinutes', e.target.value)}/></label>}
           <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
