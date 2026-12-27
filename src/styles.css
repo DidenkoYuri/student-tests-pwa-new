@@ -751,6 +751,11 @@
 .assignment-group-card summary small, .assignment-expand { color: #647588; font-size: 13px; }
 .assignment-group-select { display: flex; align-items: center; gap: 8px; margin: 14px 0; font-size: 13px; cursor: pointer; }
 .assignment-group-select input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+.group-edit-panel { display: grid; gap: 14px; padding: 18px; margin-top: 14px; border: 1px solid #cfdbea; border-radius: 12px; }
+.group-edit-panel form, .group-edit-member { display: flex; align-items: end; gap: 12px; flex-wrap: wrap; }
+.group-edit-panel form label { display: grid; gap: 6px; flex: 1; min-width: 180px; }
+.group-edit-panel input, .group-edit-panel select { min-height: 42px; padding: 8px 12px; border: 1px solid #cfdbea; border-radius: 10px; background: #f9fbfd; }
+.group-edit-member { justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #e4eaf2; }
 .assignment-item p { margin: 4px 0 0; }
 .assignment-item .secondary-button, .assignment-list > .secondary-button { position: static; }
 .assignment-message { color: var(--accent); }

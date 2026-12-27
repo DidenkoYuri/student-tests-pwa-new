@@ -33,6 +33,32 @@ export default function InvitationsPage({ performanceOnly = false }) {
   const [expandedStudent, setExpandedStudent] = useState(null);
   const [busy, setBusy] = useState(false);
   const [deletingAttempt, setDeletingAttempt] = useState(null);
+  const [editingGroup, setEditingGroup] = useState(null);
+  const [editName, setEditName] = useState('');
+  const [available, setAvailable] = useState([]);
+  const [editMembers, setEditMembers] = useState([]);
+  const [chosenStudent, setChosenStudent] = useState('');
+  async function editGroup(g) {
+    if (editingGroup === g.id) { setEditingGroup(null); return; }
+    setBusy(true); setMessage('');
+    try {
+      const [members, free] = await Promise.all([api.groupStudents(g.id), api.availableStudents()]);
+      setEditMembers(members); setAvailable(free); setEditName(g.groupName); setChosenStudent('');
+      setSelectedGroup(null); setEditingGroup(g.id);
+    } catch (e) { setMessage(e.message); }
+    finally { setBusy(false); }
+  }
+  async function changeMember(groupId, studentId, add) {
+    if (!add && !window.confirm('Удалить студента из группы? Аккаунт и история сохранятся.')) return;
+    setBusy(true); setMessage('');
+    try {
+      await (add ? api.addGroupStudent(groupId, studentId) : api.removeGroupStudent(groupId, studentId));
+      const [members, free] = await Promise.all([api.groupStudents(groupId), api.availableStudents()]);
+      setEditMembers(members); setAvailable(free); setChosenStudent('');
+      setMessage(add ? 'Студент добавлен.' : 'Студент удалён из группы.');
+    } catch (e) { setMessage(e.message); }
+    finally { setBusy(false); }
+  }
   async function deleteAttempt(attempt, student) {
     if (!window.confirm(`Удалить результат «${attempt.topicTitle}» обучающегося «${student.displayName}»? Действие необратимо.`)) return;
     setDeletingAttempt(attempt.id);
@@ -105,10 +131,24 @@ export default function InvitationsPage({ performanceOnly = false }) {
       {!performanceOnly && <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>}
       <button className="text-button" disabled={busy || loadingGroup !== null} aria-expanded={selectedGroup === g.id} onClick={() => showStudents(g.id)}>{selectedGroup === g.id ? 'Скрыть студентов' : 'Студенты и успеваемость'}</button>
       {!performanceOnly && <>
+      <button className="text-button" disabled={busy} onClick={() => editGroup(g)}>{editingGroup === g.id ? 'Закрыть редактирование' : 'Редактировать группу'}</button>
       {g.active && <button className="text-button" disabled={busy} onClick={() => showCode(g.id)}>{visible[g.id] ? 'Скрыть код' : 'Показать код'}</button>}
       <button className="text-button group-delete" disabled={busy} onClick={() => deleteGroup(g)}>Удалить группу</button>
       {g.active && <button className="text-button" disabled={busy} onClick={() => update(() => api.revokeInvitation(g.id), 'Регистрация по коду закрыта.')}>Отключить код</button>}</>}
       </div>
+      {editingGroup === g.id && <div className="group-edit-panel">
+        <form onSubmit={async e => { e.preventDefault(); await update(() => api.renameGroup(g.id, editName.trim()), 'Название группы сохранено.'); }}>
+          <label>Название группы<input required maxLength={120} value={editName} onChange={e => setEditName(e.target.value)}/></label>
+          <button className="text-button" disabled={busy || !editName.trim()}>Сохранить название</button>
+        </form>
+        <form onSubmit={e => { e.preventDefault(); changeMember(g.id, chosenStudent, true); }}>
+          <label>Студент без группы<select required value={chosenStudent} onChange={e => setChosenStudent(e.target.value)}><option value="">Выберите студента</option>{available.map(s => <option key={s.id} value={s.id}>{s.displayName} · {s.login}</option>)}</select></label>
+          <button className="text-button" disabled={busy || !chosenStudent}>Добавить участника</button>
+        </form>
+        <strong>Участники группы</strong>
+        {!editMembers.length && <p>В группе пока нет студентов.</p>}
+        {editMembers.map(s => <div className="group-edit-member" key={s.id}><span>{s.displayName} · {s.login}</span><button className="text-button group-delete" disabled={busy} onClick={() => changeMember(g.id, s.id, false)}>Удалить из группы</button></div>)}
+      </div>}
       {visible[g.id] && <input className="group-code" readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
       {selectedGroup === g.id && <div className="group-performance">
         {loadingGroup === g.id ? <p>Загрузка…</p> : students.length === 0 ? <p>В группе пока нет студентов.</p> :

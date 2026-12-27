@@ -10,6 +10,7 @@ namespace StudentTests.Api.Data;
 public sealed record GroupInvitation(string GroupName, string Code);
 public sealed record GroupStatus(Guid Id, string GroupName, bool Active);
 public sealed record GroupStudent(string Id, string DisplayName, string Login);
+public sealed record RenameGroup(string Name);
 
 public static class Invitations
 {
@@ -83,6 +84,41 @@ public static class Invitations
                 """).ToListAsync(ct);
             return Results.Ok(students);
         }).WithSummary("Студенты учебной группы");
+        routes.MapPut("/{id:guid}/name", async (Guid id, RenameGroup request, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var name = request.Name?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Length > 120) return Results.BadRequest(new { message = "Укажите название до 120 символов." });
+            try
+            {
+                var count = await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE study_groups SET name={name} WHERE id={id} AND teacher_id={teacher}", ct);
+                return count == 0 ? Results.NotFound() : Results.NoContent();
+            }
+            catch (PostgresException e) when (e.SqlState == "23505") { return Results.Conflict(new { message = "Группа с таким названием уже существует." }); }
+        }).RequireAuthorization("Teacher");
+        routes.MapGet("/available-students", async (AppDbContext db, CancellationToken ct) =>
+            await db.Database.SqlQuery<GroupStudent>($"""
+                SELECT "Id"::text AS "Id", "DisplayName", "Login" FROM "Users"
+                WHERE "Role"='student' AND "StudyGroupId" IS NULL ORDER BY "DisplayName", "Login"
+                """).ToListAsync(ct)).RequireAuthorization("Teacher");
+        routes.MapPut("/{id:guid}/students/{student:guid}", async (Guid id, Guid student, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var count = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "Users" SET "StudyGroupId"={id} WHERE "Id"={student} AND "Role"='student'
+                AND "StudyGroupId" IS NULL AND EXISTS(SELECT 1 FROM study_groups WHERE id={id} AND teacher_id={teacher})
+                """, ct);
+            return count == 0 ? Results.Conflict(new { message = "Студент уже в группе или группа недоступна." }) : Results.NoContent();
+        }).RequireAuthorization("Teacher");
+        routes.MapDelete("/{id:guid}/students/{student:guid}", async (Guid id, Guid student, ClaimsPrincipal user, AppDbContext db, CancellationToken ct) =>
+        {
+            var teacher = Guid.Parse(user.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            var count = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "Users" SET "StudyGroupId"=NULL WHERE "Id"={student} AND "Role"='student' AND "StudyGroupId"={id}
+                AND EXISTS(SELECT 1 FROM study_groups WHERE id={id} AND teacher_id={teacher})
+                """, ct);
+            return count == 0 ? Results.NotFound() : Results.NoContent();
+        }).RequireAuthorization("Teacher");
         routes.MapGet("/{id:guid}/code", async (Guid id, ClaimsPrincipal user, AppDbContext db,
             IDataProtectionProvider protection, HttpResponse response, CancellationToken ct) =>
         {
