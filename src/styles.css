@@ -1096,3 +1096,17 @@
   }
   .auth-page .auth-teacher-note { margin: 20px 0 0; font-size: 12px; color: #687889; }
 }
+ .assignment-group-card > summary .assignment-memory-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 3px 9px;
+  margin-bottom: 5px;
+  border: 1px solid #e8b3b0;
+  border-radius: 999px;
+  background: #fff0ef;
+  color: #a52b26;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
