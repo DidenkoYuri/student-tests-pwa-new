@@ -626,7 +626,7 @@ function App() {
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'invitations' ? 'active' : ''}`} onClick={() => setPage('invitations')}><Users size={19}/><span>Учебные группы</span></button>}
           <button className={`desktop-sidebar-link ${page === 'teacher' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>}
-          <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения</span></button>
+          <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения тестов</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>}
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'accessHeads' ? 'active' : ''}`} onClick={() => setPage('accessHeads')}><Settings size={19}/><span>Руководители</span></button>}
           <button className={`desktop-sidebar-link ${page === 'profile' ? 'active' : ''}`} onClick={() => setPage('profile')} aria-current={page === 'profile' ? 'page' : undefined}><GraduationCap size={19}/><span>Профиль</span></button>
@@ -829,7 +829,7 @@ function App() {
           <div className="teacher-menu-handle"/>
           <div className="teacher-menu-heading"><h2 id="teacher-menu-title">Ещё</h2><button type="button" autoFocus aria-label="Закрыть меню" onClick={() => { setTeacherMenuOpen(false); moreButtonRef.current?.focus(); }}><X size={20}/></button></div>
           <div className="teacher-menu-items">{[
-            ['assignments','Назначения',Target], ...(user.role === 'teacher' ? [
+            ['assignments','Назначения тестов',Target], ...(user.role === 'teacher' ? [
             ['invitations','Учебные группы',Users], ['accessHeads','Руководители',Settings], ['settings','Настройки',Settings],
             ['guide','Инструкция',CircleHelp]] : []), ['mobile','Мобильное приложение',Smartphone],
           ].map(([target, label, Icon]) => <button key={target} type="button" className={page === target || (target === 'settings' && ['gradeScale','answerVisibility'].includes(page)) ? 'active' : ''}
