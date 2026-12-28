@@ -79,7 +79,7 @@ function App() {
   const [selectedTeacherStudent, setSelectedTeacherStudent] = useState(null);
   const [studentAttempts, setStudentAttempts] = useState([]);
   const [studentAttemptsBusy, setStudentAttemptsBusy] = useState(false);
-  const [teacherSection, setTeacherSection] = useState('attempts');
+  const [teacherSection, setTeacherSection] = useState('groups');
   const [teacherRefreshing, setTeacherRefreshing] = useState(false);
   const [teacherRefreshMessage, setTeacherRefreshMessage] = useState('');
   const [gradeScale, setGradeScale] = useState(null);
@@ -624,7 +624,7 @@ function App() {
         <span className="desktop-sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
         {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : ['teacher','faculty_head','group_head'].includes(user.role) ? <>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'invitations' ? 'active' : ''}`} onClick={() => setPage('invitations')}><Users size={19}/><span>Учебные группы</span></button>}
-          <button className={`desktop-sidebar-link ${page === 'teacher' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
+          <button className={`desktop-sidebar-link ${page === 'teacher' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('groups'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory','assignments'].includes(page) ? 'active' : ''}`} onClick={() => setPage('assignments')}><BookOpen size={19}/><span>Управление тестами</span></button>}
           {user.role !== 'teacher' && <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения тестов</span></button>}
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>}
@@ -811,7 +811,7 @@ function App() {
 
       {!['setup','memorize','quiz','recall','memoryResult','result','review'].includes(page) && <nav className="mobile-bottom-nav" aria-label="Основное меню">
         {(['teacher','faculty_head','group_head'].includes(user.role) ? [
-          ['students','Обучающиеся',GraduationCap, page === 'teacher', () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
+          ['students','Обучающиеся',GraduationCap, page === 'teacher', () => { setPage('teacher'); setTeacherSection('groups'); closeTeacherStudent(); }],
           ...(user.role === 'teacher' ? [['tests','Управление тестами',BookOpen, ['adminTests','admin','adminMemory','assignments'].includes(page), () => setPage('assignments')]] : []),
           ['more','Ещё',MoreHorizontal, ['assignments','settings','gradeScale','answerVisibility','guide','mobile'].includes(page), () => setTeacherMenuOpen(true)],
         ] : user.role === 'developer' ? [
