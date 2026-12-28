@@ -1228,3 +1228,9 @@
   font-size: 17px;
   font-weight: 700;
 }
+.result-page .result-actions button {
+  min-height: 60px;
+  padding: 14px 22px;
+  font-size: 17px;
+  font-weight: 700;
+}
