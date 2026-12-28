@@ -19,7 +19,7 @@ function resultLabel(correct, total, scale) {
   return `${Math.round(percent)}%${scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}`;
 }
 
-export default function InvitationsPage({ performanceOnly = false }) {
+export default function InvitationsPage({ performanceOnly = false, ungroupedStudents = [] }) {
   const [group, setGroup] = useState('');
   const [code, setCode] = useState('');
   const [groups, setGroups] = useState([]);
@@ -102,7 +102,7 @@ export default function InvitationsPage({ performanceOnly = false }) {
     setLoadingGroup(id);
     setMessage('');
     try {
-      const members = await api.groupStudents(id);
+      const members = id === 'ungrouped' ? ungroupedStudents : await api.groupStudents(id);
       setStudents(members);
       const entries = await Promise.all(members.map(async student => {
         try { return [student.id, { attempts: await api.teacherStudentAttempts(student.id) }]; }
@@ -124,9 +124,8 @@ export default function InvitationsPage({ performanceOnly = false }) {
       <p>Для существующей группы новый код заменит предыдущий.</p>
       <button className="primary-button" disabled={busy || !group.trim() || !code.trim()}>Сохранить код</button>
     </form></>}<p role="status">{message}</p>
-    {performanceOnly && groups.length === 0 && !message && <p>Учебных групп пока нет.</p>}
-    <div className="group-cards">{groups.map(g => <article key={g.id} className="group-card">
-      <div className="group-card-heading"><strong>{g.groupName}</strong><span className={`group-registration ${g.active ? 'open' : 'closed'}`}>{g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}</span></div>
+    <div className="group-cards">{[...groups, ...(performanceOnly ? [{ id: 'ungrouped', groupName: 'Без группы' }] : [])].map(g => <article key={g.id} className="group-card">
+      <div className="group-card-heading"><strong>{g.groupName}</strong>{g.id !== 'ungrouped' && <span className={`group-registration ${g.active ? 'open' : 'closed'}`}>{g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}</span>}</div>
       <div className="group-card-actions">
       {!performanceOnly && <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>}
       <button className="text-button" disabled={busy || loadingGroup !== null} aria-expanded={selectedGroup === g.id} onClick={() => showStudents(g.id)}>{selectedGroup === g.id ? 'Скрыть студентов' : 'Студенты и успеваемость'}</button>
@@ -142,7 +141,7 @@ export default function InvitationsPage({ performanceOnly = false }) {
           <button className="text-button" disabled={busy || !editName.trim()}>Сохранить название</button>
         </form>
         <form onSubmit={e => { e.preventDefault(); changeMember(g.id, chosenStudent, true); }}>
-          <label>Студент без группы<select required value={chosenStudent} onChange={e => setChosenStudent(e.target.value)}><option value="">Выберите студента</option>{available.map(s => <option key={s.id} value={s.id}>{s.displayName} · {s.login}</option>)}</select></label>
+          <label>Студент без группы<select required value={chosenStudent} onChange={e => setChosenStudent(e.target.value)}><option value="">Выберите студента</option>{available.map(s => <option key={s.id} value={s.id}>{s.displayName || s.login}</option>)}</select></label>
           <button className="text-button" disabled={busy || !chosenStudent}>Добавить участника</button>
         </form>
         <strong>Участники группы</strong>
@@ -151,7 +150,7 @@ export default function InvitationsPage({ performanceOnly = false }) {
       </div>}
       {visible[g.id] && <input className="group-code" readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
       {selectedGroup === g.id && <div className="group-performance">
-        {loadingGroup === g.id ? <p>Загрузка…</p> : students.length === 0 ? <p>В группе пока нет студентов.</p> :
+        {loadingGroup === g.id ? <p>Загрузка…</p> : students.length === 0 ? <p>{g.id === 'ungrouped' ? 'Все студенты прикреплены к группам.' : 'В группе пока нет студентов.'}</p> :
           students.map(student => {
             const result = results[student.id];
             const attempts = result?.attempts?.filter(a => a.totalQuestions > 0) ?? [];

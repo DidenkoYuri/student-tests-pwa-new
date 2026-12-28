@@ -1043,3 +1043,56 @@
   .student-group-editor { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .student-group-editor > .primary-button { width: 100%; }
 }
+@media (max-width: 767px) {
+  .auth-page {
+    justify-content: flex-start;
+    padding: clamp(42px, 11vh, 96px) 24px 32px;
+  }
+  .auth-page > .eyebrow {
+    font-size: 10px;
+    letter-spacing: 1.15px;
+    color: #64758a;
+  }
+  .auth-page h1 {
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.22;
+    letter-spacing: -.9px;
+    margin: 9px 0 28px;
+  }
+  .auth-page .auth-form { gap: 18px; }
+  .auth-page .auth-form label {
+    font-size: 14px;
+    font-weight: 600;
+    gap: 8px;
+  }
+  .auth-page .auth-form input {
+    min-height: 56px;
+    padding: 12px 16px;
+    font-size: 17px;
+    font-weight: 500;
+    background: #fff;
+    border: 1px solid #d5deea;
+    border-radius: 12px;
+  }
+  .auth-page .auth-form input::placeholder { color: #778393; font-weight: 400; }
+  .auth-page .auth-form input:focus-visible { outline: 2px solid #6481ad; outline-offset: 2px; }
+  .auth-page .auth-form .primary-button {
+    min-height: 56px;
+    height: 56px;
+    margin-top: 4px;
+    font-size: 17px;
+    font-weight: 700;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+  .auth-page .auth-switch {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent);
+    padding: 10px 4px;
+    margin: 16px auto 0;
+    line-height: 1.4;
+  }
+  .auth-page .auth-teacher-note { margin: 20px 0 0; font-size: 12px; color: #687889; }
+}
