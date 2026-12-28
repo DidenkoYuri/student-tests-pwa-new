@@ -104,6 +104,7 @@ Object.assign(api, {
   teacherAssignments: () => request('/teacher/assignments'),
   createAssignment: value => request('/teacher/assignments', { method: 'POST', body: JSON.stringify(value) }),
   deleteAssignment: id => request('/teacher/assignments/' + encodeURIComponent(id), { method: 'DELETE' }),
+  updateAssignmentLimit: (id, maxAttempts) => request('/teacher/assignments/' + encodeURIComponent(id) + '/attempt-limit', { method: 'PUT', body: JSON.stringify({ maxAttempts }) }),
   finishMemoryAssignment: (id, facesCorrect, platesCorrect) => request('/assignments/memory/' + id + '/finish', { method: 'POST', body: JSON.stringify({ facesCorrect, platesCorrect }) }),
   startAssignment: id => request('/assignments/' + id + '/start', { method: 'POST' }),
   checkpoint: (id, answers) => request('/assignments/sessions/' + id + '/checkpoint', { method: 'PUT', body: JSON.stringify({ answers }) }),

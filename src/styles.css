@@ -1143,3 +1143,17 @@
 .result-metric strong { font: 700 17px var(--serif); color: var(--ink); }
 .result-metric > span { font-size: 16px; font-weight: 700; color: var(--accent); }
 .result-metric small { font-size: 14px; color: #64758a; }
+.assignment-limit-editor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid #d5deea;
+  border-radius: 12px;
+  background: #fff;
+}
+.assignment-limit-editor label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 600; }
+.assignment-limit-editor input { width: 130px; min-height: 42px; border: 1px solid #cbd6e5; border-radius: 9px; padding: 8px 12px; font: inherit; }
+.assignment-limit-editor .secondary-button { position: static; width: auto; margin: 0; }

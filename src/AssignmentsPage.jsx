@@ -6,6 +6,7 @@ const modes = { memory: 'Память', normative: 'Нормативный', ful
 const memoryModes = { memory: 'Лица и номера', memory_faces: 'Только лица', memory_plates: 'Только номера' };
 const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryModes[mode] : 'Тематический тест';
 const assignmentBadge = item => memoryModes[item.mode] ? 'Память' : item.includeMemory || item.mode === 'extended' ? 'Память и общий тест' : 'Общий тест';
+const limitLabel = count => count === 0 ? 'Без ограничений' : `${count} попыток`;
 export function TeacherAssignments({ topics, isMainTeacher }) {
   const [students, setStudents] = useState([]);
   const [recipient, setRecipient] = useState('');
@@ -109,7 +110,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
           <label>{form.kind === 'memory' ? 'Время на прохождение теста на память, минут' : 'Время на прохождение основного теста, минут'}<input type="number" min="1" max="1440" required value={form.minutes} onChange={e => update('minutes', e.target.value)}/></label>
           {(form.kind === 'memory' || form.includeMemory) && <label>Время предварительного просмотра, минут<input type="number" min="1" max="1440" required value={form.previewMinutes} onChange={e => update('previewMinutes', e.target.value)}/></label>}
           {form.kind === 'topic' && form.includeMemory && <label>Время проверки памяти после теста, минут<input type="number" min="1" max="1440" required value={form.memoryMinutes} onChange={e => update('memoryMinutes', e.target.value)}/></label>}
-          <label>Число попыток<input type="number" min="1" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
+          <label>Число попыток (0 — без ограничений)<input type="number" min="0" max="100" required value={form.maxAttempts} onChange={e => update('maxAttempts', e.target.value)}/></label>
         </div>
       </section>
       <section className="assignment-section">
@@ -132,7 +133,14 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
         <button className="teacher-student-delete" disabled={!deleteIds.length || deleting} onClick={() => removeAssignments(deleteIds)}>{deleting ? 'Удаляю…' : `Удалить выбранные (${deleteIds.length})`}</button>
       </div>}
       {groupedItems.map(group => { const a = group.items[0]; const ids = group.items.map(x => x.id); return <details className="assignment-group-card" key={group.key}>
-        <summary><span><span className={`assignment-memory-badge ${assignmentBadge(a) === 'Общий тест' ? 'assignment-topic-badge' : ''}`}>{assignmentBadge(a)}</span><strong>{a.title}</strong><small>{group.items.length} назначений · {assignmentMode(a.mode)} · {a.minutes} мин. · {a.maxAttempts} попыток</small></span><span className="assignment-expand">Получатели и прогресс</span></summary>
+        <summary><span><span className={`assignment-memory-badge ${assignmentBadge(a) === 'Общий тест' ? 'assignment-topic-badge' : ''}`}>{assignmentBadge(a)}</span><strong>{a.title}</strong><small>{group.items.length} назначений · {assignmentMode(a.mode)} · {a.minutes} мин. · {limitLabel(a.maxAttempts)}</small></span><span className="assignment-expand">Получатели и прогресс</span></summary>
+        <form className="assignment-limit-editor" onSubmit={async e => {
+          e.preventDefault(); const value = Number(new FormData(e.currentTarget).get('limit'));
+          setSaving(true); let saved = 0;
+          try { for (const id of ids) { await api.updateAssignmentLimit(id, value); saved++; } setMessage('Число попыток сохранено.'); await load(); }
+          catch (error) { setMessage(`Обновлено: ${saved}. ${error.message}`); await load(); }
+          finally { setSaving(false); }
+        }}><label>Число попыток (0 — без ограничений)<input name="limit" type="number" min="0" max="100" required defaultValue={a.maxAttempts} key={a.maxAttempts}/></label><button className="secondary-button" disabled={saving}>Сохранить</button></form>
         <label className="assignment-group-select"><input type="checkbox" checked={ids.every(id => deleteIds.includes(id))} disabled={deleting} onChange={e => { const checked = e.target.checked; setDeleteIds(current => checked ? [...new Set([...current, ...ids])] : current.filter(id => !ids.includes(id))); }}/> Выбрать все назначения этого теста</label>
         {group.items.map(item => <article className="assignment-item" key={item.id}><label className="assignment-delete-check"><input type="checkbox" aria-label={`Выбрать для удаления: ${item.title}, ${item.groupName}`} disabled={deleting} checked={deleteIds.includes(item.id)} onChange={e => { const checked = e.target.checked; setDeleteIds(ids => checked ? [...ids, item.id] : ids.filter(id => id !== item.id)); }}/><span><strong>{item.groupName}</strong></span></label><button className="secondary-button" onClick={() => inspect(item.id)}>Показать прогресс</button></article>)}
       </details>; })}

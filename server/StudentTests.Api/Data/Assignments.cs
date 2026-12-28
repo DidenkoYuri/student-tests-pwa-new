@@ -11,6 +11,7 @@ public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentI
 public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOffset Deadline, string Answers);
 public sealed record MemoryAssignmentResult(int? FacesCorrect, int? PlatesCorrect);
 public sealed record CheckpointRequest(List<JsonElement> Answers);
+public sealed record AttemptLimitRequest(int MaxAttempts);
 public sealed record MonitorRow(string StudentId, string Name, string Login, Guid? SessionId, string? Status, int Answered, int Total, DateTimeOffset? Deadline);
 public static class Assignments
 {
@@ -66,7 +67,7 @@ public static class Assignments
         {
             var id = User(http);
             if (r.Mode is not ("normative" or "full" or "extended" or "memory" or "memory_faces" or "memory_plates") || r.Minutes is < 1 or > 1440 || r.MemoryMinutes is < 1 or > 1440 || r.PreviewMinutes is < 1 or > 1440 ||
-                r.MaxAttempts is < 1 or > 100 || (r.Mode is not ("full" or "memory" or "memory_faces" or "memory_plates") && r.Count is not > 0) ||
+                r.MaxAttempts is < 0 or > 100 || (r.Mode is not ("full" or "memory" or "memory_faces" or "memory_plates") && r.Count is not > 0) ||
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
                 return Results.BadRequest(new { message = "Проверьте параметры назначения." });
             if ((Convert.ToInt32(r.GroupId.HasValue) + Convert.ToInt32(r.StudentId.HasValue) + Convert.ToInt32(r.AllUngrouped) != 1 ||
@@ -99,6 +100,16 @@ public static class Assignments
                 VALUES ({key},{id},{topicId},{r.GroupId},{r.StudentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory},{r.MemoryMinutes},{r.PreviewMinutes})
                 """, ct);
             return Results.Ok(new { id = key });
+        });
+        teacher.MapPut("/{id:guid}/attempt-limit", async (Guid id, AttemptLimitRequest request, HttpContext http, AppDbContext db, CancellationToken ct) =>
+        {
+            if (request.MaxAttempts is < 0 or > 100) return Results.BadRequest(new { message = "Укажите от 0 до 100 попыток. 0 — без ограничений." });
+            var groups = await AccessHierarchy.Groups(db, http.User, ct);
+            var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE test_assignments SET max_attempts={request.MaxAttempts} WHERE id={id} AND
+                  (group_id = ANY({groups}) OR (student_id IS NOT NULL AND {http.User.IsInRole("teacher")}))
+                """, ct);
+            return updated == 0 ? Results.NotFound() : Results.NoContent();
         });
         teacher.MapDelete("/{id:guid}", async (Guid id, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
@@ -203,7 +214,7 @@ public static class Assignments
                 var runs = await db.Database.SqlQuery<Guid>($"""
                     SELECT id AS "Value" FROM memory_assignment_runs WHERE assignment_id={id} AND student_id={user}
                     """).ToListAsync(ct);
-                if (runs.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
+                if (a.MaxAttempts > 0 && runs.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
                 var run = Guid.NewGuid();
                 var memoryDeadline = now.AddMinutes(a.Minutes + a.PreviewMinutes);
                 if (a.EndsAt.HasValue && a.EndsAt < memoryDeadline) memoryDeadline = a.EndsAt.Value;
@@ -222,7 +233,7 @@ public static class Assignments
                 if (active.Paused || active.Deadline <= now) return Results.Conflict(new { message = "Попросите преподавателя разрешить продолжение." });
                 return await SecureQuiz.ResumeAssigned(db, active.Id, active.Answers, active.Deadline, ct);
             }
-            if (existing.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
+            if (a.MaxAttempts > 0 && existing.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
             var session = await SecureQuiz.CreateAssigned(db, a.TopicId, user, a.Count, ct);
             if (session is null) return Results.BadRequest(new { message = "В тесте нет вопросов." });
             var deadline = now.AddMinutes(a.Minutes).AddMinutes(a.IncludeMemory ? a.PreviewMinutes + a.MemoryMinutes : 0);
