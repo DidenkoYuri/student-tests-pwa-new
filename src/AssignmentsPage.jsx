@@ -168,7 +168,7 @@ export function StudentAssignments({ onStart, embedded = false }) {
     <button className="secondary-button" disabled={loading} onClick={refresh}>{loading ? 'Загрузка…' : 'Обновить назначения'}</button>
     <p role="status">{message || (!loading && !items.length ? 'Пока нет назначенных тестов.' : '')}</p>{items.map(a => <article className="recall-board" key={a.id}>
     <strong>{a.title}</strong><p>{assignmentMode(a.mode)} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
-    <button className="primary-button" onClick={() => onStart(a)}>Начать или продолжить</button></article>)}</>;
+    <button className="primary-button assignment-start-button" onClick={() => onStart(a)}>Начать</button></article>)}</>;
   return embedded ? content : <main className="teacher-page">{content}</main>;
 }
 

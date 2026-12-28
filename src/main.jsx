@@ -760,7 +760,7 @@ function App() {
       </main>}
       {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} gradeScale={gradeScale} onLogout={logout} onHistory={() => setPage('history')}/>}
 
-      {page === 'assignmentIntro' && selectedAssignment && <main className="setup-page">
+      {page === 'assignmentIntro' && selectedAssignment && <main className="setup-page assignment-intro">
         <div className="page-kicker"><span>УСЛОВИЯ НАЗНАЧЕНИЯ</span></div>
         <h1>{selectedAssignment.title}</h1>
         <p className="setup-intro">Проверь условия перед началом теста.</p>
@@ -773,7 +773,7 @@ function App() {
           {selectedAssignment.endsAt && <p>Доступ до {new Date(selectedAssignment.endsAt).toLocaleString('ru-RU')}</p>}
           <p>Просмотр ответов зависит от разрешения преподавателя.</p>
         </div>
-        <div className="result-actions"><button className="primary-button" disabled={startingAssignment} onClick={() => startAssigned(selectedAssignment)}>{startingAssignment ? 'Запуск…' : 'Начать или продолжить'} <ArrowRight size={19}/></button><button className="secondary-button" onClick={backToHome}>Назад к тестам</button></div>
+        <div className="result-actions"><button className="primary-button" disabled={startingAssignment} onClick={() => startAssigned(selectedAssignment)}>{startingAssignment ? 'Запуск…' : 'Начать'} <ArrowRight size={19}/></button><button className="secondary-button" onClick={backToHome}>Назад к тестам</button></div>
       </main>}
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
