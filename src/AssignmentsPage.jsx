@@ -14,6 +14,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
   const [topicIds, setTopicIds] = useState([]);
   const [excludedTopicIds, setExcludedTopicIds] = useState([]);
   const [saving, setSaving] = useState(false);
+  const [memoryEnabled, setMemoryEnabled] = useState(false);
   const [deleteIds, setDeleteIds] = useState([]);
   const [deleting, setDeleting] = useState(false);
   const [groups, setGroups] = useState([]), [items, setItems] = useState([]), [selected, setSelected] = useState(null);
@@ -23,13 +24,22 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     (groups[key] ||= { key, items: [] }).items.push(item);
     return groups;
   }, {}));
-  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: true, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, memoryMinutes: 2, previewMinutes: 2, maxAttempts: 1, startsAt: '', endsAt: '' });
+  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: false, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, memoryMinutes: 2, previewMinutes: 2, maxAttempts: 1, startsAt: '', endsAt: '' });
   const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
   async function load() {
     try { const [g, a, s] = await Promise.all([api.invitations(), api.teacherAssignments(), api.teacherStudents().catch(() => [])]); setGroups(g); setItems(a); setStudents(s.filter(x => !x.groupId)); }
     catch (e) { setMessage(e.message); }
   }
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    load();
+    const refreshMemory = () => api.memorySettings().then(settings => {
+      setMemoryEnabled(settings.enabled);
+      if (!settings.enabled) setForm(f => ({ ...f, kind: 'topic', includeMemory: false }));
+    }).catch(() => { setMemoryEnabled(false); setForm(f => ({ ...f, kind: 'topic', includeMemory: false })); });
+    refreshMemory();
+    window.addEventListener('focus', refreshMemory);
+    return () => window.removeEventListener('focus', refreshMemory);
+  }, []);
   async function inspect(id) {
     setSelected(id);
     try { setMonitor(await api.monitor(id)); } catch (e) { setMessage(e.message); }
@@ -42,6 +52,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
   async function save(e) {
     e.preventDefault();
     if (saving) return;
+    if (!memoryEnabled && (form.kind === 'memory' || form.includeMemory)) { setMessage('Тест «Память» выключен.'); return; }
     const ids = form.kind === 'memory' ? ['__memory__'] : testChoice === 'all' ? topics.map(t => t.id) : testChoice === 'except' ? topics.filter(t => !excludedTopicIds.includes(t.id)).map(t => t.id) : testChoice === 'multiple' ? topicIds : [form.topicId];
     const targets = recipient === 'grouped' ? groups.map(g => ({ groupId: g.id })) : recipient === 'all' ? [...groups.map(g => ({ groupId: g.id })), ...(isMainTeacher && students.length ? [{ allUngrouped: true }] : [])] : recipient === 'ungrouped' ? [{ allUngrouped: true }] : recipient === 'student' ? [{ studentId: form.studentId }] : [{ groupId: form.groupId }];
     if (!recipient || (recipient === 'group' && !form.groupId) || (recipient === 'student' && !form.studentId) || !ids.length || ids.some(id => !id) || !targets.length) { setMessage('Выберите получателей и тесты.'); return; }
@@ -94,7 +105,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
       <section className="assignment-section">
         <h2><BookOpen size={20}/> 2. Тесты</h2>
         <div className="assignment-fields">
-          <label>Вид теста<select value={form.kind === 'memory' ? 'memory' : form.includeMemory ? 'topic-memory' : 'topic'} onChange={e => setForm(f => ({ ...f, kind: e.target.value === 'memory' ? 'memory' : 'topic', includeMemory: e.target.value === 'topic-memory' }))}><option value="topic-memory">Тематические тесты с памятью</option><option value="topic">Тематические тесты без памяти</option><option value="memory">Тест на память отдельно</option></select></label>
+          <label>Вид теста<select value={form.kind === 'memory' ? 'memory' : form.includeMemory && memoryEnabled ? 'topic-memory' : 'topic'} onChange={e => setForm(f => ({ ...f, kind: e.target.value === 'memory' ? 'memory' : 'topic', includeMemory: e.target.value === 'topic-memory' }))}>{memoryEnabled && <option value="topic-memory">Тематические тесты с памятью</option>}<option value="topic">Тематические тесты без памяти</option>{memoryEnabled && <option value="memory">Тест на память отдельно</option>}</select></label>
           {form.kind === 'memory' && <label>Режим памяти<select value={form.memoryMode} onChange={e => update('memoryMode', e.target.value)}>{Object.entries(memoryModes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
           {form.kind === 'topic' && <label>Выбор тестов<select value={testChoice} onChange={e => setTestChoice(e.target.value)}><option value="one">Один тест</option><option value="multiple">Несколько тестов</option><option value="all">Все тесты</option><option value="except">Выбрать все, кроме</option></select></label>}
           {form.kind === 'topic' && testChoice === 'one' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}

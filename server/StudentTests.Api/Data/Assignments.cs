@@ -67,6 +67,8 @@ public static class Assignments
         teacher.MapPost("", async (AssignmentRequest r, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             var id = User(http);
+            if ((r.IncludeMemory || r.Mode is "extended" or "memory" or "memory_faces" or "memory_plates") && !await MemorySettings.Enabled(db, ct))
+                return Results.Conflict(new { message = "Тест «Память» выключен." });
             if (r.Mode is not ("normative" or "full" or "extended" or "memory" or "memory_faces" or "memory_plates") || r.Minutes is < 1 or > 1440 || r.MemoryMinutes is < 1 or > 1440 || r.PreviewMinutes is < 1 or > 1440 ||
                 r.MaxAttempts is < 0 or > 100 || (r.Mode is not ("full" or "memory" or "memory_faces" or "memory_plates") && r.Count is not > 0) ||
                 (r.StartsAt.HasValue && r.EndsAt.HasValue && r.StartsAt >= r.EndsAt))
@@ -218,6 +220,8 @@ public static class Assignments
             if (rows.Count == 0) return Results.NotFound();
             var a = rows[0]; var now = DateTimeOffset.UtcNow;
             if (a.StartsAt > now || a.EndsAt <= now) return Results.Conflict(new { message = "Назначение сейчас недоступно." });
+            if ((a.IncludeMemory || a.Mode is "extended" or "memory" or "memory_faces" or "memory_plates") && !await MemorySettings.Enabled(db, ct))
+                return Results.Conflict(new { message = "Тест «Память» выключен." });
             if (a.Mode is "memory" or "memory_faces" or "memory_plates")
             {
                 var runs = await db.Database.SqlQuery<Guid>($"""
