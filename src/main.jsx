@@ -35,6 +35,7 @@ const TEST_DURATION_SECONDS = 20 * 60;
 
 function accountHome(role) {
   if (role === 'developer') return 'androidRelease';
+  if (role === 'teacher') return 'invitations';
   return ['teacher','faculty_head','group_head'].includes(role) ? 'teacher' : 'home';
 }
 
