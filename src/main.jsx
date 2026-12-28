@@ -6,7 +6,7 @@ import AccessHeadsPage from './AccessHeadsPage';
 import StudentGroupEditor from './StudentGroupEditor';
 import AnswerVisibilityPage from './AnswerVisibilityPage';
 import { memoryScore } from './memoryGrade';
-import React, { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, MoreHorizontal, Settings, Target, RotateCcw, Scale, Smartphone, Sparkles, Upload, Users, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
@@ -126,6 +126,7 @@ function App() {
   const [recallPlates, setRecallPlates] = useState([]);
   const [recallStep, setRecallStep] = useState('faces');
   const [recallSeconds, setRecallSeconds] = useState(null);
+  const recallSubmitting = useRef(false);
   const [importFile, setImportFile] = useState(null);
   const [importStatus, setImportStatus] = useState('');
   const [importBusy, setImportBusy] = useState(false);
@@ -216,11 +217,17 @@ function App() {
     return () => { window.clearInterval(timer); setRecallSeconds(null); };
   }, [page, session?.memoryMinutes, session?.deadline]);
   useEffect(() => {
-    if (page === 'recall' && recallSeconds === 0 && memoryChallenge) {
+    if (page !== 'recall') { recallSubmitting.current = false; return; }
+    if (!memoryChallenge || recallSubmitting.current) return;
+    const complete = memoryOnly && memoryMode === 'memory_faces' ? recallFaces.length === 5
+      : memoryOnly && memoryMode === 'memory_plates' ? recallPlates.length === 5
+      : recallFaces.length === 5 && recallPlates.length === 5;
+    if (recallSeconds === 0 || complete) {
+      recallSubmitting.current = true;
       if (memoryOnly) saveMemoryOnly();
       else submitMemoryRecall();
     }
-  }, [page, recallSeconds]);
+  }, [page, recallSeconds, recallFaces, recallPlates]);
   useEffect(() => {
     if (page !== 'quiz' || !session || session.result) return undefined;
     const deadline = session.deadline ? new Date(session.deadline).getTime() - (session.memoryMinutes || 0) * 60000 : Date.now() + TEST_DURATION_SECONDS * 1000;
@@ -358,7 +365,7 @@ function App() {
         await api.finishMemoryAssignment(session.memoryRunId, facesCorrect, platesCorrect);
         setSession(s => ({ ...s, result: { memory: { facesCorrect, platesCorrect } } }));
         setPage('memoryResult');
-      } catch (error) { window.alert(error.message); }
+      } catch (error) { recallSubmitting.current = false; window.alert(error.message); }
       return;
     }
     const payload = { startedAt: session.startedAt, clientAttemptId: session.clientAttemptId, attemptType: memoryMode === 'memory' ? 'memory' : memoryMode, topicId: null,
@@ -900,7 +907,6 @@ function MemoryRecall({ challenge, step, memoryMode = 'memory', faces, plates, o
       </div>
     </section>
     <div className="recall-actions">{!isFaces && memoryMode === 'memory' && <button className="recall-back" onClick={onBack}><ArrowLeft size={16}/> К лицам</button>}
-      {!(isFaces && memoryMode === 'memory') && <button className="recall-next" disabled={selected.length !== 5} onClick={onSubmit}>Завершить тест <ArrowRight size={17}/></button>}
     </div>
   </main>;
 }
