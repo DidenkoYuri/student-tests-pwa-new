@@ -637,7 +637,7 @@ function App() {
         </>}
         <button className={`desktop-sidebar-link ${page === 'mobile' ? 'active' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={19}/><span>Мобильное приложение</span></button>
         {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'guide' ? 'active' : ''}`} onClick={() => setPage('guide')}><CircleHelp size={19}/><span>Инструкция</span></button>}
-        <div className="desktop-sidebar-account"><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Главный преподаватель', faculty_head: 'Руководитель факультета', group_head: 'Руководитель группы', developer: 'Разработчик'})[user.role]}</small></div></div>
+        <button type="button" className="desktop-sidebar-account" onClick={() => setPage('profile')} aria-label="Открыть профиль" aria-current={page === 'profile' ? 'page' : undefined}><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Главный преподаватель', faculty_head: 'Руководитель факультета', group_head: 'Руководитель группы', developer: 'Разработчик'})[user.role]}</small></div></button>
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
       {user.role === 'teacher' && ['adminTests','admin','adminMemory'].includes(page) && <div className="teacher-tests-content"><nav className="teacher-test-nav" aria-label="Разделы тестов">
