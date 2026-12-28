@@ -892,7 +892,7 @@ function App() {
   </div>;
 }
 
-function MemoryRecall({ challenge, step, memoryMode = 'memory', faces, plates, onToggle, onNext, onBack, onSubmit }) {
+function MemoryRecall({ challenge, step, memoryMode = 'memory', faces, plates, onToggle }) {
   const isFaces = step === 'faces';
   const selected = isFaces ? faces : plates;
   return <main className="memory-recall-layout">
@@ -906,7 +906,7 @@ function MemoryRecall({ challenge, step, memoryMode = 'memory', faces, plates, o
         })}
       </div>
     </section>
-    <div className="recall-actions">{!isFaces && memoryMode === 'memory' && <button className="recall-back" onClick={onBack}><ArrowLeft size={16}/> К лицам</button>}
+    <div className="recall-actions">
     </div>
   </main>;
 }
