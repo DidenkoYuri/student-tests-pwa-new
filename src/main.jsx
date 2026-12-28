@@ -928,7 +928,7 @@ function ProfilePage({ user, history, topics, gradeScale, onLogout, onHistory })
     <h1>Профиль</h1>
     <div className="profile-grid">
       <section className="profile-panel">
-        <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{({teacher: 'Преподаватель', developer: 'Разработчик', student: 'Обучающийся'})[user.role]} · {user.login}</p></div></div>
+        <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{{teacher: 'Главный преподаватель', faculty_head: 'Руководитель факультета', group_head: 'Руководитель группы', developer: 'Разработчик', student: 'Обучающийся'}[user.role] || user.role}</p></div></div>
         {user.role === 'student' && <>
           <div className="profile-row"><span>Учебная группа</span><strong>{user.groupName || 'Без группы'}</strong></div>
           <h3>Средние результаты</h3>
