@@ -711,9 +711,9 @@ function App() {
         </section>}
 
         <div className="teacher-section-tabs" role="tablist" aria-label="Разделы кабинета преподавателя">
-          <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => { setTeacherSection('attempts'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
-          <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => { setTeacherSection('students'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>
           <button className={teacherSection === 'groups' ? 'active' : ''} onClick={() => { setTeacherSection('groups'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'groups'}>Обучающиеся по группам</button>
+          <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => { setTeacherSection('students'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>
+          <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => { setTeacherSection('attempts'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
         </div>
         {teacherSection === 'groups' && <InvitationsPage performanceOnly ungroupedStudents={teacherStudents.filter(s => !s.groupId && !s.groupName)}/>}
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
