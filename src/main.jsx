@@ -798,10 +798,11 @@ function App() {
         </div> : <>
           <div className="score-card"><div className="score-ring" style={{ '--score': `${session.result.correct / session.result.count * 100}%` }}><div><strong>{Math.round(session.result.correct / session.result.count * 100)}<small>%</small></strong><span>результат</span></div></div>
           <div className="score-breakdown"><strong>{session.result.correct} <small>верно</small></strong><span>из {session.result.count} вопросов</span><div className="score-dots">{session.result.answers.map((a, i) => <i key={i} className={a.correct ? 'correct' : 'incorrect'}/>)}</div></div></div>
-          <p className="result-subtitle">Основной тест · {Math.round(session.result.correct * 100 / session.result.count)}% {gradeScale ? ' · оценка: ' + gradeFor(session.result.correct * 100 / session.result.count, gradeScale) : ''}</p>
+          <div className="result-metric"><strong>Общий тест</strong><span>{Math.round(session.result.correct * 100 / session.result.count)}% {gradeScale ? ' · оценка ' + gradeFor(session.result.correct * 100 / session.result.count, gradeScale) : ''}</span></div>
+          <MemoryGrade memory={session.result.memory} scale={gradeScale}/>
           <div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Повтори вопросы, которые вызвали трудности.</p></>}</div>
         </>}
-        <MemoryGrade memory={session.result.memory} scale={gradeScale}/>
+        {session.result.answers.some(a => a.needsReview) && <MemoryGrade memory={session.result.memory} scale={gradeScale}/>}
         <div className="result-actions">{answerVisibility && <button className="primary-button" onClick={openSecureReview}>Разобрать ответы <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div>
       </main>}
 
@@ -876,10 +877,10 @@ function MemoryGrade({ memory, scale }) {
   const { correct, total } = memoryScore(memory.facesCorrect, memory.platesCorrect, true, 0);
   if (!total) return null;
   const percent = correct * 100 / total;
-  return <div className="result-subtitle">
-    <strong>Память · {Math.round(percent)}%{scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}</strong>
-    {memory.facesCorrect != null && <div>Лица · {memory.facesCorrect} / 5</div>}
-    {memory.platesCorrect != null && <div>Автомобильные номера · {memory.platesCorrect} / 5</div>}
+  return <div className="result-metric">
+    <strong>Память</strong><span>{Math.round(percent)}%{scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}</span>
+    {memory.facesCorrect != null && <small>Лица · {memory.facesCorrect} / 5</small>}
+    {memory.platesCorrect != null && <small>Автомобильные номера · {memory.platesCorrect} / 5</small>}
   </div>;
 }
 
