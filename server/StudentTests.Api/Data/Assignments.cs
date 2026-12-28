@@ -7,6 +7,7 @@ namespace StudentTests.Api.Data;
 
 public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true, Guid? StudentId = null, bool AllUngrouped = false, int MemoryMinutes = 2, int PreviewMinutes = 2);
 public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid? GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory, Guid? StudentId, int MemoryMinutes, int PreviewMinutes);
+public sealed record AssignmentProgress(Guid Id, int AttemptsUsed, bool HasActiveAttempt);
 public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentId, DateTimeOffset Deadline, string Answers, bool Paused, bool Finished, bool Consumed);
 public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOffset Deadline, string Answers);
 public sealed record MemoryAssignmentResult(int? FacesCorrect, int? PlatesCorrect);
@@ -192,7 +193,15 @@ public static class Assignments
                 FROM test_assignments a LEFT JOIN study_groups g ON g.id=a.group_id LEFT JOIN "Users" recipient ON recipient."Id"=a.student_id LEFT JOIN "Topics" t ON t."Id"=a.topic_id
                 JOIN "Users" u ON (u."StudyGroupId"=a.group_id OR u."Id"=a.student_id) WHERE u."Id"={id} AND (a.mode IN ('memory','memory_faces','memory_plates') OR t."IsActive")
                 """).ToListAsync(ct);
-            return Results.Ok(rows);
+            var progress = await db.Database.SqlQuery<AssignmentProgress>($"""
+                SELECT a.id AS "Id",
+                (SELECT count(*)::int FROM assignment_sessions s WHERE s.assignment_id=a.id AND s.student_id={id}) +
+                (SELECT count(*)::int FROM memory_assignment_runs r WHERE r.assignment_id=a.id AND r.student_id={id}) AS "AttemptsUsed",
+                EXISTS(SELECT 1 FROM assignment_sessions s WHERE s.assignment_id=a.id AND s.student_id={id} AND NOT s.finished AND NOT s.paused AND s.deadline > now()) AS "HasActiveAttempt"
+                FROM test_assignments a WHERE a.id = ANY({rows.Select(r => r.Id).ToArray()})
+                """).ToListAsync(ct);
+            var byId = progress.ToDictionary(p => p.Id);
+            return Results.Ok(rows.Select(r => new { r.Id, r.TopicId, r.Title, r.GroupId, r.GroupName, r.Mode, r.Count, r.Minutes, r.StartsAt, r.EndsAt, r.MaxAttempts, r.IncludeMemory, r.StudentId, r.MemoryMinutes, r.PreviewMinutes, byId[r.Id].AttemptsUsed, byId[r.Id].HasActiveAttempt }));
         });
         student.MapPost("/{id:guid}/start", async (Guid id, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {

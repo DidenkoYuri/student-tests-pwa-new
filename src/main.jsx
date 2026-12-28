@@ -108,6 +108,8 @@ function App() {
   const [apiOnline, setApiOnline] = useState(false);
   const [dataMessage, setDataMessage] = useState('');
   const [session, setSession] = useState(null);
+  const [selectedAssignment, setSelectedAssignment] = useState(null);
+  const [startingAssignment, setStartingAssignment] = useState(false);
   const [selected, setSelected] = useState([]);
   const [typed, setTyped] = useState('');
   const [checked, setChecked] = useState(false);
@@ -485,15 +487,23 @@ function App() {
     } finally { setTeacherRefreshing(false); }
   }
   async function logout() { await api.logout().catch(() => {}); setUser(null); setHistory([]); setTeacherAttempts([]); setPage('home'); }
+  function showAssignment(assignment) {
+    setSelectedAssignment(assignment);
+    setPage('assignmentIntro');
+  }
   async function startAssigned(assignment) {
+    if (!assignment || startingAssignment) return;
+    setStartingAssignment(true);
+    setSelectedAssignment(assignment);
     try {
       const started = await api.startAssignment(assignment.id);
+      setSelectedAssignment({ ...assignment, attemptsUsed: (assignment.attemptsUsed || 0) + (assignment.hasActiveAttempt ? 0 : 1), hasActiveAttempt: false });
       if (started.memory) {
         setMemoryChallenge(createMemoryChallenge(await api.memory()));
         setMemoryOnly(true);
         setMemoryMode(started.mode || 'memory');
         setMemorySeconds((assignment.previewMinutes || 2) * 60); setRecallFaces([]); setRecallPlates([]); setRecallStep('faces');
-        setSession({ assignmentId: assignment.id, memoryRunId: started.runId, deadline: started.deadline, memoryMinutes: assignment.minutes });
+        setSession({ assignmentId: assignment.id, memoryRunId: started.runId, deadline: started.deadline, memoryMinutes: assignment.memoryMinutes || 2 });
         setPage('memorize');
         return;
       }
@@ -509,7 +519,8 @@ function App() {
       setMemoryChallenge(memoryEnabled ? createMemoryChallenge(await api.memory().catch(() => null)) : null);
       setMemorySeconds((assignment.previewMinutes || 2) * 60);
       setPage(saved.length || !memoryEnabled ? 'quiz' : 'memorize');
-    } catch (e) { setDataMessage(e.message); window.alert(e.message); }
+    } catch (e) { setDataMessage(e.message); window.alert(e.message); backToHome(); }
+    finally { setStartingAssignment(false); }
   }
   async function submitAnswer() {
     if (checked || !hasAnswer(current, typed, selected)) return;
@@ -653,7 +664,7 @@ function App() {
         <div className="profile-breadcrumb student-breadcrumb"><span>Тесты</span><span>Личный кабинет</span></div>
         <section className="welcome-card"><div className="welcome-copy"><div className="eyebrow"><Sparkles size={14}/> ВРЕМЯ ПОТРЕНИРОВАТЬСЯ</div><h1>Знания любят<br/>практику<span>.</span></h1><p>Короткий тест сегодня —<br/>уверенность на экзамене завтра.</p></div><div className="welcome-art"><div className="art-orbit orbit-one"/><div className="art-orbit orbit-two"/><div className="art-paper"><BookOpen size={54} strokeWidth={1.4}/></div><span className="art-star">✦</span><span className="art-dot"/></div></section>
         {dataMessage && <div className="feedback-card try-again"><span>{dataMessage}</span></div>}
-        {user.role === 'student' ? <StudentAssignments onStart={startAssigned} embedded/> : <>
+        {user.role === 'student' ? <StudentAssignments onStart={showAssignment} embedded/> : <>
         <div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Выбери тему</h2></div><span className="topic-count">{topicList.length} темы</span></div>
         {memoryEnabledForStudent && <div className="standalone-memory">{[['memory','Лица и номера'],['memory_faces','Только лица'],['memory_plates','Только номера']].map(([mode,label]) => <button key={mode} className="secondary-button" onClick={() => startMemoryOnly(mode)}><Sparkles size={18}/> Память · {label}</button>)}</div>}
         <div className="topic-list">{topicList.map(item => { const Icon = item.icon || BookOpen; const attempts = history.filter(h => h.topic === item.id).length; return <button className="topic-card" key={item.id} onClick={() => { setTopic(item); setPage('setup'); }}><span className={`topic-icon ${item.color || 'mint'}`}><Icon size={22} strokeWidth={1.8}/></span><span className="topic-copy"><strong>{item.title}</strong><small>{item.description}</small></span><span className="topic-meta"><small>{item.questionCount ?? 0} вопросов</small><ChevronRight size={20}/></span>{attempts > 0 && <span className="topic-progress" style={{ width: `${Math.min(90, 12 + attempts * 14)}%` }}/>}</button>; })}</div>
@@ -749,6 +760,21 @@ function App() {
       </main>}
       {page === 'profile' && <ProfilePage user={user} history={history} topics={topicList} gradeScale={gradeScale} onLogout={logout} onHistory={() => setPage('history')}/>}
 
+      {page === 'assignmentIntro' && selectedAssignment && <main className="setup-page">
+        <div className="page-kicker"><span>УСЛОВИЯ НАЗНАЧЕНИЯ</span></div>
+        <h1>{selectedAssignment.title}</h1>
+        <p className="setup-intro">Проверь условия перед началом теста.</p>
+        <div className="result-message">
+          <p>Тип: {['memory','memory_faces','memory_plates'].includes(selectedAssignment.mode) ? 'Только память' : selectedAssignment.includeMemory || selectedAssignment.mode === 'extended' ? 'Общий тест и память' : 'Общий тест'}</p>
+          {!['memory','memory_faces','memory_plates'].includes(selectedAssignment.mode) && <p>Вопросов: {selectedAssignment.count ?? 'Все'}</p>}
+          <p>Время прохождения: {selectedAssignment.minutes} мин.</p>
+          {(selectedAssignment.includeMemory || ['memory','memory_faces','memory_plates','extended'].includes(selectedAssignment.mode)) && <><p>Предварительный просмотр: {selectedAssignment.previewMinutes || 2} мин.</p><p>Проверка памяти: {selectedAssignment.memoryMinutes || 2} мин.</p></>}
+          <p>Попытки: {selectedAssignment.maxAttempts === 0 ? 'Без ограничений' : `Осталось ${Math.max(0, selectedAssignment.maxAttempts - (selectedAssignment.attemptsUsed || 0))} из ${selectedAssignment.maxAttempts}`}</p>
+          {selectedAssignment.endsAt && <p>Доступ до {new Date(selectedAssignment.endsAt).toLocaleString('ru-RU')}</p>}
+          <p>Просмотр ответов зависит от разрешения преподавателя.</p>
+        </div>
+        <div className="result-actions"><button className="primary-button" disabled={startingAssignment} onClick={() => startAssigned(selectedAssignment)}>{startingAssignment ? 'Запуск…' : 'Начать или продолжить'} <ArrowRight size={19}/></button><button className="secondary-button" onClick={backToHome}>Назад к тестам</button></div>
+      </main>}
       {page === 'setup' && <main className="setup-page"><div className="page-kicker"><span className={`topic-icon small ${topic.color || 'mint'}`}><TopicIcon size={17}/></span><span>НАСТРОЙКА ТЕСТА</span></div><h1>Готовы проверить<br/>свои знания?</h1><p className="setup-intro">Настрой тест под себя — и поехали.</p>
         <div className="selected-topic"><span className={`topic-icon ${topic.color || 'mint'}`}><TopicIcon size={21}/></span><div><small>ВЫБРАННАЯ ТЕМА</small><strong>{topic.title}</strong></div><button className="text-button" onClick={() => setPage('home')}>Изменить</button></div>
         {memoryEnabledForStudent && <section className="setting-section"><div className="setting-title"><strong>Режим прохождения</strong></div>
@@ -789,7 +815,11 @@ function App() {
         <div className="memory-score-list">
           {session.result.memory.facesCorrect != null && <article className="memory-score-card"><div><strong>Лица</strong><span>Узнано правильно</span></div><b>{session.result.memory.facesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.facesCorrect * 20}%`}}/></div></article>}
           {session.result.memory.platesCorrect != null && <article className="memory-score-card"><div><strong>Автомобильные номера</strong><span>Вспомнено правильно</span></div><b>{session.result.memory.platesCorrect}<small> / 5</small></b><div className="memory-score-track"><i style={{width: `${session.result.memory.platesCorrect * 20}%`}}/></div></article>}
-        </div><MemoryGrade memory={session.result.memory} scale={gradeScale}/><div className="result-actions">{!memoryOnly && <button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
+        </div><MemoryGrade memory={session.result.memory} scale={gradeScale}/><div className="result-actions">{!memoryOnly && <button className="primary-button" onClick={() => setPage('result')}>К результату теста <ArrowRight size={18}/></button>}
+          {memoryOnly && session.assignmentId && (selectedAssignment?.maxAttempts > 0 && selectedAssignment.attemptsUsed >= selectedAssignment.maxAttempts
+            ? <p role="status">Все попытки использованы.</p>
+            : <button className="secondary-button" disabled={startingAssignment} onClick={() => startAssigned(selectedAssignment)}><RotateCcw size={17}/> Пройти ещё раз</button>)}
+          <button className="secondary-button" onClick={backToHome}>На главную <Home size={17}/></button></div></main>}
       {page === 'result' && session?.result && <main className="result-page">
         <div className="result-sparkle"><Sparkles size={23}/></div>
         <span className="eyebrow muted">УЧЕБНЫЙ ТЕСТ ЗАВЕРШЁН</span><h1>Результат по теме</h1>
@@ -805,7 +835,12 @@ function App() {
           <div className="result-message">{session.result.correct / session.result.count >= 0.8 ? <><strong>Ты отлично знаешь тему!</strong><p>Продолжай в том же духе или попробуй другую тему.</p></> : <><strong>Практика делает увереннее</strong><p>Повтори вопросы, которые вызвали трудности.</p></>}</div>
         </>}
         {session.result.answers.some(a => a.needsReview) && <MemoryGrade memory={session.result.memory} scale={gradeScale}/>}
-        <div className="result-actions">{answerVisibility && <button className="primary-button" onClick={openSecureReview}>Разобрать ответы <ArrowRight size={18}/></button>}<button className="secondary-button" onClick={() => setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button></div>
+        <div className="result-actions">{answerVisibility && <button className="primary-button" onClick={openSecureReview}>Разобрать ответы <ArrowRight size={18}/></button>}
+          {session.assignmentId && selectedAssignment?.maxAttempts > 0 && selectedAssignment.attemptsUsed >= selectedAssignment.maxAttempts
+            ? <p role="status">Все попытки использованы.</p>
+            : <button className="secondary-button" disabled={startingAssignment} onClick={() => session.assignmentId ? startAssigned(selectedAssignment) : setPage('setup')}><RotateCcw size={17}/> Пройти ещё раз</button>}
+          {session.assignmentId && <button className="secondary-button" onClick={backToHome}>К списку тестов</button>}
+        </div>
       </main>}
 
       {page === 'review' && session?.result && <main className="review-page"><span className="eyebrow muted">РАЗБОР ОТВЕТОВ</span><h1>Что получилось</h1><div className="review-list">{session.result.answers.map((item, index) => <article className="review-card" key={index}><div className="review-heading"><span className={`review-status ${item.correct ? 'ok' : 'miss'}`}>{item.correct ? <Check size={14}/> : <X size={14}/>}</span><span>Вопрос {index + 1}</span><small>{item.correct ? 'Верно' : 'Повторить'}</small></div><strong>{item.question.q}</strong>{answerVisibility && <><p className="review-explanation">Правильный ответ: {secureReview[index]?.correctAnswer}</p><p className="review-explanation">{secureReview[index]?.explanation}</p></>}</article>)}</div><button className="primary-button" onClick={backToHome}>На главную <Home size={18}/></button></main>}
