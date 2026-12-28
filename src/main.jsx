@@ -18,6 +18,7 @@ import StructuredAnswer from './StructuredAnswer';
 import { questionTypes, structuredTypes, hasAnswer, evaluateAnswer, describeAnswer, correctDescription } from './questionTypes';
 import './styles.css';
 
+
 const topicAppearance = {
   criminal: { icon: Scale, color: 'mint' },
   civil: { icon: BookOpen, color: 'lavender' },
