@@ -557,6 +557,11 @@ function App() {
   }
   function toggleRecall(kind, id) {
     const setter = kind === 'face' ? setRecallFaces : setRecallPlates;
+    if (kind === 'face' && (!memoryOnly || memoryMode === 'memory') && !recallFaces.includes(id) && recallFaces.length === 4) {
+      setRecallFaces(current => current.includes(id) || current.length >= 5 ? current : [...current, id]);
+      setRecallStep('plates');
+      return;
+    }
     setter(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 5 ? [...current, id] : current);
   }
   function submitMemoryRecall() {
@@ -895,7 +900,7 @@ function MemoryRecall({ challenge, step, memoryMode = 'memory', faces, plates, o
       </div>
     </section>
     <div className="recall-actions">{!isFaces && memoryMode === 'memory' && <button className="recall-back" onClick={onBack}><ArrowLeft size={16}/> К лицам</button>}
-      <button className="recall-next" disabled={selected.length !== 5} onClick={isFaces && memoryMode === 'memory' ? onNext : onSubmit}>{isFaces && memoryMode === 'memory' ? 'К выбору номеров' : 'Завершить тест'} <ArrowRight size={17}/></button>
+      {!(isFaces && memoryMode === 'memory') && <button className="recall-next" disabled={selected.length !== 5} onClick={onSubmit}>Завершить тест <ArrowRight size={17}/></button>}
     </div>
   </main>;
 }
