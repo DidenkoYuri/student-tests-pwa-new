@@ -1234,3 +1234,23 @@
   font-size: 17px;
   font-weight: 700;
 }
+.assignment-refresh {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 12px 20px;
+  border: 1px solid #cbd7e7;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+}
+.assignment-refresh:hover:not(:disabled) { background: #e7edf5; border-color: #9aafca; }
+.assignment-refresh:focus-visible { outline: 2px solid #6481ad; outline-offset: 3px; }
+.assignment-refresh-spin { animation: assignment-refresh-spin 1s linear infinite; }
+@keyframes assignment-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .assignment-refresh-spin { animation: none; } }

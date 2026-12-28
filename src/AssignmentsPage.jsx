@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api';
-import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, Users } from 'lucide-react';
+import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, RefreshCw, Users } from 'lucide-react';
 
 const modes = { memory: 'Память', normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
 const memoryModes = { memory: 'Лица и номера', memory_faces: 'Только лица', memory_plates: 'Только номера' };
@@ -165,7 +165,10 @@ export function StudentAssignments({ onStart, embedded = false }) {
   }
   useEffect(() => { refresh(); window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh); }, []);
   const content = <><div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Тесты</h2></div></div>
-    <button className="secondary-button" disabled={loading} onClick={refresh}>{loading ? 'Загрузка…' : 'Обновить назначения'}</button>
+    <button className="secondary-button assignment-refresh" disabled={loading} onClick={refresh}>
+      <RefreshCw size={19} aria-hidden="true" className={loading ? 'assignment-refresh-spin' : ''}/>
+      {loading ? 'Загрузка…' : 'Обновить назначения'}
+    </button>
     <p role="status">{message || (!loading && !items.length ? 'Пока нет назначенных тестов.' : '')}</p>{items.map(a => <article className="recall-board" key={a.id}>
     <strong>{a.title}</strong><p>{assignmentMode(a.mode)} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
     <button className="primary-button assignment-start-button" onClick={() => onStart(a)}>Начать</button></article>)}</>;
