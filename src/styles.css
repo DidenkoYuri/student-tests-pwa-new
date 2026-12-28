@@ -1167,3 +1167,40 @@
 }
 .desktop-sidebar .desktop-sidebar-account:hover { background: #e8edf5; }
 .desktop-sidebar .desktop-sidebar-account:focus-visible { outline: 2px solid #6481ad; outline-offset: 2px; }
+.admin-memory-page .admin-memory-section {
+  margin-top: 20px;
+  padding: clamp(16px, 2vw, 26px);
+  border-color: #d3deeb;
+  border-radius: 18px;
+  background: #fff;
+}
+.admin-memory-page .admin-memory-section h2 { margin: 0 0 12px; color: var(--ink); font-size: 21px; }
+.admin-memory-page .admin-memory-section p, .admin-memory-page .admin-intro { color: #607187; line-height: 1.5; }
+.admin-memory-page .memory-enable-control {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+  margin-top: 16px;
+  border: 1px solid #d5deea;
+  border-radius: 12px;
+  background: #f5f8fc;
+  font-weight: 700;
+  cursor: pointer;
+}
+.admin-memory-page .memory-enable-control input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); flex-shrink: 0; }
+.admin-memory-page .memory-back { position: static; width: auto; margin: 0; }
+.admin-memory-page .admin-memory-form { padding: 12px; border-radius: 12px; background: #f4f7fb; }
+.admin-memory-page .admin-memory-form input { min-height: 42px; background: white; color: var(--ink); }
+.admin-memory-page .admin-memory-faces, .admin-memory-page .admin-memory-plates { gap: 12px; }
+.admin-memory-page .admin-memory-faces { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); }
+.admin-memory-page .admin-memory-plates { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.admin-memory-page .admin-memory-faces article, .admin-memory-page .admin-memory-plates article { background: #f8fafd; border-radius: 12px; }
+.admin-memory-page .admin-memory-faces button, .admin-memory-page .admin-memory-plates button { min-width: 32px; min-height: 32px; }
+.admin-memory-page .admin-memory-faces button:focus-visible, .admin-memory-page .admin-memory-plates button:focus-visible { outline: 2px solid #6481ad; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .admin-memory-page .admin-memory-faces { grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); }
+  .admin-memory-page .admin-memory-form { align-items: stretch; }
+  .admin-memory-page .admin-memory-form input, .admin-memory-page .admin-memory-form button { width: 100%; }
+}
