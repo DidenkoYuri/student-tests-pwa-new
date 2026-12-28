@@ -623,9 +623,8 @@ function App() {
       <aside className="desktop-sidebar">
         <span className="desktop-sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
         {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : ['teacher','faculty_head','group_head'].includes(user.role) ? <>
-          <button className={`desktop-sidebar-link ${page === 'teacher' && teacherSection === 'attempts' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }}><History size={19}/><span>Результаты</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'invitations' ? 'active' : ''}`} onClick={() => setPage('invitations')}><Users size={19}/><span>Учебные группы</span></button>}
-          <button className={`desktop-sidebar-link ${page === 'teacher' && ['students','groups'].includes(teacherSection) ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
+          <button className={`desktop-sidebar-link ${page === 'teacher' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Тесты</span></button>}
           <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>}
@@ -811,8 +810,7 @@ function App() {
 
       {!['setup','memorize','quiz','recall','memoryResult','result','review'].includes(page) && <nav className="mobile-bottom-nav" aria-label="Основное меню">
         {(['teacher','faculty_head','group_head'].includes(user.role) ? [
-          ['teacher','Результаты',History, teacherSection === 'attempts' && page === 'teacher', () => { setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent(); }],
-          ['students','Обучающиеся',GraduationCap, page === 'teacher' && ['students','groups'].includes(teacherSection), () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
+          ['students','Обучающиеся',GraduationCap, page === 'teacher', () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
           ...(user.role === 'teacher' ? [['tests','Тесты',BookOpen, ['adminTests','admin','adminMemory'].includes(page), () => setPage('adminTests')]] : []),
           ['more','Ещё',MoreHorizontal, ['assignments','settings','gradeScale','answerVisibility','guide','mobile'].includes(page), () => setTeacherMenuOpen(true)],
         ] : user.role === 'developer' ? [
