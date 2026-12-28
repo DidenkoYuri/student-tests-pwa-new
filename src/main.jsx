@@ -786,7 +786,7 @@ function App() {
         <div className="setup-summary"><span>{count === 'all' ? (topic.questionCount ?? 0) : Math.min(Number(count), topic.questionCount ?? 0)} вопросов</span><i/><span>примерно {Math.max(3, Math.round(Math.min(Number(count) || topic.questionCount || 0, topic.questionCount ?? 0) * 0.6))} мин</span><i/><span>без оценок</span></div><p className="test-time-limit">На прохождение вопросов даётся 20 минут. {testMode === 'combined' && memoryEnabledForStudent ? 'Задание на память оценивается отдельно.' : ''}</p><button className="primary-button" onClick={startTest}>Начать тест <ArrowRight size={19}/></button>
       </main>}
 
-      {page === 'memorize' && memoryChallenge && <main className="memory-page">
+      {page === 'memorize' && memoryChallenge && <main className="memory-page memory-preview-page">
         <div className="memory-heading"><div><span className="eyebrow muted">ТРЕНИРОВКА ПАМЯТИ</span><h1>{memoryOnly && memoryMode === 'memory_faces' ? 'Запомните лица' : memoryOnly && memoryMode === 'memory_plates' ? 'Запомните номера' : 'Запомните лица и номера'}</h1><p>{memoryOnly ? 'После показа выберите увиденные элементы.' : 'После теста нужно будет узнать их снова.'}</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div>
         <section className="memory-panel">
           {(!memoryOnly || memoryMode !== 'memory_plates') && <><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div></>}

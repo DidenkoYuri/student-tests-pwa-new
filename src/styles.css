@@ -1216,3 +1216,9 @@
   font-size: 17px;
   font-weight: 700;
 }
+.memory-preview-page .result-actions .primary-button {
+  min-height: 60px;
+  padding: 14px 22px;
+  font-size: 17px;
+  font-weight: 700;
+}
