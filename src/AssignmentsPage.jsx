@@ -5,6 +5,7 @@ import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, Users } from 
 const modes = { memory: 'Память', normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
 const memoryModes = { memory: 'Лица и номера', memory_faces: 'Только лица', memory_plates: 'Только номера' };
 const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryModes[mode] : 'Тематический тест';
+const assignmentBadge = item => memoryModes[item.mode] ? 'Память' : item.includeMemory || item.mode === 'extended' ? 'Память и общий тест' : 'Общий тест';
 export function TeacherAssignments({ topics, isMainTeacher }) {
   const [students, setStudents] = useState([]);
   const [recipient, setRecipient] = useState('');
@@ -131,7 +132,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
         <button className="teacher-student-delete" disabled={!deleteIds.length || deleting} onClick={() => removeAssignments(deleteIds)}>{deleting ? 'Удаляю…' : `Удалить выбранные (${deleteIds.length})`}</button>
       </div>}
       {groupedItems.map(group => { const a = group.items[0]; const ids = group.items.map(x => x.id); return <details className="assignment-group-card" key={group.key}>
-        <summary><span>{(a.includeMemory || memoryModes[a.mode]) && <span className="assignment-memory-badge">Память</span>}<strong>{a.title}</strong><small>{group.items.length} назначений · {assignmentMode(a.mode)} · {a.minutes} мин. · {a.maxAttempts} попыток</small></span><span className="assignment-expand">Получатели и прогресс</span></summary>
+        <summary><span><span className={`assignment-memory-badge ${assignmentBadge(a) === 'Общий тест' ? 'assignment-topic-badge' : ''}`}>{assignmentBadge(a)}</span><strong>{a.title}</strong><small>{group.items.length} назначений · {assignmentMode(a.mode)} · {a.minutes} мин. · {a.maxAttempts} попыток</small></span><span className="assignment-expand">Получатели и прогресс</span></summary>
         <label className="assignment-group-select"><input type="checkbox" checked={ids.every(id => deleteIds.includes(id))} disabled={deleting} onChange={e => { const checked = e.target.checked; setDeleteIds(current => checked ? [...new Set([...current, ...ids])] : current.filter(id => !ids.includes(id))); }}/> Выбрать все назначения этого теста</label>
         {group.items.map(item => <article className="assignment-item" key={item.id}><label className="assignment-delete-check"><input type="checkbox" aria-label={`Выбрать для удаления: ${item.title}, ${item.groupName}`} disabled={deleting} checked={deleteIds.includes(item.id)} onChange={e => { const checked = e.target.checked; setDeleteIds(ids => checked ? [...ids, item.id] : ids.filter(id => id !== item.id)); }}/><span><strong>{item.groupName}</strong></span></label><button className="secondary-button" onClick={() => inspect(item.id)}>Показать прогресс</button></article>)}
       </details>; })}

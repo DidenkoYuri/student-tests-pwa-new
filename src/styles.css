@@ -1110,3 +1110,8 @@
   font-weight: 700;
   line-height: 1.3;
 }
+.assignment-group-card > summary .assignment-topic-badge {
+  border-color: #cbd6e5;
+  background: #eaf0f7;
+  color: #405777;
+}
