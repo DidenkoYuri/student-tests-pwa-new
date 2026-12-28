@@ -1115,3 +1115,16 @@
   background: #eaf0f7;
   color: #405777;
 }
+.test-in-progress .quiz-page,
+.test-in-progress .memory-page,
+.test-in-progress .recall-page,
+.test-in-progress .recall-time {
+  -webkit-user-select: none;
+  user-select: none;
+}
+.test-in-progress input,
+.test-in-progress textarea,
+.test-in-progress [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+}

@@ -604,7 +604,10 @@ function App() {
     finally { setMemoryImportBusy(false); }
   }
 
-  return <div className="app-shell" data-theme="light" data-text-size="large">
+  const testInProgress = ['quiz', 'memorize', 'recall'].includes(page);
+  return <div className={`app-shell${testInProgress ? ' test-in-progress' : ''}`} data-theme="light" data-text-size="large"
+    onCopyCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}
+    onContextMenuCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}>
     <div className="app-frame">
       <header className="topbar">
         {user && !['home','teacher','androidRelease'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(accountHome(user.role))} aria-label="Назад"><ArrowLeft size={21}/></button>}
