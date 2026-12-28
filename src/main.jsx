@@ -625,7 +625,7 @@ function App() {
         {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : ['teacher','faculty_head','group_head'].includes(user.role) ? <>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'invitations' ? 'active' : ''}`} onClick={() => setPage('invitations')}><Users size={19}/><span>Учебные группы</span></button>}
           <button className={`desktop-sidebar-link ${page === 'teacher' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
-          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory','assignments'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Управление тестами</span></button>}
+          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory','assignments'].includes(page) ? 'active' : ''}`} onClick={() => setPage('adminTests')}><BookOpen size={19}/><span>Редактирование тестов</span></button>}
           {user.role !== 'teacher' && <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения тестов</span></button>}
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['settings','gradeScale'].includes(page) ? 'active' : ''}`} onClick={() => setPage('settings')}><CheckCircle2 size={19}/><span>Настройки</span></button>}
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'accessHeads' ? 'active' : ''}`} onClick={() => setPage('accessHeads')}><Settings size={19}/><span>Руководители</span></button>}
@@ -641,7 +641,7 @@ function App() {
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
       {user.role === 'teacher' && ['adminTests','admin','adminMemory','assignments'].includes(page) && <div className="teacher-tests-content"><nav className="teacher-test-nav" aria-label="Разделы тестов">
-        {[['adminTests','Управление тестами'],['admin','Загрузка тестов'],['adminMemory','Управление памятью'],['assignments','Назначения тестов']].map(([target, label]) => <button key={target} type="button" className={page === target ? 'active' : ''} aria-current={page === target ? 'page' : undefined} onClick={() => setPage(target)}>{label}</button>)}
+        {[['assignments','Назначения тестов'],['adminTests','Редактирование тестов'],['admin','Загрузка тестов'],['adminMemory','Управление памятью']].map(([target, label]) => <button key={target} type="button" className={page === target ? 'active' : ''} aria-current={page === target ? 'page' : undefined} onClick={() => setPage(target)}>{label}</button>)}
       </nav>
       {page === 'admin' && <AdminImportPage file={importFile} status={importStatus} busy={importBusy} onFileChange={setImportFile} onSubmit={uploadPackage} memoryFile={memoryImportFile} memoryStatus={memoryImportStatus} memoryBusy={memoryImportBusy} onMemoryFileChange={setMemoryImportFile} onMemorySubmit={uploadMemoryPackage}/>}
       {page === 'adminMemory' && <AdminMemoryPage onBack={() => setPage('teacher')}/>}
@@ -812,7 +812,7 @@ function App() {
       {!['setup','memorize','quiz','recall','memoryResult','result','review'].includes(page) && <nav className="mobile-bottom-nav" aria-label="Основное меню">
         {(['teacher','faculty_head','group_head'].includes(user.role) ? [
           ['students','Обучающиеся',GraduationCap, page === 'teacher', () => { setPage('teacher'); setTeacherSection('students'); closeTeacherStudent(); }],
-          ...(user.role === 'teacher' ? [['tests','Управление тестами',BookOpen, ['adminTests','admin','adminMemory','assignments'].includes(page), () => setPage('adminTests')]] : []),
+          ...(user.role === 'teacher' ? [['tests','Редактирование тестов',BookOpen, ['adminTests','admin','adminMemory','assignments'].includes(page), () => setPage('adminTests')]] : []),
           ['more','Ещё',MoreHorizontal, ['assignments','settings','gradeScale','answerVisibility','guide','mobile'].includes(page), () => setTeacherMenuOpen(true)],
         ] : user.role === 'developer' ? [
           ['apk','APK',Upload, page === 'androidRelease', () => setPage('androidRelease')],
