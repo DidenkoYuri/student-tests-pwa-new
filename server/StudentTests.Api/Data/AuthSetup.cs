@@ -93,6 +93,15 @@ public static class AuthSetup
         if (string.IsNullOrWhiteSpace(login) || string.IsNullOrWhiteSpace(password)) return;
         if (password.Length < 4) throw new InvalidOperationException("Teacher:Password must contain at least 4 characters.");
         var teacher = await db.Users.SingleOrDefaultAsync(x => x.Login == login);
+        if (teacher is not null && teacher.Role != "teacher")
+            throw new InvalidOperationException("Teacher login is already in use.");
+        if (teacher is null)
+        {
+            var existingTeachers = await db.Users.Where(x => x.Role == "teacher").ToListAsync();
+            if (existingTeachers.Count > 1)
+                throw new InvalidOperationException("Multiple teacher accounts exist. Select an existing teacher login before changing it.");
+            teacher = existingTeachers.SingleOrDefault();
+        }
         if (teacher is null)
         {
             teacher = new AppUser { Id = Guid.NewGuid(), Login = login, Email = login, Role = "teacher", CreatedAt = DateTimeOffset.UtcNow };
@@ -101,7 +110,7 @@ public static class AuthSetup
         teacher.Login = login;
         teacher.Email = login;
         teacher.Role = "teacher";
-        teacher.DisplayName = app.Configuration["Teacher:Name"]?.Trim() is { Length: > 0 } name ? name : "Преподаватель";
+        teacher.DisplayName = app.Configuration["Teacher:Name"]?.Trim() is { Length: > 0 } name ? name : "Ректор";
         teacher.PasswordHash = new PasswordHasher<AppUser>().HashPassword(teacher, password);
         await db.SaveChangesAsync();
     }

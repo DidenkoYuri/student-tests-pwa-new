@@ -26,7 +26,7 @@ services:
       Teacher__Login: ${TEACHER_LOGIN:-}
       Teacher__Email: ${TEACHER_EMAIL:-}
       Teacher__Password: ${TEACHER_PASSWORD:-}
-      Teacher__Name: ${TEACHER_NAME:-Преподаватель}
+      Teacher__Name: ${TEACHER_NAME:-Ректор}
       Swagger__Username: ${SWAGGER_USERNAME:-}
       Swagger__Password: ${SWAGGER_PASSWORD:-}
     ports:
