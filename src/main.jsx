@@ -661,7 +661,7 @@ function App() {
         </>}
         <button className={`desktop-sidebar-link ${page === 'mobile' ? 'active' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={19}/><span>Мобильное приложение</span></button>
         {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'guide' ? 'active' : ''}`} onClick={() => setPage('guide')}><CircleHelp size={19}/><span>Инструкция</span></button>}
-        <button type="button" className="desktop-sidebar-account" onClick={() => setPage('profile')} aria-label="Открыть профиль" aria-current={page === 'profile' ? 'page' : undefined}><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Главный преподаватель', faculty_head: 'Руководитель факультета', group_head: 'Руководитель группы', developer: 'Разработчик'})[user.role]}</small></div></button>
+        <button type="button" className="desktop-sidebar-account" onClick={() => setPage('profile')} aria-label="Открыть профиль" aria-current={page === 'profile' ? 'page' : undefined}><span>{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</span><div><strong>{user.displayName}</strong><small>{user.role === 'student' ? (user.groupName ? `Группа: ${user.groupName}` : 'Обучающийся · Без группы') : ({teacher: 'Ректор', faculty_head: 'Декан', group_head: 'Староста', developer: 'Разработчик'})[user.role]}</small></div></button>
       </aside>
       {page === 'mobile' && <MobileDownloads/>}
       {user.role === 'teacher' && ['adminTests','admin','adminMemory','assignments'].includes(page) && <div className="teacher-tests-content"><nav className="teacher-test-nav" aria-label="Разделы тестов">
@@ -976,7 +976,7 @@ function ProfilePage({ user, history, topics, gradeScale, onLogout, onHistory })
     <h1>Профиль</h1>
     <div className="profile-grid">
       <section className="profile-panel">
-        <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{{teacher: 'Главный преподаватель', faculty_head: 'Руководитель факультета', group_head: 'Руководитель группы', developer: 'Разработчик', student: 'Обучающийся'}[user.role] || user.role}</p></div></div>
+        <div className="profile-identity"><span className="profile-initials">{initials}</span><div><h2>{user.displayName}</h2><p>{{teacher: 'Ректор', faculty_head: 'Декан', group_head: 'Староста', developer: 'Разработчик', student: 'Обучающийся'}[user.role] || user.role}</p></div></div>
         {user.role === 'student' && <>
           <div className="profile-row"><span>Учебная группа</span><strong>{user.groupName || 'Без группы'}</strong></div>
           <h3>Средние результаты</h3>

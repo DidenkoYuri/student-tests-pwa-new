@@ -40,12 +40,12 @@ export default function AccessHeadsPage() {
     <form className="auth-form" onSubmit={create}>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
       <label>Пароль<input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>
-      <label className="access-role-field">Роль<select value={form.role} onChange={e => setForm({...form, role:e.target.value})}><option value="faculty_head">Руководитель факультета</option><option value="group_head">Руководитель группы</option></select></label>
+      <label className="access-role-field">Роль<select value={form.role} onChange={e => setForm({...form, role:e.target.value})}><option value="faculty_head">Декан</option><option value="group_head">Староста</option></select></label>
       <button className="primary-button">Создать руководителя</button>
     </form>
     <p role="status">{message}</p><h2>Руководители</h2>
     {heads.map(h => <section className="assignment-section" key={h.id}><h3>{h.displayName}</h3>
-      <p>{h.role === 'faculty_head' ? 'Руководитель факультета' : 'Руководитель группы'} · {h.login}</p>
+      <p>{h.role === 'faculty_head' ? 'Декан' : 'Староста'} · {h.login}</p>
       {groups.map(g => <label key={g.id} style={{display:'block', padding:'6px 0'}}><input type="checkbox" checked={h.groupIds.includes(g.id)} onChange={() => toggle(h.id,g.id)}/> {g.groupName}</label>)}
       <button className="secondary-button" onClick={() => save(h)}>Сохранить группы</button>
       <button type="button" className="teacher-student-delete" disabled={deletingId !== null} onClick={() => deleteHead(h)}>
