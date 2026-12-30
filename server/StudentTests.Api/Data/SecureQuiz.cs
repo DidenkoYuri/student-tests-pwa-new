@@ -8,6 +8,10 @@ namespace StudentTests.Api.Data;
 
 public sealed record StartSecureQuiz(int? Count);
 public sealed record FinishSecureQuiz(Guid SessionId, List<JsonElement> Answers);
+public sealed record PublicQuizQuestion(string Type, string Text, string? Hint, string? ImageUrl, string[] Options, string[]? Definitions, int GapCount);
+public sealed record AssignedQuizResponse(Guid SessionId, IEnumerable<PublicQuizQuestion> Questions, List<JsonElement> Answers, DateTimeOffset? Deadline);
+public sealed record QuizAnswerResult(bool IsCorrect, bool NeedsReview);
+public sealed record QuizFinishResponse(int Correct, IEnumerable<QuizAnswerResult> Answers);
 
 public static class SecureQuiz
 {
@@ -64,9 +68,9 @@ public static class SecureQuiz
                 : questions.Select((q, i) => Grade(q, request.Answers[i])).ToList();
             await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE secure_quiz_sessions SET result={JsonSerializer.Serialize(details, Json)} WHERE id={request.SessionId}", ct);
             await tx.CommitAsync(ct);
-            return Results.Ok(new { correct = details.Count(d => d.IsCorrect),
-                answers = details.Select(d => new { d.IsCorrect, d.NeedsReview }) });
-        });
+            return Results.Ok(new QuizFinishResponse(details.Count(d => d.IsCorrect),
+                details.Select(d => new QuizAnswerResult(d.IsCorrect, d.NeedsReview))));
+        }).Produces<QuizFinishResponse>(200).Produces(400).Produces(401).Produces(403).Produces(404).Produces(409);
         routes.MapGet("/{id:guid}/review", async (Guid id, AppDbContext db, HttpContext http, CancellationToken ct) =>
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
@@ -108,8 +112,8 @@ public static class SecureQuiz
             """).ToListAsync(ct);
         if (rows.Count == 0) return Results.NotFound();
         var questions = JsonSerializer.Deserialize<List<SecureQuestion>>(rows[0].Payload, Json)!;
-        return Results.Ok(new { sessionId = id, questions = questions.Select(PublicQuestion),
-            answers = JsonSerializer.Deserialize<List<JsonElement>>(answers, Json) ?? [], deadline });
+        return Results.Ok(new AssignedQuizResponse(id, questions.Select(PublicQuestion),
+            JsonSerializer.Deserialize<List<JsonElement>>(answers, Json) ?? [], deadline));
     }
     private sealed record SecureRow(string Payload, string? Result);
     private sealed record SecureQuestion(string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers,
@@ -132,13 +136,12 @@ public static class SecureQuiz
         return rows.Count == 0 || rows[0].Result is null ? null : JsonSerializer.Deserialize<List<Detail>>(rows[0].Result!, Json);
     }
 
-    private static object PublicQuestion(SecureQuestion q) => new {
+    private static PublicQuizQuestion PublicQuestion(SecureQuestion q) => new(
         q.Type, q.Text, q.Hint, q.ImageUrl,
-        Options = q.Type == "matching" ? q.Options.Select(x => x.Split(" | ")[0]).ToArray() :
+        q.Type == "matching" ? q.Options.Select(x => x.Split(" | ")[0]).ToArray() :
                   q.Type == "order" ? q.Order.Select(i => q.Options[i]).ToArray() : q.Options,
-        Definitions = q.Type == "matching" ? q.Order.Select(i => q.Options[i].Split(" | ")[1]).ToArray() : null,
-        GapCount = q.Type == "gaps" ? q.AcceptedTextAnswers.Length : 0
-    };
+        q.Type == "matching" ? q.Order.Select(i => q.Options[i].Split(" | ")[1]).ToArray() : null,
+        q.Type == "gaps" ? q.AcceptedTextAnswers.Length : 0);
 
     private static Detail Grade(SecureQuestion q, JsonElement value)
     {

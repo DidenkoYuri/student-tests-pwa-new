@@ -5,7 +5,7 @@ using StudentTests.Api.Models;
 
 namespace StudentTests.Api.Data;
 
-public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = true, Guid? StudentId = null, bool AllUngrouped = false, int MemoryMinutes = 2, int PreviewMinutes = 2);
+public sealed record AssignmentRequest(string TopicId, Guid? GroupId, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory = false, Guid? StudentId = null, bool AllUngrouped = false, int MemoryMinutes = 2, int PreviewMinutes = 2);
 public sealed record AssignmentRow(Guid Id, string TopicId, string Title, Guid? GroupId, string GroupName, string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts, bool IncludeMemory, Guid? StudentId, int MemoryMinutes, int PreviewMinutes);
 public sealed record AssignmentProgress(Guid Id, int AttemptsUsed, bool HasActiveAttempt);
 public sealed record AssignmentSession(Guid Id, Guid AssignmentId, Guid StudentId, DateTimeOffset Deadline, string Answers, bool Paused, bool Finished, bool Consumed);
@@ -14,6 +14,11 @@ public sealed record MemoryAssignmentResult(int? FacesCorrect, int? PlatesCorrec
 public sealed record CheckpointRequest(List<JsonElement> Answers);
 public sealed record AttemptLimitRequest(int MaxAttempts);
 public sealed record QuestionCountRequest(int? Count);
+public sealed record StartAssignmentRequest(int? Count = null);
+public sealed record MemoryStartResponse(bool Memory, string Mode, Guid RunId, DateTimeOffset Deadline);
+public sealed record StudentAssignmentResponse(Guid Id, string TopicId, string Title, Guid? GroupId, string GroupName,
+    string Mode, int? Count, int Minutes, DateTimeOffset? StartsAt, DateTimeOffset? EndsAt, int MaxAttempts,
+    bool IncludeMemory, Guid? StudentId, int MemoryMinutes, int PreviewMinutes, int AttemptsUsed, bool HasActiveAttempt);
 public sealed record MonitorRow(string StudentId, string Name, string Login, Guid? SessionId, string? Status, int Answered, int Total, DateTimeOffset? Deadline);
 public static class Assignments
 {
@@ -216,8 +221,10 @@ public static class Assignments
                 FROM test_assignments a WHERE a.id = ANY({rows.Select(r => r.Id).ToArray()})
                 """).ToListAsync(ct);
             var byId = progress.ToDictionary(p => p.Id);
-            return Results.Ok(rows.Select(r => new { r.Id, r.TopicId, r.Title, r.GroupId, r.GroupName, r.Mode, r.Count, r.Minutes, r.StartsAt, r.EndsAt, r.MaxAttempts, r.IncludeMemory, r.StudentId, r.MemoryMinutes, r.PreviewMinutes, byId[r.Id].AttemptsUsed, byId[r.Id].HasActiveAttempt }));
-        });
+            return Results.Ok(rows.Select(r => new StudentAssignmentResponse(r.Id, r.TopicId, r.Title, r.GroupId, r.GroupName,
+                r.Mode, r.Count, r.Minutes, r.StartsAt, r.EndsAt, r.MaxAttempts, r.IncludeMemory, r.StudentId,
+                r.MemoryMinutes, r.PreviewMinutes, byId[r.Id].AttemptsUsed, byId[r.Id].HasActiveAttempt)));
+        }).Produces<StudentAssignmentResponse[]>(200).Produces(401).Produces(403);
         student.MapPost("/{id:guid}/start", async (Guid id, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
@@ -235,6 +242,14 @@ public static class Assignments
             if (a.StartsAt > now || a.EndsAt <= now) return Results.Conflict(new { message = "Назначение сейчас недоступно." });
             if ((a.IncludeMemory || a.Mode is "extended" or "memory" or "memory_faces" or "memory_plates") && !await MemorySettings.Enabled(db, ct))
                 return Results.Conflict(new { message = "Тест «Память» выключен." });
+            StartAssignmentRequest? options = null;
+            if (http.Request.ContentLength > 0 || http.Request.Headers.ContainsKey("Transfer-Encoding"))
+            {
+                try { options = await http.Request.ReadFromJsonAsync<StartAssignmentRequest>(ct); }
+                catch (JsonException) { return Results.BadRequest(new { message = "Некорректные параметры запуска." }); }
+                catch (InvalidOperationException) { return Results.BadRequest(new { message = "Ожидается JSON." }); }
+            }
+            if (options?.Count is <= 0) return Results.BadRequest(new { message = "Количество вопросов должно быть положительным." });
             if (a.Mode is "memory" or "memory_faces" or "memory_plates")
             {
                 var runs = await db.Database.SqlQuery<Guid>($"""
@@ -246,7 +261,7 @@ public static class Assignments
                 if (a.EndsAt.HasValue && a.EndsAt < memoryDeadline) memoryDeadline = a.EndsAt.Value;
                 await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO memory_assignment_runs(id,assignment_id,student_id,deadline,started_at) VALUES ({run},{id},{user},{memoryDeadline},{now})", ct);
                 await tx.CommitAsync(ct);
-                return Results.Ok(new { memory = true, mode = a.Mode, runId = run, deadline = memoryDeadline });
+                return Results.Ok(new MemoryStartResponse(true, a.Mode, run, memoryDeadline));
             }
             var existing = await db.Database.SqlQuery<AssignmentSession>($"""
                 SELECT id AS "Id", assignment_id AS "AssignmentId", student_id AS "StudentId", deadline AS "Deadline",
@@ -268,20 +283,32 @@ public static class Assignments
                 await tx.CommitAsync(ct);
                 return Results.Conflict(new { message = "Лимит попыток исчерпан." });
             }
-            var session = await SecureQuiz.CreateAssigned(db, a.TopicId, user, a.Count, ct);
+            if (options?.Count is int requested && requested > await db.Questions.CountAsync(q => q.TopicId == a.TopicId, ct))
+                return Results.BadRequest(new { message = "Количество превышает число вопросов в теме." });
+            var session = await SecureQuiz.CreateAssigned(db, a.TopicId, user, options?.Count ?? a.Count, ct);
             if (session is null) return Results.BadRequest(new { message = "В тесте нет вопросов." });
             var deadline = now.AddMinutes(a.Minutes).AddMinutes(a.IncludeMemory ? a.PreviewMinutes + a.MemoryMinutes : 0);
             if (a.EndsAt.HasValue && a.EndsAt < deadline) deadline = a.EndsAt.Value;
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO assignment_sessions(id,assignment_id,student_id,deadline) VALUES ({session.Value},{id},{user},{deadline})", ct);
             await tx.CommitAsync(ct);
             return await SecureQuiz.ResumeAssigned(db, session.Value, "[]", deadline, ct);
-        });
+        }).Accepts<StartAssignmentRequest>("application/json").Produces<AssignedQuizResponse>(200).Produces<MemoryStartResponse>(200).Produces(400).Produces(401).Produces(403).Produces(404).Produces(409);
         student.MapPost("/memory/{run:guid}/finish", async (Guid run, MemoryAssignmentResult result, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {
             if (!http.User.IsInRole("student")) return Results.Forbid();
             if (result.FacesCorrect is < 0 or > 5 || result.PlatesCorrect is < 0 or > 5) return Results.BadRequest();
             var user = User(http);
             await using var tx = await db.Database.BeginTransactionAsync(ct);
+            await db.Database.SqlQuery<Guid>($"""
+                SELECT id AS "Value" FROM memory_assignment_runs WHERE id={run} AND student_id={user} FOR UPDATE
+                """).ToListAsync(ct);
+            var previous = await db.Attempts.AsNoTracking().SingleOrDefaultAsync(x => x.StudentId == user && x.ClientAttemptId == run, ct);
+            if (previous is not null)
+            {
+                if (previous.MemoryFacesCorrect != result.FacesCorrect || previous.MemoryPlatesCorrect != result.PlatesCorrect)
+                    return Results.Conflict(new { message = "Результат уже сохранён с другими ответами." });
+                return Results.Ok(AttemptsEndpoints.ToAttemptDto(previous, await AttemptScoring.Scale(db, ct)));
+            }
             var modes = await db.Database.SqlQuery<string>($"""
                 SELECT a.mode AS "Value" FROM memory_assignment_runs r JOIN test_assignments a ON a.id=r.assignment_id
                 WHERE r.id={run} AND r.student_id={user}
