@@ -38,6 +38,9 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
   const [available, setAvailable] = useState([]);
   const [editMembers, setEditMembers] = useState([]);
   const [chosenStudent, setChosenStudent] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [heads, setHeads] = useState([]);
+  const [codeGroup, setCodeGroup] = useState(null);
   async function editGroup(g) {
     if (editingGroup === g.id) { setEditingGroup(null); return; }
     setBusy(true); setMessage('');
@@ -74,6 +77,7 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
   useEffect(() => {
     refresh().catch(e => setMessage(e.message));
     api.gradeScale().then(setScale).catch(() => {});
+    if (!performanceOnly) api.heads().then(setHeads).catch(() => {});
   }, []);
   async function update(action, notice) {
     setBusy(true);
@@ -114,20 +118,29 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
     finally { setLoadingGroup(null); }
   }
   const Container = performanceOnly ? 'section' : 'main';
-  return <Container className={performanceOnly ? 'group-list-view' : 'teacher-page groups-page'}>{!performanceOnly && <><h1>Учебные группы</h1>
-    <form className="auth-form" onSubmit={event => {
+  return <Container className={performanceOnly ? 'group-list-view' : 'teacher-page groups-page'}>{!performanceOnly && <>
+    <div className="groups-page-heading"><div><h1>Учебные группы</h1><p>Зарегистрированные группы и управление доступом.</p></div>
+      <button type="button" className="primary-button" onClick={() => { setCreating(!creating); setGroup(''); setCode(''); setCodeGroup(null); }}>{creating ? 'Отмена' : 'Создать группу'}</button>
+    </div>
+    {creating && <form className="auth-form group-create-form" onSubmit={async event => {
       event.preventDefault();
-      update(() => api.issueInvitations({ groupName: group.trim(), code: code.trim() }), 'Код сохранён. Передайте его студентам группы.');
+      if (groups.some(g => g.groupName.toLocaleLowerCase('ru') === group.trim().toLocaleLowerCase('ru'))) {
+        setMessage('Группа с таким названием уже существует. Измените её код в карточке группы.'); return;
+      }
+      await update(async () => { await api.issueInvitations({ groupName: group.trim(), code: code.trim() }); setCreating(false); setGroup(''); }, 'Группа создана.');
     }}>
+      <h2>Новая группа</h2>
       <label>Название группы<input required maxLength={120} value={group} onChange={e => setGroup(e.target.value)}/></label>
-      <label>Общий код регистрации<input required maxLength={64} value={code} onChange={e => setCode(e.target.value)} /></label>
-      <p>Для существующей группы новый код заменит предыдущий.</p>
-      <button className="primary-button" disabled={busy || !group.trim() || !code.trim()}>Сохранить код</button>
-    </form></>}<p role="status">{message}</p>
+      <label>Код регистрации<input required maxLength={64} value={code} onChange={e => setCode(e.target.value)} /></label>
+      <button className="primary-button" disabled={busy || !group.trim() || !code.trim()}>Создать группу</button>
+    </form>}
+    <h2 className="groups-list-title">Список групп · {groups.length}</h2>
+    {!groups.length && <p>Групп пока нет. Создайте первую группу.</p>}
+  </>}<p role="status">{message}</p>
     <div className="group-cards">{[...groups, ...(performanceOnly ? [{ id: 'ungrouped', groupName: 'Без группы' }] : [])].map(g => <article key={g.id} className="group-card">
       <div className="group-card-heading"><strong>{g.groupName}</strong>{g.id !== 'ungrouped' && <span className={`group-registration ${g.active ? 'open' : 'closed'}`}>{g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}</span>}</div>
       <div className="group-card-actions">
-      {!performanceOnly && <button className="text-button" disabled={busy} onClick={() => {setGroup(g.groupName); setCode('');}}>Задать код</button>}
+      {!performanceOnly && <button className="text-button" disabled={busy} onClick={() => { setCodeGroup(codeGroup === g.id ? null : g.id); setCode(''); }}>{codeGroup === g.id ? 'Отмена' : 'Изменить код'}</button>}
       <button className="text-button" disabled={busy || loadingGroup !== null} aria-expanded={selectedGroup === g.id} onClick={() => showStudents(g.id)}>{selectedGroup === g.id ? 'Скрыть студентов' : 'Студенты и успеваемость'}</button>
       {!performanceOnly && <>
       <button className="text-button" disabled={busy} onClick={() => editGroup(g)}>{editingGroup === g.id ? 'Закрыть редактирование' : 'Редактировать группу'}</button>
@@ -135,6 +148,13 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
       <button className="text-button group-delete" disabled={busy} onClick={() => deleteGroup(g)}>Удалить группу</button>
       {g.active && <button className="text-button" disabled={busy} onClick={() => update(() => api.revokeInvitation(g.id), 'Регистрация по коду закрыта.')}>Отключить код</button>}</>}
       </div>
+      {codeGroup === g.id && <form className="group-code-editor" onSubmit={async e => {
+        e.preventDefault();
+        await update(async () => { await api.issueInvitations({ groupName: g.groupName, code: code.trim() }); setCodeGroup(null); }, 'Код регистрации сохранён.');
+      }}><label>Новый код регистрации<input required maxLength={64} value={code} onChange={e => setCode(e.target.value)}/></label><button className="text-button" disabled={busy || !code.trim()}>Сохранить код</button></form>}
+      {!performanceOnly && <div className="group-heads"><strong>Прикреплённые руководители</strong>
+        <span>{heads.filter(h => h.groupIds.includes(g.id)).map(h => `${h.displayName} · ${h.role === 'faculty_head' ? 'Декан' : 'Староста'}`).join(', ') || 'Нет прикреплённых руководителей'}</span>
+      </div>}
       {editingGroup === g.id && <div className="group-edit-panel">
         <form onSubmit={async e => { e.preventDefault(); await update(() => api.renameGroup(g.id, editName.trim()), 'Название группы сохранено.'); }}>
           <label>Название группы<input required maxLength={120} value={editName} onChange={e => setEditName(e.target.value)}/></label>

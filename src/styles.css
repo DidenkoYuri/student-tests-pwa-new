@@ -1254,3 +1254,27 @@
 .assignment-refresh-spin { animation: assignment-refresh-spin 1s linear infinite; }
 @keyframes assignment-refresh-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .assignment-refresh-spin { animation: none; } }
+.groups-page .groups-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 26px;
+}
+.groups-page-heading h1, .groups-page-heading p { margin: 0 0 6px; }
+.groups-page-heading p, .group-heads span { color: #607187; }
+.groups-page-heading .primary-button { position: static; min-height: 48px; padding: 12px 20px; }
+.groups-list-title { margin: 18px 0 14px; font-size: 22px; }
+.groups-page .group-create-form, .group-code-editor {
+  padding: 20px;
+  border: 1px solid #d3deeb;
+  border-radius: 16px;
+  background: #fff;
+  margin-bottom: 18px;
+}
+.group-code-editor, .group-heads { margin-top: 16px; }
+.group-code-editor label, .group-heads { display: flex; flex-direction: column; gap: 8px; }
+.group-code-editor input { min-height: 44px; padding: 10px 12px; border: 1px solid #cbd6e5; border-radius: 9px; }
+.group-code-editor .text-button { margin-top: 10px; }
+.group-heads { padding-top: 14px; border-top: 1px solid #e3e8ef; font-size: 14px; }
