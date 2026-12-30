@@ -51,6 +51,28 @@ export default function AdminTestsPage() {
   const [status, setStatus] = useState('');
   const [loadError, setLoadError] = useState('');
   const [imageBusy, setImageBusy] = useState(false);
+  const [limits, setLimits] = useState([]);
+  const [limitStatus, setLimitStatus] = useState('');
+  const [limitBusy, setLimitBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLimits([]);
+    setLimitStatus('');
+    if (draft?.id) api.teacherAssignments().then(items => {
+      if (!cancelled) setLimits(items.filter(item => item.topicId === draft.id));
+    }).catch(error => { if (!cancelled) setLimitStatus(error.message); });
+    return () => { cancelled = true; };
+  }, [draft?.id]);
+
+  async function saveLimit(id, value) {
+    setLimitBusy(true); setLimitStatus('');
+    try {
+      await api.updateAssignmentLimit(id, Number(value));
+      setLimitStatus('Число попыток сохранено.');
+    } catch (error) { setLimitStatus(error.message); }
+    finally { setLimitBusy(false); }
+  }
 
   async function refreshTopics() {
     setLoadError('');
@@ -177,6 +199,14 @@ export default function AdminTestsPage() {
       <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
       <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
       <label className="admin-label">Порядок показа<small>Меньшее число поднимает тест выше в списке студента.</small><input type="number" min="0" step="1" value={draft.sortOrder} onChange={event => setDraft({ ...draft, sortOrder: event.target.value })}/></label>
+      {draft.id && <section className="admin-editor-questions"><h3>Число попыток в назначениях</h3>
+        <p>0 — без ограничений. Изменения сохраняются отдельно для каждого назначения.</p>
+        {limits.map(item => <div className="admin-label" key={item.id}>
+          <label>{item.groupName || 'Получатель'}<input type="number" min="0" max="100" step="1" value={item.maxAttempts} onChange={event => setLimits(values => values.map(v => v.id === item.id ? { ...v, maxAttempts: event.target.value } : v))}/></label>
+          <button type="button" className="secondary-button" disabled={limitBusy || item.maxAttempts === '' || !Number.isInteger(Number(item.maxAttempts)) || Number(item.maxAttempts) < 0 || Number(item.maxAttempts) > 100} onClick={() => saveLimit(item.id, item.maxAttempts)}>Сохранить попытки</button>
+        </div>)}
+        {limitStatus && <p role="status">{limitStatus}</p>}
+      </section>}
       <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>
         {draft.questions.map((question, index) => <fieldset className="admin-question-editor" key={index} disabled={imageBusy}>
           <div className="admin-question-heading"><strong>Вопрос {index + 1}</strong><button className="icon-button" type="button" aria-label={`Удалить вопрос ${index + 1}`} onClick={() => setDraft({ ...draft, questions: draft.questions.filter((_, i) => i !== index) })}><Trash2 size={17}/></button></div>
