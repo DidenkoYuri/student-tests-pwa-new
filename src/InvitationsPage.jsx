@@ -19,7 +19,7 @@ function resultLabel(correct, total, scale) {
   return `${Math.round(percent)}%${scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}`;
 }
 
-export default function InvitationsPage({ performanceOnly = false, ungroupedStudents = [] }) {
+export default function InvitationsPage({ performanceOnly = false, ungroupedStudents = [], onOpenStudent }) {
   const [group, setGroup] = useState('');
   const [code, setCode] = useState('');
   const [groups, setGroups] = useState([]);
@@ -166,7 +166,7 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
         </form>
         <strong>Участники группы</strong>
         {!editMembers.length && <p>В группе пока нет студентов.</p>}
-        {editMembers.map(s => <div className="group-edit-member" key={s.id}><span>{s.displayName} · {s.login}</span><button className="text-button group-delete" disabled={busy} onClick={() => changeMember(g.id, s.id, false)}>Удалить из группы</button></div>)}
+        {editMembers.map(s => <div className="group-edit-member" key={s.id}><button type="button" className="group-member-open" onClick={() => onOpenStudent?.(s)} disabled={!onOpenStudent}>{s.displayName || s.login}</button><button type="button" className="text-button group-delete" disabled={busy} onClick={() => changeMember(g.id, s.id, false)}>Удалить из группы</button></div>)}
       </div>}
       {visible[g.id] && <input className="group-code" readOnly aria-label="Код группы" value={visible[g.id]} onFocus={e => e.target.select()}/>}
       {selectedGroup === g.id && <div className="group-performance">

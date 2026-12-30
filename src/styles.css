@@ -758,7 +758,14 @@
 .group-edit-member { justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #e4eaf2; }
 .group-edit-panel form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
 .group-edit-panel form label { min-width: 0; }
-.group-edit-panel form .text-button { min-height: 42px; }
+.group-edit-panel form .text-button { min-height: 42px; align-self: end; display: inline-flex; align-items: center; justify-content: center; }
+.group-member-open {
+  border: 0; background: transparent; color: #28466e; font: inherit;
+  font-weight: 600; text-align: left; cursor: pointer; padding: 8px 0;
+}
+.group-member-open:hover { text-decoration: underline; }
+.group-member-open:focus-visible { outline: 2px solid #526f99; outline-offset: 3px; }
+.group-edit-member { gap: 12px; }
 @media (max-width: 560px) {
   .group-edit-panel form { grid-template-columns: minmax(0, 1fr); }
 }

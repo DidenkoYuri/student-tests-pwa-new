@@ -685,7 +685,7 @@ function App() {
       </main>}
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
-      {page === 'invitations' && user.role === 'teacher' && <InvitationsPage/>}
+      {page === 'invitations' && user.role === 'teacher' && <InvitationsPage onOpenStudent={student => { setPage('teacher'); setTeacherSection('students'); openTeacherStudent(student); }}/>}
       {page === 'assignments' && ['faculty_head','group_head'].includes(user.role) && <TeacherAssignments topics={topicList} isMainTeacher={false}/>}
       {page === 'accessHeads' && user.role === 'teacher' && <AccessHeadsPage/>}
       {page === 'guide' && user.role === 'teacher' && <TeacherGuidePage/>}
@@ -739,7 +739,7 @@ function App() {
           <button className={teacherSection === 'students' ? 'active' : ''} onClick={() => { setTeacherSection('students'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'students'}>Обучающиеся <span>{teacherStudents.length}</span></button>
           <button className={teacherSection === 'attempts' ? 'active' : ''} onClick={() => { setTeacherSection('attempts'); closeTeacherStudent(); }} role="tab" aria-selected={teacherSection === 'attempts'}>Результаты</button>
         </div>
-        {teacherSection === 'groups' && <InvitationsPage performanceOnly ungroupedStudents={teacherStudents.filter(s => !s.groupId && !s.groupName)}/>}
+        {teacherSection === 'groups' && <InvitationsPage performanceOnly ungroupedStudents={teacherStudents.filter(s => !s.groupId && !s.groupName)} onOpenStudent={student => { setTeacherSection('students'); openTeacherStudent(student); }}/>}
         {teacherSection === 'students' && teacherStudentMessage && <p className="admin-status" role="status">{teacherStudentMessage}</p>}
         {teacherSection === 'attempts' && <TeacherAttemptList onDelete={deleteTeacherAttempt} items={teacherAttempts} gradeScale={gradeScale} emptyTitle="Пока нет результатов" emptyText="Здесь появятся попытки обучающихся после прохождения тестов."/>}
         {teacherSection === 'students' && !selectedTeacherStudent && teacherStudents.length > 0 && <div className="teacher-bulk-actions">
