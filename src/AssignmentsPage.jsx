@@ -134,7 +134,7 @@ export function TeacherAssignments({ topics, isMainTeacher, fixedTopicId }) {
         </div>
       </section>
       <p className="assignment-hint">Получатели — {recipient === 'grouped' ? 'студенты доступных групп' : recipient === 'all' ? 'все доступные' : recipient === 'ungrouped' ? 'студенты без группы' : recipient === 'group' ? groups.find(g => g.id === form.groupId)?.groupName || 'выберите группу' : recipient === 'student' ? students.find(s => s.id === form.studentId)?.displayName || 'выберите студента' : 'не выбраны'} · {form.kind === 'memory' ? 'Память' : testChoice === 'all' ? 'Все тесты' : testChoice === 'except' ? `Выбрано тестов: ${topics.filter(t => !excludedTopicIds.includes(t.id)).length}` : testChoice === 'multiple' ? `Выбрано тестов: ${topicIds.length}` : topics.find(t => t.id === form.topicId)?.title || 'Выберите тест'}</p>
-      <button className="primary-button assignment-submit" disabled={saving}>{saving ? 'Назначаю…' : 'Назначить тесты'}</button>
+      <button className="primary-button assignment-submit" disabled={saving}>{saving ? 'Сохранение…' : 'Сохранить назначения'}</button>
     </form>
     {message && <p className="assignment-message" role="status">{message}</p>}
     <section className="assignment-list">
