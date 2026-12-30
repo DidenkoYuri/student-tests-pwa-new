@@ -79,6 +79,7 @@ export default function AdminTestsPage() {
       id: topic.id,
       title: topic.title,
       description: topic.description || '',
+      instruction: topic.instruction || '',
       sortOrder: topic.sortOrder,
       questions: topic.questions.map(toQuestionDraft),
     });
@@ -86,7 +87,7 @@ export default function AdminTestsPage() {
 
   function create() {
     setStatus('');
-    setDraft({ id: null, title: '', description: '', sortOrder: (topics || []).length + 1, questions: [newQuestion()] });
+    setDraft({ id: null, title: '', description: '', instruction: '', sortOrder: (topics || []).length + 1, questions: [newQuestion()] });
   }
 
   function updateQuestion(index, changes) {
@@ -113,6 +114,7 @@ export default function AdminTestsPage() {
       const payload = {
         title: draft.title,
         description: draft.description,
+        instruction: draft.instruction,
         sortOrder: Number(draft.sortOrder) || 0,
         questions: draft.questions.map(toQuestionPayload),
       };
@@ -185,6 +187,7 @@ export default function AdminTestsPage() {
       <div className="admin-editor-heading"><div><h2>{draft.id ? 'Редактирование теста' : 'Создание теста'}</h2></div><button className="text-button" type="button" onClick={() => setDraft(null)}>Отмена</button></div>
       <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
       <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
+      <label className="admin-label">Инструкция для обучающегося (необязательно)<small>Опишите порядок прохождения этого теста. Пустое поле скрывает инструкцию.</small><textarea rows="4" maxLength={5000} value={draft.instruction} onChange={event => setDraft({ ...draft, instruction: event.target.value })}/></label>
       <label className="admin-label">Порядок показа<small>Меньшее число поднимает тест выше в списке студента.</small><input type="number" min="0" step="1" value={draft.sortOrder} onChange={event => setDraft({ ...draft, sortOrder: event.target.value })}/></label>
       <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>
         {draft.questions.map((question, index) => <fieldset className="admin-question-editor" key={index} disabled={imageBusy}>

@@ -53,7 +53,7 @@ internal static class TopicsEndpoints
                 query = query.Where(x => ids.Contains(x.Id));
             }
             return Results.Ok(await query.OrderBy(x => x.SortOrder)
-                .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count)).ToListAsync(ct));
+                .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count, x.Instruction)).ToListAsync(ct));
         }).RequireAuthorization().WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
 
         routes.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
@@ -72,7 +72,7 @@ internal static class TopicsEndpoints
             var topics = await db.Topics.AsNoTracking().Include(x => x.Questions).OrderBy(x => x.SortOrder).ThenBy(x => x.Title).ToListAsync(ct);
             return Results.Ok(topics.Select(x => new AdminTopicDto(x.Id, x.Title, x.Description, x.SortOrder, x.IsActive,
                 x.Questions.OrderBy(q => q.SortOrder).Select(q => new AdminQuestionDto(q.Type, q.Text, q.Hint, q.Options, q.CorrectAnswers,
-                    q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList())));
+                    q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList(), x.Instruction)));
         }).RequireAuthorization("Teacher").WithSummary("Каталог преподавателя").Produces<AdminTopicDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
         routes.MapPost("/api/admin/question-images", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
@@ -103,12 +103,13 @@ internal static class TopicsEndpoints
         {
             var error = ValidateNewTopic(request);
             if (error is not null) return Results.BadRequest(new { code = "invalid_request", message = error });
+            if (request.Instruction?.Length > 5000) return Results.BadRequest(new { message = "Инструкция до 5000 символов." });
             var topicId = Guid.NewGuid().ToString("N");
             if (request.Questions!.Any(q => !QuestionImages.AllowedUrl(q.ImageUrl)))
                 return Results.BadRequest(new { code = "invalid_request", message = "Загрузите изображение через редактор." });
             var topic = new Topic
             {
-                Id = topicId, Title = request.Title.Trim(), Description = request.Description?.Trim() ?? "",
+                Id = topicId, Title = request.Title.Trim(), Description = request.Description?.Trim() ?? "", Instruction = request.Instruction?.Trim(),
                 SortOrder = request.SortOrder, IsActive = true,
                 Questions = request.Questions!.Select((q, index) => new Question
                 {
@@ -129,6 +130,7 @@ internal static class TopicsEndpoints
         {
             var topic = await db.Topics.Include(x => x.Questions).SingleOrDefaultAsync(x => x.Id == topicId, ct);
             if (topic is null) return Results.NotFound(new { code = "not_found", message = "Тест не найден" });
+            if (request.Instruction?.Length > 5000) return Results.BadRequest(new { message = "Инструкция до 5000 символов." });
             if (string.IsNullOrWhiteSpace(request.Title) || request.Title.Trim().Length > 120 || (request.Description?.Length ?? 0) > 500 || request.Questions is null || request.Questions.Count is < 1 or > 500)
                 return Results.BadRequest(new { code = "invalid_request", message = "Укажите название (до 120 символов), описание (до 500 символов) и от 1 до 500 вопросов." });
 
@@ -143,6 +145,7 @@ internal static class TopicsEndpoints
 
             topic.Title = request.Title.Trim();
             topic.Description = request.Description?.Trim() ?? "";
+            topic.Instruction = request.Instruction?.Trim();
             topic.SortOrder = request.SortOrder;
             db.Questions.RemoveRange(topic.Questions);
             topic.Questions = request.Questions.Select((q, index) => new Question

@@ -1,8 +1,8 @@
 record ApiError(string Code, string Message);
-record TopicDto(string Id, string Title, string Description, int QuestionCount);
-record AdminTopicDto(string Id, string Title, string Description, int SortOrder, bool IsActive, List<AdminQuestionDto> Questions);
+record TopicDto(string Id, string Title, string Description, int QuestionCount, string? Instruction = null);
+record AdminTopicDto(string Id, string Title, string Description, int SortOrder, bool IsActive, List<AdminQuestionDto> Questions, string? Instruction = null);
 record AdminQuestionDto(string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? ImageUrl);
-record UpdateTopicRequest(string Title, string? Description, int SortOrder, List<UpdateQuestionRequest>? Questions);
+record UpdateTopicRequest(string Title, string? Description, int SortOrder, List<UpdateQuestionRequest>? Questions, string? Instruction = null);
 record UpdateQuestionRequest(string Type, string Text, string? Hint, string[]? Options, int[]? CorrectAnswers, string[]? AcceptedTextAnswers, string? Explanation, string? ImageUrl);
 record QuestionDto(int Id, string Type, string Text, string? Hint, string[] Options, int[] CorrectAnswers, string[] AcceptedTextAnswers, string Explanation, string? ImageUrl);
 record CreateAttemptRequest(string? TopicId, int TotalQuestions, int CorrectAnswers, string FeedbackMode, int? MemoryFacesCorrect, int? MemoryPlatesCorrect, List<AttemptAnswerRequest>? Answers, Guid? ClientAttemptId = null, string AttemptType = "topic", Guid? SecureSessionId = null, DateTimeOffset? StartedAt = null, bool? IncludesMemory = null);

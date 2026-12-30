@@ -777,6 +777,7 @@ function App() {
         <h1>{selectedAssignment.title}</h1>
         <p className="setup-intro">Проверь условия перед началом теста.</p>
         <div className="result-message">
+          {topicList.find(t => t.id === selectedAssignment.topicId)?.instruction && <section className="test-instruction"><strong>Инструкция к тесту</strong><p>{topicList.find(t => t.id === selectedAssignment.topicId).instruction}</p></section>}
           <p>Тип: {['memory','memory_faces','memory_plates'].includes(selectedAssignment.mode) ? 'Только память' : selectedAssignment.includeMemory || selectedAssignment.mode === 'extended' ? 'Общий тест и память' : 'Общий тест'}</p>
           {!['memory','memory_faces','memory_plates'].includes(selectedAssignment.mode) && <p>Вопросов: {selectedAssignment.count ?? 'Все'}</p>}
           <p>Время прохождения: {selectedAssignment.minutes} мин.</p>

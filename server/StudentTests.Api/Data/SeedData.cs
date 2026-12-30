@@ -10,6 +10,7 @@ public static class SeedData
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await db.Database.EnsureCreatedAsync();
+        await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Topics\" ADD COLUMN IF NOT EXISTS \"Instruction\" text NULL");
         await db.Database.ExecuteSqlRawAsync("ALTER TABLE \"Topics\" ADD COLUMN IF NOT EXISTS \"IsActive\" boolean NOT NULL DEFAULT TRUE");
         // Seed the example once. Deleting it later must not recreate it on restart.
         await db.Database.ExecuteSqlRawAsync("""
