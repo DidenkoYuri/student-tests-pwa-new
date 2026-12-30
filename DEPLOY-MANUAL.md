@@ -165,7 +165,7 @@ docker load -i api-image.tar
 docker compose -p student-tests-prod -f compose.production.yml up -d
 ```
 
-Преподаватель задаётся переменными `TEACHER_LOGIN` и `TEACHER_PASSWORD` в `.env`; старое имя `TEACHER_EMAIL` пока тоже поддерживается как логин. При старте API аккаунт создаётся или обновляется. Пароль преподавателя должен содержать минимум 4 символа. Если `.env` уже создан, добавьте `TEACHER_LOGIN` и задайте `TEACHER_PASSWORD=1234` либо оставьте прежний `TEACHER_EMAIL`. Для загрузки ZIP до 20 МБ в HTTPS server-блоке Nginx задайте `client_max_body_size 25M;`, затем выполните `nginx -t && systemctl reload nginx`.
+Преподаватель задаётся переменными `TEACHER_LOGIN` и `TEACHER_PASSWORD` в `.env`; старое имя `TEACHER_EMAIL` пока тоже поддерживается как логин. При старте API аккаунт создаётся или обновляется. Пароль преподавателя должен содержать минимум 4 символа. Если `.env` уже создан, добавьте `TEACHER_LOGIN` и задайте `TEACHER_PASSWORD=1234` либо оставьте прежний `TEACHER_EMAIL`. Для загрузки ZIP до 100 МБ в HTTPS server-блоке Nginx задайте `client_max_body_size 100M;`, затем выполните `nginx -t && systemctl reload nginx`.
 
 Проверки:
 

@@ -19,7 +19,7 @@ export default function AdminImportPage({
     {mode === 'tests' ? <>
       <a className="template-download" href="/excel-template.xlsx" download>Скачать Excel-шаблон теста <ArrowRight size={16}/></a>
       <form className="admin-form" onSubmit={onSubmit}>
-        <label className="admin-upload"><Upload size={22}/><strong>{file?.name || 'Выберите Excel или ZIP-архив'}</strong><span>Excel .xlsx — до 10 МБ. Для изображений: ZIP с tests.xlsx и папкой images/ — до 20 МБ.</span><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.zip,application/zip" onChange={event => onFileChange(event.target.files?.[0] || null)}/></label>
+        <label className="admin-upload"><Upload size={22}/><strong>{file?.name || 'Выберите Excel или ZIP-архив'}</strong><span>Excel .xlsx — до 10 МБ. Для изображений: ZIP с tests.xlsx и папкой images/ — до 100 МБ.</span><input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.zip,application/zip" onChange={event => onFileChange(event.target.files?.[0] || null)}/></label>
         <div className="admin-warning"><strong>Замена содержимого</strong><span>Импорт заменит все вопросы этой темы. История попыток студентов останется.</span></div>
         {status && <p className="admin-status" role="status">{status}</p>}
         <button className="primary-button" disabled={busy || !file}>{busy ? 'Проверка и загрузка…' : 'Проверить и загрузить тест'} <ArrowRight size={18}/></button>
@@ -42,7 +42,7 @@ export default function AdminImportPage({
     </> : <>
       <a className="template-download" href="/excel-template.xlsx" download>Скачать Excel-шаблон <ArrowRight size={16}/></a>
       <form className="admin-form" onSubmit={onMemorySubmit}>
-        <label className="admin-upload"><Upload size={22}/><strong>{memoryFile?.name || 'Выберите ZIP с таблицей и изображениями'}</strong><span>В архиве должны быть Excel-книга и папка images/. Максимальный размер — 20 МБ.</span><input type="file" accept=".zip,application/zip" onChange={event => onMemoryFileChange(event.target.files?.[0] || null)}/></label>
+        <label className="admin-upload"><Upload size={22}/><strong>{memoryFile?.name || 'Выберите ZIP с таблицей и изображениями'}</strong><span>В архиве должны быть Excel-книга и папка images/. Максимальный размер — 100 МБ.</span><input type="file" accept=".zip,application/zip" onChange={event => onMemoryFileChange(event.target.files?.[0] || null)}/></label>
         <div className="admin-memory-guide">
           <strong>Что добавить в архив</strong>
           <span>На листе «Память» укажите не менее 20 лиц и 20 номеров. Для лица заполните тип, уникальный ID и имя файла; для номера — тип, уникальный ID и значение номера.</span>

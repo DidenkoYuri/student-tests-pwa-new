@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Http.Features;
 using Npgsql;
 using System.IO.Compression;
 using System.Security.Cryptography;
@@ -17,6 +18,23 @@ using Microsoft.OpenApi.Models;
 
 internal static class TopicsEndpoints
 {
+    private const int ArchiveLimitMb = 100;
+    private const int ArchiveLimitBytes = ArchiveLimitMb * 1_000_000;
+    private const int WorkbookLimitBytes = 10_000_000;
+    private const int UnpackedLimitMb = 200;
+    private const int UnpackedLimitBytes = UnpackedLimitMb * 1_000_000;
+
+    private static void SetImportBodyLimit(HttpRequest request, int limit)
+    {
+        var feature = request.HttpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
+        if (feature is { IsReadOnly: false }) feature.MaxRequestBodySize = limit;
+    }
+
+    private static FileStream OpenImportBuffer() => new(
+        Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()),
+        FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 64 * 1024,
+        FileOptions.Asynchronous | FileOptions.DeleteOnClose);
+
     public static void Map(WebApplication app)
     {
         var routes = app.MapGroup("").WithTags("Тесты");
@@ -174,18 +192,20 @@ internal static class TopicsEndpoints
             var isExcelUpload = request.ContentType?.StartsWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", StringComparison.OrdinalIgnoreCase) == true;
             var isZipUpload = request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) == true;
             if (!isExcelUpload && !isZipUpload) return Results.BadRequest(new { code = "invalid_request", message = "Загрузите Excel-книгу .xlsx или ZIP с книгой и изображениями" });
-            if (request.ContentLength is > 20_000_000) return Results.BadRequest(new { code = "invalid_request", message = "Архив не должен превышать 20 МБ" });
+            var limit = isExcelUpload ? WorkbookLimitBytes : ArchiveLimitBytes;
+            var tooLarge = isExcelUpload ? "Excel-книга не должна превышать 10 МБ" : $"Архив не должен превышать {ArchiveLimitMb} МБ";
+            if (request.ContentLength > limit) return Results.Json(new { code = "invalid_request", message = tooLarge }, statusCode: 413);
+            SetImportBodyLimit(request, limit);
 
             try
             {
-                using var buffer = new MemoryStream();
+                await using var buffer = OpenImportBuffer();
                 await request.Body.CopyToAsync(buffer, ct);
-                if (buffer.Length > 20_000_000) return Results.BadRequest(new { code = "invalid_request", message = "Архив не должен превышать 20 МБ" });
+                if (buffer.Length > limit) return Results.Json(new { code = "invalid_request", message = tooLarge }, statusCode: 413);
                 Stream packageStream = buffer;
                 using var packageBuffer = isExcelUpload ? new MemoryStream() : null;
                 if (isExcelUpload)
                 {
-                    if (buffer.Length > 10_000_000) return Results.BadRequest(new { code = "invalid_request", message = "Excel-книга не должна превышать 10 МБ" });
                     using (var package = new ZipArchive(packageBuffer!, ZipArchiveMode.Create, leaveOpen: true))
                     {
                         var workbookEntry = package.CreateEntry("tests.xlsx");
@@ -198,7 +218,7 @@ internal static class TopicsEndpoints
                 }
                 packageStream.Position = 0;
                 using var archive = new ZipArchive(packageStream, ZipArchiveMode.Read);
-                if (archive.Entries.Sum(entry => entry.Length) > 50_000_000) return Results.BadRequest(new { code = "invalid_request", message = "Суммарный распакованный размер файлов в ZIP не должен превышать 50 МБ" });
+                if (archive.Entries.Sum(entry => entry.Length) > UnpackedLimitBytes) return Results.BadRequest(new { code = "invalid_request", message = $"Суммарный распакованный размер файлов в ZIP не должен превышать {UnpackedLimitMb} МБ" });
                 ImportManifest? manifest;
                 var manifestEntry = archive.GetEntry("manifest.json");
                 if (manifestEntry is not null)
@@ -293,17 +313,19 @@ internal static class TopicsEndpoints
         {
             if (request.ContentType?.StartsWith("application/zip", StringComparison.OrdinalIgnoreCase) != true)
                 return Results.BadRequest(new { code = "invalid_request", message = "Для отдельной загрузки памяти нужен ZIP с memory.xlsx и папкой images/" });
-            if (request.ContentLength is > 20_000_000) return Results.BadRequest(new { code = "invalid_request", message = "Архив не должен превышать 20 МБ" });
+            var tooLarge = $"Архив не должен превышать {ArchiveLimitMb} МБ";
+            if (request.ContentLength > ArchiveLimitBytes) return Results.Json(new { code = "invalid_request", message = tooLarge }, statusCode: 413);
+            SetImportBodyLimit(request, ArchiveLimitBytes);
 
             try
             {
-                using var buffer = new MemoryStream();
+                await using var buffer = OpenImportBuffer();
                 await request.Body.CopyToAsync(buffer, ct);
-                if (buffer.Length > 20_000_000) return Results.BadRequest(new { code = "invalid_request", message = "Архив не должен превышать 20 МБ" });
+                if (buffer.Length > ArchiveLimitBytes) return Results.Json(new { code = "invalid_request", message = tooLarge }, statusCode: 413);
                 buffer.Position = 0;
                 using var archive = new ZipArchive(buffer, ZipArchiveMode.Read);
-                if (archive.Entries.Sum(entry => entry.Length) > 50_000_000)
-                    return Results.BadRequest(new { code = "invalid_request", message = "Суммарный распакованный размер файлов в ZIP не должен превышать 50 МБ" });
+                if (archive.Entries.Sum(entry => entry.Length) > UnpackedLimitBytes)
+                    return Results.BadRequest(new { code = "invalid_request", message = $"Суммарный распакованный размер файлов в ZIP не должен превышать {UnpackedLimitMb} МБ" });
 
                 var workbookEntry = archive.GetEntry("memory.xlsx")
                     ?? archive.Entries.FirstOrDefault(entry => entry.FullName.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase));
