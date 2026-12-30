@@ -756,6 +756,12 @@
 .group-edit-panel form label { display: grid; gap: 6px; flex: 1; min-width: 180px; }
 .group-edit-panel input, .group-edit-panel select { min-height: 42px; padding: 8px 12px; border: 1px solid #cfdbea; border-radius: 10px; background: #f9fbfd; }
 .group-edit-member { justify-content: space-between; align-items: center; padding: 8px 0; border-top: 1px solid #e4eaf2; }
+.group-edit-panel form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; }
+.group-edit-panel form label { min-width: 0; }
+.group-edit-panel form .text-button { min-height: 42px; }
+@media (max-width: 560px) {
+  .group-edit-panel form { grid-template-columns: minmax(0, 1fr); }
+}
 .assignment-item p { margin: 4px 0 0; }
 .assignment-item .secondary-button, .assignment-list > .secondary-button { position: static; }
 .assignment-message { color: var(--accent); }

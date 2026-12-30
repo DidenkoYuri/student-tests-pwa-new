@@ -161,7 +161,7 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
           <button className="text-button" disabled={busy || !editName.trim()}>Сохранить название</button>
         </form>
         <form onSubmit={e => { e.preventDefault(); changeMember(g.id, chosenStudent, true); }}>
-          <label>Студент без группы<select required value={chosenStudent} onChange={e => setChosenStudent(e.target.value)}><option value="">Выберите студента</option>{available.map(s => <option key={s.id} value={s.id}>{s.displayName || s.login}</option>)}</select></label>
+          <label>Добавить студента<select required value={chosenStudent} onChange={e => setChosenStudent(e.target.value)}><option value="">Выберите студента</option>{available.map(s => <option key={s.id} value={s.id}>{s.displayName || s.login}</option>)}</select></label>
           <button className="text-button" disabled={busy || !chosenStudent}>Добавить участника</button>
         </form>
         <strong>Участники группы</strong>
