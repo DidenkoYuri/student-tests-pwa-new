@@ -227,9 +227,11 @@ export default function AdminTestsPage() {
       <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
       <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
       <label className="admin-label">Порядок показа<small>Меньшее число поднимает тест выше в списке студента.</small><input type="number" min="0" step="1" value={draft.sortOrder} onChange={event => setDraft({ ...draft, sortOrder: event.target.value })}/></label>
-      {draft.id && <section className="admin-editor-questions"><h3>Число попыток в назначениях</h3>
+      {draft.id && <section className="admin-editor-questions editor-assignments"><h3>Назначения теста</h3>
         <p>0 — без ограничений. Изменения сохраняются отдельно для каждого назначения.</p>
-        {limits.map(item => <div className="admin-label" key={item.id}>
+        {limits.map(item => <div className="editor-assignment-card" key={item.id}>
+          <strong className="editor-assignment-name">{item.groupName || 'Получатель'}</strong>
+          <div className="editor-assignment-controls">
           <label>{item.groupName || 'Получатель'}<input type="number" min="0" max="100" step="1" value={item.maxAttempts} onChange={event => setLimits(values => values.map(v => v.id === item.id ? { ...v, maxAttempts: event.target.value } : v))}/></label>
           <button type="button" className={`secondary-button ${savedId === item.id ? 'save-confirmed' : ''}`} disabled={limitBusy || item.maxAttempts === '' || !Number.isInteger(Number(item.maxAttempts)) || Number(item.maxAttempts) < 0 || Number(item.maxAttempts) > 100} onClick={() => saveLimit(item.id, item.maxAttempts)}>{limitBusy ? 'Сохранение…' : savedId === item.id ? '✓ Сохранено' : 'Сохранить попытки'}</button>
           {['normative','full'].includes(item.mode) && <>
@@ -237,12 +239,14 @@ export default function AdminTestsPage() {
             <label><input type="checkbox" checked={item.count === null} onChange={event => setLimits(values => values.map(v => v.id === item.id ? { ...v, count: event.target.checked ? null : 10 } : v))}/> Все вопросы</label>
             <button type="button" className="secondary-button" disabled={limitBusy || (item.count !== null && (!Number.isInteger(Number(item.count)) || Number(item.count) < 1))} onClick={() => saveCount(item)}>{savedId === 'count-' + item.id ? '✓ Сохранено' : 'Сохранить вопросы'}</button>
           </>}
+          </div>
         </div>)}
-        <h3>Назначить группе</h3>
+        <div className="editor-group-panel"><h3>Назначить группе</h3>
         <label>Группа<select value={groupId} onChange={event => { setGroupId(event.target.value); setSavedId(''); }}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>
         <label>Количество вопросов<input type="number" min="1" value={questionCount} disabled={allQuestions} onChange={event => setQuestionCount(event.target.value)}/></label>
         <label><input type="checkbox" checked={allQuestions} onChange={event => setAllQuestions(event.target.checked)}/> Все вопросы</label>
         <button type="button" className="secondary-button" disabled={limitBusy || savedId === 'group' || !groupId || (!allQuestions && (!Number.isInteger(Number(questionCount)) || Number(questionCount) < 1))} onClick={assignGroup}>{savedId === 'group' ? '✓ Назначено' : 'Назначить группу'}</button>
+        <small>20 минут, 1 попытка, без памяти.</small></div>
         {limitStatus && <p role="status">{limitStatus}</p>}
       </section>}
       <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>

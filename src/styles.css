@@ -1291,3 +1291,38 @@
 @media (prefers-reduced-motion: reduce) {
   .save-confirmed { animation: none; }
 }
+.editor-assignments {
+  padding: clamp(16px, 2vw, 26px);
+  border: 1px solid #cbd8e6;
+  border-radius: 20px;
+  background: #f7f9fc;
+  gap: 14px;
+}
+.editor-assignments > p { margin: 0; color: #53677e; font-size: 14px; }
+.editor-assignment-card, .editor-group-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border: 1px solid #d5dfeb;
+  border-radius: 15px;
+  background: #fff;
+}
+.editor-assignment-name { color: #233b58; font-size: 16px; }
+.editor-assignment-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  align-items: end;
+  gap: 12px;
+}
+.editor-assignments label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.editor-assignments input:not([type=checkbox]), .editor-assignments select {
+  width: 100%; min-height: 44px; padding: 10px 12px;
+  border: 1px solid #cbd8e6; border-radius: 10px;
+  background: #f8fafc; color: #20344c; font: inherit;
+}
+.editor-assignments label:has(input[type=checkbox]) { flex-direction: row; align-items: center; min-height: 40px; }
+.editor-assignments .secondary-button { position: static; min-height: 44px; }
+.editor-group-panel { border-color: #b6c8df; background: #edf3fa; }
+.editor-group-panel h3 { margin: 0; }
+.editor-group-panel small { color: #53677e; }
