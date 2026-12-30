@@ -172,7 +172,7 @@ export default function AdminTestsPage() {
     </div>
     {status && <p className="admin-status" role="status">{status}</p>}
     {loadError && <div className="empty-history admin-load-error"><strong>Не удалось загрузить список тестов</strong><p>{loadError}. Проверьте, что запущен обновлённый API, затем повторите загрузку.</p><button className="text-button" type="button" onClick={refreshTopics}>Повторить</button></div>}
-    {draft ? <><form className="admin-test-editor" onSubmit={save}>
+    {draft ? <>{draft.id && <TeacherAssignments topics={[{ id: draft.id, title: draft.title }]} isMainTeacher fixedTopicId={draft.id}/>}<form className="admin-test-editor" onSubmit={save}>
       <div className="admin-editor-heading"><div><h2>{draft.id ? 'Редактирование теста' : 'Создание теста'}</h2></div><button className="text-button" type="button" onClick={() => setDraft(null)}>Отмена</button></div>
       <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
       <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
@@ -200,7 +200,7 @@ export default function AdminTestsPage() {
       </div>
       <div className="admin-warning"><strong>Сохранение теста</strong><span>{draft.id ? 'Список вопросов теста будет заменён. История попыток студентов сохранится.' : 'После сохранения тест станет доступен студентам.'}</span></div>
       <button className="primary-button admin-save-button" type="submit" disabled={busy || imageBusy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
-    </form>{draft.id && <TeacherAssignments topics={[{ id: draft.id, title: draft.title }]} isMainTeacher fixedTopicId={draft.id}/>}</> : <div className="admin-test-list">{topics === null ? null : topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
+    </form></> : <div className="admin-test-list">{topics === null ? null : topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
       <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>Вопросов: {topic.questions.length}</span>{!topic.isActive && <small>Скрыт у студентов</small>}</div>
       <div className="admin-test-card-actions">{topic.isActive ? <><button className="text-button" type="button" onClick={() => edit(topic)}>Редактировать</button><button className="text-button" type="button" disabled={busy} onClick={() => archive(topic)}>Скрыть</button></> : <button className="text-button" type="button" disabled={busy} onClick={() => restore(topic)}><RotateCcw size={15}/> Восстановить</button>}
         <button className="icon-button admin-delete-button" type="button" aria-label={`Удалить навсегда ${topic.title}`} title="Удалить навсегда" disabled={busy} onClick={() => deletePermanently(topic)}><Trash2 size={17}/></button>
