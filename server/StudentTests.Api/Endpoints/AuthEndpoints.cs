@@ -98,6 +98,25 @@ internal static class AuthEndpoints
             await db.MobileSessions.Where(x => x.AccessHash == hash).ExecuteDeleteAsync(ct);
             return Results.NoContent();
         }).RequireAuthorization().WithSummary("Отзыв обоих токенов текущей сессии").Produces(204).Produces<ApiError>(401).Produces<ApiError>(500);
+
+        routes.MapPost("/api/auth/mobile/delete", async (HttpContext http, AppDbContext db, CancellationToken ct) =>
+        {
+            if (!http.Request.Headers.Authorization.ToString().StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
+                !http.User.IsInRole("student") ||
+                !Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var id))
+                return Results.Forbid();
+
+            await using var tx = await db.Database.BeginTransactionAsync(ct);
+            var users = await db.Users.FromSqlInterpolated($"""SELECT * FROM "Users" WHERE "Id"={id} FOR UPDATE""").ToListAsync(ct);
+            if (users.Count == 0) return Results.Unauthorized();
+            if (users[0].Role != "student") return Results.Forbid();
+            await db.Attempts.Where(a => a.StudentId == id).ExecuteDeleteAsync(ct);
+            // Mobile sessions and other student-owned rows have cascading foreign keys.
+            await db.Users.Where(u => u.Id == id && u.Role == "student").ExecuteDeleteAsync(ct);
+            await tx.CommitAsync(ct);
+            return Results.NoContent();
+        }).RequireAuthorization().WithSummary("Удалить аккаунт студента и связанные данные, отозвать все мобильные токены")
+          .Produces(204).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
     }
 
     internal static async Task<IResult> RegisterStudent(RegisterRequest request, AppDbContext db, HttpContext http, bool mobile, CancellationToken ct)
