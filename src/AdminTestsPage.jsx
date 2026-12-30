@@ -80,6 +80,7 @@ export default function AdminTestsPage() {
       title: topic.title,
       description: topic.description || '',
       instruction: topic.instruction || '',
+      blockScreenCopy: topic.blockScreenCopy !== false,
       sortOrder: topic.sortOrder,
       questions: topic.questions.map(toQuestionDraft),
     });
@@ -87,7 +88,7 @@ export default function AdminTestsPage() {
 
   function create() {
     setStatus('');
-    setDraft({ id: null, title: '', description: '', instruction: '', sortOrder: (topics || []).length + 1, questions: [newQuestion()] });
+    setDraft({ id: null, title: '', description: '', instruction: '', blockScreenCopy: true, sortOrder: (topics || []).length + 1, questions: [newQuestion()] });
   }
 
   function updateQuestion(index, changes) {
@@ -115,6 +116,7 @@ export default function AdminTestsPage() {
         title: draft.title,
         description: draft.description,
         instruction: draft.instruction,
+        blockScreenCopy: draft.blockScreenCopy,
         sortOrder: Number(draft.sortOrder) || 0,
         questions: draft.questions.map(toQuestionPayload),
       };
@@ -188,6 +190,7 @@ export default function AdminTestsPage() {
       <label className="admin-label">Название теста<input value={draft.title} maxLength={120} required onChange={event => setDraft({ ...draft, title: event.target.value })}/></label>
       <label className="admin-label">Описание<textarea rows="2" maxLength={500} value={draft.description} onChange={event => setDraft({ ...draft, description: event.target.value })}/></label>
       <label className="admin-label">Инструкция для обучающегося (необязательно)<small>Опишите порядок прохождения этого теста. Пустое поле скрывает инструкцию.</small><textarea rows="4" maxLength={5000} value={draft.instruction} onChange={event => setDraft({ ...draft, instruction: event.target.value })}/></label>
+      <label className="assignment-all-questions"><input type="checkbox" checked={draft.blockScreenCopy} onChange={event => setDraft({ ...draft, blockScreenCopy: event.target.checked })}/> Запретить копирование с экрана</label>
       <label className="admin-label">Порядок показа<small>Меньшее число поднимает тест выше в списке студента.</small><input type="number" min="0" step="1" value={draft.sortOrder} onChange={event => setDraft({ ...draft, sortOrder: event.target.value })}/></label>
       <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>
         {draft.questions.map((question, index) => <fieldset className="admin-question-editor" key={index} disabled={imageBusy}>

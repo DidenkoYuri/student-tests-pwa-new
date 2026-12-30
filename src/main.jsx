@@ -628,7 +628,7 @@ function App() {
     finally { setMemoryImportBusy(false); }
   }
 
-  const testInProgress = ['quiz', 'memorize', 'recall'].includes(page);
+  const testInProgress = ['quiz', 'memorize', 'recall'].includes(page) && (topicList.find(t => t.id === (session?.topicId || selectedAssignment?.topicId))?.blockScreenCopy !== false);
   return <div className={`app-shell${testInProgress ? ' test-in-progress' : ''}`} data-theme="light" data-text-size="large"
     onCopyCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}
     onContextMenuCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}>

@@ -53,7 +53,7 @@ internal static class TopicsEndpoints
                 query = query.Where(x => ids.Contains(x.Id));
             }
             return Results.Ok(await query.OrderBy(x => x.SortOrder)
-                .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count, x.Instruction)).ToListAsync(ct));
+                .Select(x => new TopicDto(x.Id, x.Title, x.Description, x.Questions.Count, x.Instruction, x.BlockScreenCopy)).ToListAsync(ct));
         }).RequireAuthorization().WithSummary("Доступные темы").Produces<TopicDto[]>(200).Produces<ApiError>(500);
 
         routes.MapGet("/api/topics/{topicId}/questions", async (string topicId, int? count, AppDbContext db, CancellationToken ct) =>
@@ -72,7 +72,7 @@ internal static class TopicsEndpoints
             var topics = await db.Topics.AsNoTracking().Include(x => x.Questions).OrderBy(x => x.SortOrder).ThenBy(x => x.Title).ToListAsync(ct);
             return Results.Ok(topics.Select(x => new AdminTopicDto(x.Id, x.Title, x.Description, x.SortOrder, x.IsActive,
                 x.Questions.OrderBy(q => q.SortOrder).Select(q => new AdminQuestionDto(q.Type, q.Text, q.Hint, q.Options, q.CorrectAnswers,
-                    q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList(), x.Instruction)));
+                    q.AcceptedTextAnswers, q.Explanation, q.ImageUrl)).ToList(), x.Instruction, x.BlockScreenCopy)));
         }).RequireAuthorization("Teacher").WithSummary("Каталог преподавателя").Produces<AdminTopicDto[]>(200).Produces<ApiError>(401).Produces<ApiError>(403).Produces<ApiError>(500);
 
         routes.MapPost("/api/admin/question-images", async (HttpRequest request, IWebHostEnvironment env, CancellationToken ct) =>
@@ -110,6 +110,7 @@ internal static class TopicsEndpoints
             var topic = new Topic
             {
                 Id = topicId, Title = request.Title.Trim(), Description = request.Description?.Trim() ?? "", Instruction = request.Instruction?.Trim(),
+                BlockScreenCopy = request.BlockScreenCopy ?? true,
                 SortOrder = request.SortOrder, IsActive = true,
                 Questions = request.Questions!.Select((q, index) => new Question
                 {
@@ -146,6 +147,7 @@ internal static class TopicsEndpoints
             topic.Title = request.Title.Trim();
             topic.Description = request.Description?.Trim() ?? "";
             topic.Instruction = request.Instruction?.Trim();
+            if (request.BlockScreenCopy.HasValue) topic.BlockScreenCopy = request.BlockScreenCopy.Value;
             topic.SortOrder = request.SortOrder;
             db.Questions.RemoveRange(topic.Questions);
             topic.Questions = request.Questions.Select((q, index) => new Question
