@@ -44,6 +44,10 @@ public static class SecureQuiz
                 SELECT paused AS "Paused", finished AS "Finished", deadline AS "Deadline", answers AS "Answers"
                 FROM assignment_sessions WHERE id={request.SessionId} FOR UPDATE
                 """).ToListAsync(ct);
+            if (await db.Database.SqlQuery<bool>($"""
+                SELECT EXISTS(SELECT 1 FROM assignment_sessions WHERE id={request.SessionId} AND consumed) AS "Value"
+                """).SingleAsync(ct))
+                return Results.Conflict(new { message = "Время попытки истекло." });
             if (assigned.Count > 0 && !assigned[0].Finished)
             {
                 if (assigned[0].Paused || assigned[0].Deadline <= DateTimeOffset.UtcNow)

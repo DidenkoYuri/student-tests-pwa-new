@@ -243,10 +243,18 @@ public static class Assignments
             var active = existing.FirstOrDefault(x => !x.Finished);
             if (active is not null)
             {
-                if (active.Paused || active.Deadline <= now) return Results.Conflict(new { message = "Попросите преподавателя разрешить продолжение." });
-                return await SecureQuiz.ResumeAssigned(db, active.Id, active.Answers, active.Deadline, ct);
+                if (active.Paused) return Results.Conflict(new { message = "Попросите преподавателя разрешить продолжение." });
+                if (active.Deadline > now)
+                    return await SecureQuiz.ResumeAssigned(db, active.Id, active.Answers, active.Deadline, ct);
+
+                // An expired session uses an attempt and must not block a new one.
+                await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE assignment_sessions SET finished=true, consumed=true WHERE id={active.Id} AND student_id={user}", ct);
             }
-            if (a.MaxAttempts > 0 && existing.Count >= a.MaxAttempts) return Results.Conflict(new { message = "Лимит попыток исчерпан." });
+            if (a.MaxAttempts > 0 && existing.Count >= a.MaxAttempts)
+            {
+                await tx.CommitAsync(ct);
+                return Results.Conflict(new { message = "Лимит попыток исчерпан." });
+            }
             var session = await SecureQuiz.CreateAssigned(db, a.TopicId, user, a.Count, ct);
             if (session is null) return Results.BadRequest(new { message = "В тесте нет вопросов." });
             var deadline = now.AddMinutes(a.Minutes).AddMinutes(a.IncludeMemory ? a.PreviewMinutes + a.MemoryMinutes : 0);
