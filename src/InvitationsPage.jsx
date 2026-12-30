@@ -150,7 +150,7 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
       </div>
       {codeGroup === g.id && <form className="group-code-editor" onSubmit={async e => {
         e.preventDefault();
-        await update(async () => { await api.issueInvitations({ groupName: g.groupName, code: code.trim() }); setCodeGroup(null); }, 'Код регистрации сохранён.');
+        await update(async () => { await api.setGroupCode(g.id, code.trim()); setCodeGroup(null); }, 'Код регистрации сохранён.');
       }}><label>Новый код регистрации<input required maxLength={64} value={code} onChange={e => setCode(e.target.value)}/></label><button className="text-button" disabled={busy || !code.trim()}>Сохранить код</button></form>}
       {!performanceOnly && <div className="group-heads"><strong>Прикреплённые руководители</strong>
         <span>{heads.filter(h => h.groupIds.includes(g.id)).map(h => `${h.displayName} · ${h.role === 'faculty_head' ? 'Декан' : 'Староста'}`).join(', ') || 'Нет прикреплённых руководителей'}</span>

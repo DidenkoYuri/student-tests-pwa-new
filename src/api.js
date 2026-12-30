@@ -27,6 +27,7 @@ export const api = {
   saveGradeScale: scale => request('/grade-scale', { method: 'PUT', body: JSON.stringify(scale) }),
   deleteGroup: id => request('/teacher/invitations/' + id + '/group', { method: 'DELETE' }),
   groupCode: id => request('/teacher/invitations/' + id + '/code'),
+  setGroupCode: (id, code) => request('/teacher/invitations/' + encodeURIComponent(id) + '/code', { method: 'PUT', body: JSON.stringify({ code }) }),
   groupStudents: id => request('/teacher/invitations/' + encodeURIComponent(id) + '/students'),
   renameGroup: (id, name) => request('/teacher/invitations/' + encodeURIComponent(id) + '/name', { method: 'PUT', body: JSON.stringify({ name }) }),
   availableStudents: () => request('/teacher/invitations/available-students'),
