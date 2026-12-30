@@ -7,7 +7,7 @@ const memoryModes = { memory: 'Лица и номера', memory_faces: 'Тол�
 const assignmentMode = mode => memoryModes[mode] ? 'Память · ' + memoryModes[mode] : 'Тематический тест';
 const assignmentBadge = item => memoryModes[item.mode] ? 'Память' : item.includeMemory || item.mode === 'extended' ? 'Память и общий тест' : 'Общий тест';
 const limitLabel = count => count === 0 ? 'Без ограничений' : `${count} попыток`;
-export function TeacherAssignments({ topics, isMainTeacher }) {
+export function TeacherAssignments({ topics, isMainTeacher, fixedTopicId }) {
   const [students, setStudents] = useState([]);
   const [recipient, setRecipient] = useState('');
   const [testChoice, setTestChoice] = useState('one');
@@ -24,10 +24,10 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     (groups[key] ||= { key, items: [] }).items.push(item);
     return groups;
   }, {}));
-  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: false, topicId: '', groupId: '', mode: 'normative', count: 10, minutes: 20, memoryMinutes: 2, previewMinutes: 2, maxAttempts: 1, startsAt: '', endsAt: '' });
+  const [form, setForm] = useState({ kind: 'topic', memoryMode: 'memory', includeMemory: false, topicId: fixedTopicId || '', groupId: '', mode: 'normative', count: 10, minutes: 20, memoryMinutes: 2, previewMinutes: 2, maxAttempts: 1, startsAt: '', endsAt: '' });
   const update = (key, value) => setForm(f => ({ ...f, [key]: value }));
   async function load() {
-    try { const [g, a, s] = await Promise.all([api.invitations(), api.teacherAssignments(), api.teacherStudents().catch(() => [])]); setGroups(g); setItems(a); setStudents(s.filter(x => !x.groupId)); }
+    try { const [g, a, s] = await Promise.all([api.invitations(), api.teacherAssignments(), api.teacherStudents().catch(() => [])]); setGroups(g); setItems(fixedTopicId ? a.filter(x => x.topicId === fixedTopicId) : a); setStudents(s.filter(x => !x.groupId)); }
     catch (e) { setMessage(e.message); }
   }
   useEffect(() => {
@@ -88,9 +88,10 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
     setMessage(`Удалено назначений: ${removed.length} из ${ids.length}.` + (removed.length < ids.length ? ' Часть назначений удалить не удалось. Повторите попытку.' : ''));
     setDeleting(false);
   }
-  return <main className="teacher-page assignments-page">
+  const Container = fixedTopicId ? 'section' : 'main';
+  return <Container className={fixedTopicId ? 'assignments-page editor-assignment-section' : 'teacher-page assignments-page'}>
     <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
-    <h1>Назначения тестов</h1>
+    {fixedTopicId ? <h2>Назначения этого теста</h2> : <h1>Назначения тестов</h1>}
     <p className="assignments-intro">Выберите получателей, тесты и параметры прохождения.</p>
     <form className="assignment-form" onSubmit={save}>
       <section className="assignment-section">
@@ -102,17 +103,17 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
           {recipient === 'ungrouped' && <p>Студентов без группы: {students.length}</p>}
         </div>
       </section>
-      <section className="assignment-section">
+      {!fixedTopicId && <section className="assignment-section">
         <h2><BookOpen size={20}/> 2. Тесты</h2>
         <div className="assignment-fields">
-          <label>Вид теста<select value={form.kind === 'memory' ? 'memory' : form.includeMemory && memoryEnabled ? 'topic-memory' : 'topic'} onChange={e => setForm(f => ({ ...f, kind: e.target.value === 'memory' ? 'memory' : 'topic', includeMemory: e.target.value === 'topic-memory' }))}>{memoryEnabled && <option value="topic-memory">Тематические тесты с памятью</option>}<option value="topic">Тематические тесты без памяти</option>{memoryEnabled && <option value="memory">Тест на память отдельно</option>}</select></label>
+          <label>Вид теста<select value={form.kind === 'memory' ? 'memory' : form.includeMemory && memoryEnabled ? 'topic-memory' : 'topic'} onChange={e => setForm(f => ({ ...f, kind: e.target.value === 'memory' ? 'memory' : 'topic', includeMemory: e.target.value === 'topic-memory' }))}>{memoryEnabled && <option value="topic-memory">Тематические тесты с памятью</option>}<option value="topic">Тематические тесты без памяти</option>{memoryEnabled && !fixedTopicId && <option value="memory">Тест на память отдельно</option>}</select></label>
           {form.kind === 'memory' && <label>Режим памяти<select value={form.memoryMode} onChange={e => update('memoryMode', e.target.value)}>{Object.entries(memoryModes).map(([v,l]) => <option key={v} value={v}>{l}</option>)}</select></label>}
           {form.kind === 'topic' && <label>Выбор тестов<select value={testChoice} onChange={e => setTestChoice(e.target.value)}><option value="one">Один тест</option><option value="multiple">Несколько тестов</option><option value="all">Все тесты</option><option value="except">Выбрать все, кроме</option></select></label>}
           {form.kind === 'topic' && testChoice === 'one' && <label>Тест<select required value={form.topicId} onChange={e => update('topicId', e.target.value)}><option value="">Выберите тест</option>{topics.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}</select></label>}
           {form.kind === 'topic' && testChoice === 'multiple' && <div className="assignment-topic-choices">{topics.map(t => <label key={t.id}><input type="checkbox" checked={topicIds.includes(t.id)} onChange={e => { const checked = e.target.checked; setTopicIds(ids => checked ? [...ids, t.id] : ids.filter(id => id !== t.id)); }}/> {t.title}</label>)}</div>}
           {form.kind === 'topic' && testChoice === 'except' && <div><p className="assignment-hint">Отметьте тесты, которые нужно исключить.</p><div className="assignment-topic-choices">{topics.map(t => <label key={t.id}><input type="checkbox" checked={excludedTopicIds.includes(t.id)} onChange={e => { const checked = e.target.checked; setExcludedTopicIds(ids => checked ? [...ids, t.id] : ids.filter(id => id !== t.id)); }}/> {t.title}</label>)}</div></div>}
         </div>
-      </section>
+      </section>}
       <section className="assignment-section">
         <h2><ClipboardList size={20}/> 3. Параметры прохождения</h2>
         <div className="assignment-fields">
@@ -163,7 +164,7 @@ export function TeacherAssignments({ topics, isMainTeacher }) {
       <button className="secondary-button" onClick={() => api.analytics().then(setAnalytics).catch(e => setMessage(e.message))}>Аналитика вопросов</button>
       {analytics?.map((q,i) => <p key={i}>{q.question} · {q.correct}/{q.total} верно</p>)}
     </section>
-  </main>;
+  </Container>;
 }
 export function StudentAssignments({ onStart, embedded = false }) {
   const [items,setItems] = useState([]), [message,setMessage] = useState('');
