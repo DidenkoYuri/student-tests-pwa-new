@@ -54,11 +54,18 @@ export default function AdminTestsPage() {
   const [limits, setLimits] = useState([]);
   const [limitStatus, setLimitStatus] = useState('');
   const [limitBusy, setLimitBusy] = useState(false);
+  const [groups, setGroups] = useState([]);
+  const [groupId, setGroupId] = useState('');
+  const [questionCount, setQuestionCount] = useState('10');
+  const [allQuestions, setAllQuestions] = useState(false);
+  const [savedId, setSavedId] = useState('');
 
   useEffect(() => {
     let cancelled = false;
     setLimits([]);
     setLimitStatus('');
+    setSavedId(''); setGroupId(''); setAllQuestions(false); setQuestionCount('10');
+    if (draft?.id) api.invitations().then(values => { if (!cancelled) setGroups(values); }).catch(error => { if (!cancelled) setLimitStatus(error.message); });
     if (draft?.id) api.teacherAssignments().then(items => {
       if (!cancelled) setLimits(items.filter(item => item.topicId === draft.id));
     }).catch(error => { if (!cancelled) setLimitStatus(error.message); });
@@ -66,10 +73,31 @@ export default function AdminTestsPage() {
   }, [draft?.id]);
 
   async function saveLimit(id, value) {
-    setLimitBusy(true); setLimitStatus('');
+    setLimitBusy(true); setLimitStatus(''); setSavedId('');
     try {
       await api.updateAssignmentLimit(id, Number(value));
-      setLimitStatus('Число попыток сохранено.');
+      setSavedId(id); setLimitStatus('Число попыток сохранено.');
+    } catch (error) { setLimitStatus(error.message); }
+    finally { setLimitBusy(false); }
+  }
+
+  async function saveCount(item) {
+    setLimitBusy(true); setLimitStatus(''); setSavedId('');
+    try {
+      await api.updateAssignmentCount(item.id, item.count === null ? null : Number(item.count));
+      setSavedId('count-' + item.id); setLimitStatus('Количество вопросов сохранено.');
+    } catch (error) { setLimitStatus(error.message); }
+    finally { setLimitBusy(false); }
+  }
+
+  async function assignGroup() {
+    setLimitBusy(true); setLimitStatus(''); setSavedId('');
+    try {
+      await api.createAssignment({ topicId: draft.id, groupId, mode: allQuestions ? 'full' : 'normative',
+        count: allQuestions ? null : Number(questionCount), minutes: 20, maxAttempts: 1,
+        includeMemory: false, memoryMinutes: 2, previewMinutes: 2 });
+      setLimits((await api.teacherAssignments()).filter(item => item.topicId === draft.id));
+      setSavedId('group'); setLimitStatus('Группа назначена.');
     } catch (error) { setLimitStatus(error.message); }
     finally { setLimitBusy(false); }
   }
@@ -203,8 +231,18 @@ export default function AdminTestsPage() {
         <p>0 — без ограничений. Изменения сохраняются отдельно для каждого назначения.</p>
         {limits.map(item => <div className="admin-label" key={item.id}>
           <label>{item.groupName || 'Получатель'}<input type="number" min="0" max="100" step="1" value={item.maxAttempts} onChange={event => setLimits(values => values.map(v => v.id === item.id ? { ...v, maxAttempts: event.target.value } : v))}/></label>
-          <button type="button" className="secondary-button" disabled={limitBusy || item.maxAttempts === '' || !Number.isInteger(Number(item.maxAttempts)) || Number(item.maxAttempts) < 0 || Number(item.maxAttempts) > 100} onClick={() => saveLimit(item.id, item.maxAttempts)}>Сохранить попытки</button>
+          <button type="button" className={`secondary-button ${savedId === item.id ? 'save-confirmed' : ''}`} disabled={limitBusy || item.maxAttempts === '' || !Number.isInteger(Number(item.maxAttempts)) || Number(item.maxAttempts) < 0 || Number(item.maxAttempts) > 100} onClick={() => saveLimit(item.id, item.maxAttempts)}>{limitBusy ? 'Сохранение…' : savedId === item.id ? '✓ Сохранено' : 'Сохранить попытки'}</button>
+          {['normative','full'].includes(item.mode) && <>
+            <label>Количество вопросов<input type="number" min="1" value={item.count ?? ''} disabled={item.count === null} onChange={event => setLimits(values => values.map(v => v.id === item.id ? { ...v, count: event.target.value } : v))}/></label>
+            <label><input type="checkbox" checked={item.count === null} onChange={event => setLimits(values => values.map(v => v.id === item.id ? { ...v, count: event.target.checked ? null : 10 } : v))}/> Все вопросы</label>
+            <button type="button" className="secondary-button" disabled={limitBusy || (item.count !== null && (!Number.isInteger(Number(item.count)) || Number(item.count) < 1))} onClick={() => saveCount(item)}>{savedId === 'count-' + item.id ? '✓ Сохранено' : 'Сохранить вопросы'}</button>
+          </>}
         </div>)}
+        <h3>Назначить группе</h3>
+        <label>Группа<select value={groupId} onChange={event => { setGroupId(event.target.value); setSavedId(''); }}><option value="">Выберите группу</option>{groups.map(g => <option key={g.id} value={g.id}>{g.groupName}</option>)}</select></label>
+        <label>Количество вопросов<input type="number" min="1" value={questionCount} disabled={allQuestions} onChange={event => setQuestionCount(event.target.value)}/></label>
+        <label><input type="checkbox" checked={allQuestions} onChange={event => setAllQuestions(event.target.checked)}/> Все вопросы</label>
+        <button type="button" className="secondary-button" disabled={limitBusy || savedId === 'group' || !groupId || (!allQuestions && (!Number.isInteger(Number(questionCount)) || Number(questionCount) < 1))} onClick={assignGroup}>{savedId === 'group' ? '✓ Назначено' : 'Назначить группу'}</button>
         {limitStatus && <p role="status">{limitStatus}</p>}
       </section>}
       <div className="admin-editor-questions"><h3>Вопросы ({draft.questions.length})</h3>

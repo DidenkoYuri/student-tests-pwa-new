@@ -13,6 +13,7 @@ public sealed record AssignmentFinishRow(bool Paused, bool Finished, DateTimeOff
 public sealed record MemoryAssignmentResult(int? FacesCorrect, int? PlatesCorrect);
 public sealed record CheckpointRequest(List<JsonElement> Answers);
 public sealed record AttemptLimitRequest(int MaxAttempts);
+public sealed record QuestionCountRequest(int? Count);
 public sealed record MonitorRow(string StudentId, string Name, string Login, Guid? SessionId, string? Status, int Answered, int Total, DateTimeOffset? Deadline);
 public static class Assignments
 {
@@ -103,6 +104,18 @@ public static class Assignments
                 VALUES ({key},{id},{topicId},{r.GroupId},{r.StudentId},{r.Mode},{count},{r.Minutes},{r.StartsAt},{r.EndsAt},{r.MaxAttempts},{r.IncludeMemory},{r.MemoryMinutes},{r.PreviewMinutes})
                 """, ct);
             return Results.Ok(new { id = key });
+        });
+        teacher.MapPut("/{id:guid}/question-count", async (Guid id, QuestionCountRequest request, HttpContext http, AppDbContext db, CancellationToken ct) =>
+        {
+            if (request.Count is <= 0) return Results.BadRequest();
+            var groups = await AccessHierarchy.Groups(db, http.User, ct);
+            var mode = request.Count.HasValue ? "normative" : "full";
+            var updated = await db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE test_assignments SET question_count={request.Count}, mode={mode}
+                WHERE id={id} AND mode IN ('normative','full') AND
+                  (group_id = ANY({groups}) OR (student_id IS NOT NULL AND {http.User.IsInRole("teacher")}))
+                """, ct);
+            return updated == 0 ? Results.NotFound() : Results.NoContent();
         });
         teacher.MapPut("/{id:guid}/attempt-limit", async (Guid id, AttemptLimitRequest request, HttpContext http, AppDbContext db, CancellationToken ct) =>
         {

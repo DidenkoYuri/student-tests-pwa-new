@@ -1278,3 +1278,16 @@
 .group-code-editor input { min-height: 44px; padding: 10px 12px; border: 1px solid #cbd6e5; border-radius: 9px; }
 .group-code-editor .text-button { margin-top: 10px; }
 .group-heads { padding-top: 14px; border-top: 1px solid #e3e8ef; font-size: 14px; }
+.save-confirmed {
+  color: #17613c;
+  background: #e3f3e9;
+  border-color: #9acbad;
+  animation: save-confirmation 350ms ease-out;
+}
+@keyframes save-confirmation {
+  from { transform: scale(.96); }
+  to { transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .save-confirmed { animation: none; }
+}
