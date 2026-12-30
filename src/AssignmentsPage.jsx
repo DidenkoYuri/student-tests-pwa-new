@@ -93,6 +93,10 @@ export function TeacherAssignments({ topics, isMainTeacher, fixedTopicId }) {
     <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
     {fixedTopicId ? <h2>Назначения этого теста</h2> : <h1>Назначения тестов</h1>}
     <p className="assignments-intro">Выберите получателей, тесты и параметры прохождения.</p>
+    {fixedTopicId && <section className="test-assignment-summary assigned">
+      <strong>{items.length ? `Уже назначено · ${items.length}` : 'Назначений пока нет'}</strong>
+      {!!items.length && <span>{[...new Set(items.map(a => a.groupName).filter(Boolean))].join(', ')}</span>}
+    </section>}
     <form className="assignment-form" onSubmit={save}>
       <section className="assignment-section">
         <h2><Users size={20}/> 1. Получатели</h2>

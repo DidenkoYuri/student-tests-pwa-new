@@ -1339,3 +1339,11 @@
 .editor-group-panel { border-color: #b6c8df; background: #edf3fa; }
 .editor-group-panel h3 { margin: 0; }
 .editor-group-panel small { color: #53677e; }
+.test-assignment-summary {
+  display: flex; flex-direction: column; gap: 4px; align-items: flex-start;
+  padding: 8px 12px; border-radius: 10px; background: #edf0f4;
+  color: #53677e; margin-top: 5px;
+}
+.test-assignment-summary.assigned { background: #e3f1e9; color: #195b39; border-left: 4px solid #38805a; }
+.test-assignment-summary strong { font-size: 13px; font-weight: 700; }
+.test-assignment-summary span { color: inherit; font-size: 13px; }

@@ -51,6 +51,15 @@ export default function AdminTestsPage() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [loadError, setLoadError] = useState('');
+  const [assignments, setAssignments] = useState(null);
+  const [assignmentError, setAssignmentError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    api.teacherAssignments().then(items => { if (active) setAssignments(items); })
+      .catch(error => { if (active) setAssignmentError(error.message); });
+    return () => { active = false; };
+  }, [draft?.id]);
   const [imageBusy, setImageBusy] = useState(false);
   async function refreshTopics() {
     setLoadError('');
@@ -201,7 +210,16 @@ export default function AdminTestsPage() {
       <div className="admin-warning"><strong>Сохранение теста</strong><span>{draft.id ? 'Список вопросов теста будет заменён. История попыток студентов сохранится.' : 'После сохранения тест станет доступен студентам.'}</span></div>
       <button className="primary-button admin-save-button" type="submit" disabled={busy || imageBusy || draft.questions.length === 0}>{busy ? 'Сохранение…' : 'Сохранить тест'} <Save size={17}/></button>
     </form></> : <div className="admin-test-list">{topics === null ? null : topics.length === 0 ? <div className="empty-history"><strong>Тестов пока нет</strong><p>Загрузите Excel-книгу, чтобы создать первый тест.</p></div> : topics.map(topic => <article className={`admin-test-card ${topic.isActive ? '' : 'archived'}`} key={topic.id}>
-      <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>Вопросов: {topic.questions.length}</span>{!topic.isActive && <small>Скрыт у студентов</small>}</div>
+      <div className="admin-test-card-copy"><strong>{topic.title}</strong><span>Вопросов: {topic.questions.length}</span>
+        {assignments && (() => {
+          const matches = assignments.filter(a => a.topicId === topic.id);
+          return <div className={`test-assignment-summary ${matches.length ? 'assigned' : ''}`}>
+            <strong>{matches.length ? `Назначено · ${matches.length}` : 'Нет назначений'}</strong>
+        {!!matches.length && <span>{[...new Set(matches.map(a => a.groupName).filter(Boolean))].join(', ')}</span>}
+          </div>;
+        })()}
+        {assignmentError && <small>Не удалось загрузить назначения</small>}
+        {!topic.isActive && <small>Скрыт у студентов</small>}</div>
       <div className="admin-test-card-actions">{topic.isActive ? <><button className="text-button" type="button" onClick={() => edit(topic)}>Редактировать</button><button className="text-button" type="button" disabled={busy} onClick={() => archive(topic)}>Скрыть</button></> : <button className="text-button" type="button" disabled={busy} onClick={() => restore(topic)}><RotateCcw size={15}/> Восстановить</button>}
         <button className="icon-button admin-delete-button" type="button" aria-label={`Удалить навсегда ${topic.title}`} title="Удалить навсегда" disabled={busy} onClick={() => deletePermanently(topic)}><Trash2 size={17}/></button>
       </div>
