@@ -1384,6 +1384,11 @@
   border-radius: 9px; background: #f8fafc; font-size: 14px; font-weight: 500; cursor: pointer;
 }
 .access-group-options label:has(input:checked) { border-color: #9cafd0; background: #edf2f9; }
+.access-group-options label.access-group-unavailable,
+.access-heads-page .auth-form .access-group-options label.access-group-unavailable {
+  background: #f0f2f5; color: #64748b; border-color: #e0e5ec; cursor: not-allowed;
+}
+.access-group-unavailable small { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; }
 .access-group-options input[type=checkbox], .access-heads-page .auth-form .access-group-options input[type=checkbox] {
   appearance: auto; flex: 0 0 18px; width: 18px; height: 18px; min-height: 0;
   margin: 0; padding: 0; accent-color: var(--accent);

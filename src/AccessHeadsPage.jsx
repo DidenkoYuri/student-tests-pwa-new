@@ -65,7 +65,8 @@ export default function AccessHeadsPage() {
             setNewDean({ login: '', password: '' });
             setHeads(current => [...current, dean]);
           }
-          await api.saveFaculty(faculty.id, { name: faculty.name, deanId, groupIds: faculty.groupIds });
+          const groupIds = faculty.groupIds.filter(id => !faculties.some(f => f.id !== faculty.id && f.groupIds.includes(id)));
+          await api.saveFaculty(faculty.id, { name: faculty.name, deanId, groupIds });
           setFaculty({ name: '', deanId: '', groupIds: [] }); setNewDean({ login: '', password: '' }); setMessage('Факультет сохранён.'); await load(); }
         catch (error) { setMessage(error.message); }
         finally { setSavingFaculty(false); }
@@ -78,7 +79,15 @@ export default function AccessHeadsPage() {
           <label>Пароль<input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={newDean.password} onChange={e => setNewDean({ ...newDean, password: e.target.value })}/></label>
         </fieldset>}
         <fieldset className="access-group-picker"><legend>Группы факультета</legend><div className="access-group-options">
-        {groups.map(g => <label key={g.id}><input type="checkbox" checked={faculty.groupIds.includes(g.id)} onChange={e => setFaculty({ ...faculty, groupIds: e.target.checked ? [...faculty.groupIds, g.id] : faculty.groupIds.filter(id => id !== g.id) })}/> {g.groupName}</label>)}
+        {groups.map(g => {
+          const owner = faculties.find(f => f.groupIds.includes(g.id) && f.id !== faculty.id);
+          return <label key={g.id} className={owner ? 'access-group-unavailable' : ''}>
+            <input type="checkbox" disabled={!!owner} checked={!owner && faculty.groupIds.includes(g.id)} onChange={e => {
+              if (owner) return;
+              setFaculty({ ...faculty, groupIds: e.target.checked ? [...faculty.groupIds, g.id] : faculty.groupIds.filter(id => id !== g.id) });
+            }}/><span>{g.groupName}{owner && <small>Закреплена за факультетом «{owner.name}»</small>}</span>
+          </label>;
+        })}
         {groups.length === 0 && <span className="access-muted">Нет учебных групп</span>}
         </div></fieldset><div className="access-actions"><button className="primary-button" disabled={savingFaculty}>{savingFaculty ? 'Сохранение…' : faculty.id ? 'Сохранить изменения' : 'Создать факультет'}</button>
         {faculty.id && <button type="button" className="secondary-button" onClick={() => setFaculty({ name: '', deanId: '', groupIds: [] })}>Отмена</button>}
