@@ -1419,6 +1419,24 @@
 }
 .group-head-form select { min-height: 44px; padding: 9px; border: 1px solid #cbd8e6; border-radius: 9px; background: white; }
 .group-head-form .text-button { min-height: 44px; }
+.faculty-tree-item, .group-tree-item {
+  min-width: 0; border: 1px solid #d3deeb; border-radius: 12px; background: #fff;
+}
+.faculty-tree-item { margin-bottom: 12px; }
+.faculty-tree-item > summary, .group-tree-item > summary {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px;
+  padding: 14px 16px; cursor: pointer; list-style: none;
+}
+.faculty-tree-item > summary::-webkit-details-marker, .group-tree-item > summary::-webkit-details-marker { display: none; }
+.faculty-tree-item > summary::before, .group-tree-item > summary::before {
+  content: '›'; color: var(--accent); font-size: 22px; line-height: 1; font-weight: 700;
+}
+.faculty-tree-item[open] > summary::before, .group-tree-item[open] > summary::before { transform: rotate(90deg); }
+.faculty-tree-item > summary span, .group-tree-item > summary span { color: #607187; font-size: 13px; }
+.faculty-tree-item > .access-faculty-row { padding: 12px 16px; }
+.faculty-tree-item > .embedded-groups { margin: 0 12px 12px; }
+.group-tree-item > .group-card { border: 0; border-top: 1px solid #e1e7ef; border-radius: 0 0 12px 12px; }
+.faculty-tree-item > summary:focus-visible, .group-tree-item > summary:focus-visible { outline: 2px solid #6481ad; outline-offset: 2px; }
 .access-message { margin: 0; padding: 12px 16px; border: 1px solid #d3deeb; border-radius: 10px; background: #edf2f9; }
 @media (max-width: 700px) {
   .access-create-form { grid-template-columns: 1fr; }

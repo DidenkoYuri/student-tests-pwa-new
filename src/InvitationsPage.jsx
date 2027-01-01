@@ -19,7 +19,7 @@ function resultLabel(correct, total, scale) {
   return `${Math.round(percent)}%${scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}`;
 }
 
-export default function InvitationsPage({ performanceOnly = false, embedded = false, ungroupedStudents = [], onOpenStudent, onGroupsChanged }) {
+export default function InvitationsPage({ performanceOnly = false, embedded = false, groupIds = null, allowCreate = false, ungroupedStudents = [], onOpenStudent, onGroupsChanged }) {
   const [group, setGroup] = useState('');
   const [code, setCode] = useState('');
   const [groups, setGroups] = useState([]);
@@ -142,9 +142,11 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
     catch (e) { setMessage(e.message); setSelectedGroup(null); }
     finally { setLoadingGroup(null); }
   }
+  const displayedGroups = groupIds === null ? groups : groups.filter(g => groupIds.includes(g.id));
   const Container = performanceOnly || embedded ? 'section' : 'main';
+  const GroupItem = performanceOnly ? 'div' : 'details';
   return <Container className={performanceOnly ? 'group-list-view' : embedded ? 'groups-page embedded-groups' : 'teacher-page groups-page'}>{!performanceOnly && <>
-    <div className="groups-page-heading"><div>{embedded ? <h2>Учебные группы</h2> : <h1>Учебные группы</h1>}<p>Зарегистрированные группы и управление доступом.</p></div>
+    {(groupIds === null || allowCreate) && <><div className="groups-page-heading"><div>{embedded ? <h2>Учебные группы</h2> : <h1>Учебные группы</h1>}<p>Зарегистрированные группы и управление доступом.</p></div>
       <button type="button" className="primary-button" onClick={() => { setCreating(!creating); setGroup(''); setCode(''); setCodeGroup(null); }}>{creating ? 'Отмена' : 'Создать группу'}</button>
     </div>
     {creating && <form className="auth-form group-create-form" onSubmit={async event => {
@@ -159,10 +161,13 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
       <label>Код регистрации<input required maxLength={64} value={code} onChange={e => setCode(e.target.value)} /></label>
       <button className="primary-button" disabled={busy || !group.trim() || !code.trim()}>Создать группу</button>
     </form>}
-    <h2 className="groups-list-title">Список групп · {groups.length}</h2>
-    {!groups.length && <p>Групп пока нет. Создайте первую группу.</p>}
+    </>}
+    {groupIds === null && <h2 className="groups-list-title">Список групп · {displayedGroups.length}</h2>}
+    {!displayedGroups.length && <p>{groupIds === null ? 'Групп пока нет. Создайте первую группу.' : 'Нет прикреплённых групп.'}</p>}
   </>}<p role="status">{message}</p>
-    <div className="group-cards">{[...groups, ...(performanceOnly ? [{ id: 'ungrouped', groupName: 'Без группы' }] : [])].map(g => <article key={g.id} className="group-card">
+    <div className="group-cards">{[...displayedGroups, ...(performanceOnly ? [{ id: 'ungrouped', groupName: 'Без группы' }] : [])].map(g => <GroupItem key={g.id} className={performanceOnly ? undefined : 'group-tree-item'} onToggle={e => {
+      if (!performanceOnly && groupIds !== null && e.currentTarget.open && selectedGroup !== g.id && loadingGroup === null) showStudents(g.id);
+    }}>{!performanceOnly && <summary><strong>{g.groupName}</strong><span>Староста · {heads.find(h => h.role === 'group_head' && h.groupIds.includes(g.id))?.displayName || 'Не назначен'}</span></summary>}<article className="group-card">
       <div className="group-card-heading"><strong>{g.groupName}</strong>{g.id !== 'ungrouped' && <span className={`group-registration ${g.active ? 'open' : 'closed'}`}>{g.active ? 'Регистрация открыта' : 'Регистрация закрыта'}</span>}</div>
       <div className="group-card-actions">
       {!performanceOnly && <button className="text-button" disabled={busy} onClick={() => { setCodeGroup(codeGroup === g.id ? null : g.id); setCode(''); }}>{codeGroup === g.id ? 'Отмена' : 'Изменить код'}</button>}
@@ -246,6 +251,6 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
             </section>;
           })}
       </div>}
-    </article>)}</div>
+    </article></GroupItem>)}</div>
   </Container>;
 }

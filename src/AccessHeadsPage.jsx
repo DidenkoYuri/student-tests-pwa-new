@@ -43,16 +43,14 @@ export default function AccessHeadsPage({ onOpenStudent }) {
   return <main className="teacher-page access-heads-page"><header className="access-heading"><h1>Руководители</h1>
     <p>Декан управляет факультетом, староста — одной учебной группой.</p></header>
     <section className="access-panel"><h2>Факультеты</h2>
-      {faculties.map(f => <article className="access-faculty-row" key={f.id}>
-        <div><strong>{f.name}</strong><p>Декан · {heads.find(h => h.id === f.deanId)?.displayName || 'Не назначен'}</p>
-        <p>{f.groupIds.map(id => groups.find(g => g.id === id)?.groupName).filter(Boolean).join(', ') || 'Нет групп'}</p></div>
+      {faculties.map(f => <details className="faculty-tree-item" key={f.id}><summary><strong>{f.name}</strong><span>Декан · {heads.find(h => h.id === f.deanId)?.displayName || 'Не назначен'} · групп: {f.groupIds.length}</span></summary><article className="access-faculty-row">
         <button className="secondary-button" onClick={() => setFaculty({ ...f, deanId: f.deanId || '' })}>Редактировать</button>
         <button className="teacher-student-delete" onClick={async () => {
           if (!window.confirm('Удалить факультет? Группы сохранятся.')) return;
           try { await api.deleteFaculty(f.id); setFaculty({ name: '', deanId: '', groupIds: [] }); await load(); }
           catch (e) { setMessage(e.message); }
         }}>Удалить факультет</button>
-      </article>)}
+      </article><InvitationsPage embedded groupIds={f.groupIds} onOpenStudent={onOpenStudent} onGroupsChanged={load}/></details>)}
       <form className="auth-form access-faculty-form" onSubmit={async e => {
         e.preventDefault();
         if (savingFaculty) return;
@@ -94,7 +92,9 @@ export default function AccessHeadsPage({ onOpenStudent }) {
         {faculty.id && <button type="button" className="secondary-button" onClick={() => setFaculty({ name: '', deanId: '', groupIds: [] })}>Отмена</button>}
         </div></form>
     </section>
-    <InvitationsPage embedded onOpenStudent={onOpenStudent} onGroupsChanged={load}/>
+    <section className="access-panel"><h2>Учебные группы без факультета</h2>
+      <InvitationsPage embedded allowCreate groupIds={groups.filter(g => !faculties.some(f => f.groupIds.includes(g.id))).map(g => g.id)} onOpenStudent={onOpenStudent} onGroupsChanged={load}/>
+    </section>
     <section className="access-panel"><h2>Новый руководитель</h2><form className="auth-form access-create-form" onSubmit={create}>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
       <label>Пароль<input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>
