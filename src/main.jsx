@@ -802,19 +802,21 @@ function App() {
       </main>}
 
       {page === 'memorize' && memoryChallenge && <main className="memory-page memory-preview-page">
-        <div className="memory-heading"><div><span className="eyebrow muted">ТРЕНИРОВКА ПАМЯТИ</span><h1>{memoryOnly && memoryMode === 'memory_faces' ? 'Запомните лица' : memoryOnly && memoryMode === 'memory_plates' ? 'Запомните номера' : 'Запомните лица и номера'}</h1><p>{memoryOnly ? 'После показа выберите увиденные элементы.' : 'После теста нужно будет узнать их снова.'}</p></div><div className="memory-timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div>
+        <div className="memory-heading"><div><span className="eyebrow muted">ТРЕНИРОВКА ПАМЯТИ</span><h1>{memoryOnly && memoryMode === 'memory_faces' ? 'Запомните лица' : memoryOnly && memoryMode === 'memory_plates' ? 'Запомните номера' : 'Запомните лица и номера'}</h1><p>{memoryOnly ? 'После показа выберите увиденные элементы.' : 'После теста нужно будет узнать их снова.'}</p></div>
+          <div className="memory-heading-actions"><button className="primary-button" onClick={() => {
+            setMemorySeconds(0);
+            if (memoryOnly) {
+              setRecallStep(memoryMode === 'memory_plates' ? 'plates' : 'faces');
+              setPage('recall');
+            } else setPage('quiz');
+          }}>{memoryOnly ? 'Завершить просмотр' : 'Начать тест'} <ArrowRight size={19}/></button>
+          <div className="memory-timer" role="timer"><Clock3 size={18}/>{formatCountdown(memorySeconds)}</div></div>
+        </div>
         <section className="memory-panel">
           {(!memoryOnly || memoryMode !== 'memory_plates') && <><div className="memory-section-title"><h2>Лица</h2><span>5 человек</span></div><div className="memorize-faces">{memoryChallenge.targetFaces.map(id => { const face = memoryChallenge.faces.find(item => item.id === id); return <div className="memory-face-card" key={id}><FacePortrait face={face}/></div>; })}</div></>}
           {(!memoryOnly || memoryMode !== 'memory_faces') && <><div className="memory-section-title plates-title"><h2>Автомобильные номера</h2><span>5 номеров</span></div><div className="memorize-plates">{memoryChallenge.targetPlates.map(id => { const plate = memoryChallenge.plates.find(item => item.id === id); const [letters, region] = plate.value.split(' '); return <div className="plate-card" key={id}><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></div>; })}</div></>}
           <div className="memory-note">Показ завершится автоматически</div>
         </section>
-        <div className="result-actions"><button className="primary-button" onClick={() => {
-          setMemorySeconds(0);
-          if (memoryOnly) {
-            setRecallStep(memoryMode === 'memory_plates' ? 'plates' : 'faces');
-            setPage('recall');
-          } else setPage('quiz');
-        }}>{memoryOnly ? 'Завершить просмотр' : 'Начать тест'} <ArrowRight size={19}/></button></div>
       </main>}
 {page === 'quiz' && current && <main className="quiz-page"><div className="quiz-top"><div><span className="eyebrow muted">{currentTopic.title.toUpperCase()}</span><strong>Вопрос <b>{session.index + 1}</b> <span>из {questions.length}</span></strong></div><div className="quiz-status"><span className="question-badge">{questionTypes[current.type] || 'Один ответ'}</span><span className={`quiz-countdown ${testSeconds <= 60 ? 'urgent' : ''}`}><Clock3 size={15}/>{formatCountdown(testSeconds)}</span></div></div><div className="progress-track"><span style={{ width: `${((session.index + 1) / questions.length) * 100}%` }}/></div>
         {(current.type === 'image' || current.imageUrl) && <QuestionIllustration key={current.q + (current.imageUrl || '')} src={current.imageUrl}/>}
