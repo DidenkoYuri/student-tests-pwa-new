@@ -1419,7 +1419,7 @@
   }
   .focused-test .app-frame .topbar { flex: 0 0 76px; }
   .focused-test .app-frame:has(.desktop-sidebar) > main {
-    width: min(100%, 1000px); margin: 0 auto; flex: 1; min-height: 0;
+    width: 100%; max-width: none; margin: 0; flex: 1; min-height: 0;
     padding: 36px clamp(28px, 4vw, 56px) 48px;
     overflow-y: auto;
   }
