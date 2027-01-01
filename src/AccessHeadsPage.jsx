@@ -51,7 +51,7 @@ export default function AccessHeadsPage({ onOpenStudent }) {
       ? (h.groupIds.includes(group) ? [] : [group])
       : h.groupIds.includes(group) ? h.groupIds.filter(g => g !== group) : [...h.groupIds, group] }));
   }
-  return <main className="teacher-page access-heads-page"><header className="access-heading"><h1>Руководители</h1>
+  return <main className="teacher-page access-heads-page"><header className="access-heading"><h1>Подразделения</h1>
     <p>Декан управляет факультетом, староста — одной учебной группой.</p></header>
     <section className="access-panel"><h2>Факультеты</h2>
       {faculties.map(f => <details className="faculty-tree-item" key={f.id}><summary><strong>{f.name}</strong><span>Декан · {heads.find(h => h.id === f.deanId)?.displayName || 'Не назначен'} · групп: {f.groupIds.length}</span></summary><article className="access-faculty-row">
