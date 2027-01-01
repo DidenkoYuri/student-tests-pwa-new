@@ -8,6 +8,8 @@ export default function AccessHeadsPage() {
   const [deletingId, setDeletingId] = useState(null);
   const [faculties, setFaculties] = useState([]);
   const [faculty, setFaculty] = useState({ name: '', deanId: '', groupIds: [] });
+  const [newDean, setNewDean] = useState({ login: '', password: '' });
+  const [savingFaculty, setSavingFaculty] = useState(false);
   async function load() {
     try { const [h,g,f] = await Promise.all([api.heads(), api.invitations(), api.faculties()]); setHeads(h); setGroups(g); setFaculties(f); }
     catch(e) { setMessage(e.message); }
@@ -52,17 +54,33 @@ export default function AccessHeadsPage() {
       </article>)}
       <form className="auth-form access-faculty-form" onSubmit={async e => {
         e.preventDefault();
-        try { await api.saveFaculty(faculty.id, { name: faculty.name, deanId: faculty.deanId || null, groupIds: faculty.groupIds });
-          setFaculty({ name: '', deanId: '', groupIds: [] }); setMessage('Факультет сохранён.'); await load(); }
+        if (savingFaculty) return;
+        setSavingFaculty(true);
+        try {
+          let deanId = faculty.deanId || null;
+          if (deanId === 'new') {
+            const dean = await api.createHead({ ...newDean, role: 'faculty_head' });
+            deanId = dean.id;
+            setFaculty(current => ({ ...current, deanId }));
+            setNewDean({ login: '', password: '' });
+            setHeads(current => [...current, dean]);
+          }
+          await api.saveFaculty(faculty.id, { name: faculty.name, deanId, groupIds: faculty.groupIds });
+          setFaculty({ name: '', deanId: '', groupIds: [] }); setNewDean({ login: '', password: '' }); setMessage('Факультет сохранён.'); await load(); }
         catch (error) { setMessage(error.message); }
+        finally { setSavingFaculty(false); }
       }}>
         <h3>{faculty.id ? 'Редактировать факультет' : 'Создать факультет'}</h3>
         <label>Название факультета<input required maxLength={120} value={faculty.name} onChange={e => setFaculty({ ...faculty, name: e.target.value })}/></label>
-        <label>Декан<select value={faculty.deanId} onChange={e => setFaculty({ ...faculty, deanId: e.target.value })}><option value="">Не назначен</option>{heads.filter(h => h.role === 'faculty_head').map(h => <option key={h.id} value={h.id}>{h.displayName}</option>)}</select></label>
+        <label>Декан<select value={faculty.deanId} onChange={e => setFaculty({ ...faculty, deanId: e.target.value })}><option value="">Не назначен</option><option value="new">Создать декана</option>{heads.filter(h => h.role === 'faculty_head' && (!faculties.some(f => f.deanId === h.id && f.id !== faculty.id))).map(h => <option key={h.id} value={h.id}>{h.displayName}</option>)}</select></label>
+        {faculty.deanId === 'new' && <fieldset className="access-dean-fields"><legend>Данные декана</legend>
+          <label>Логин<input required minLength={3} maxLength={80} autoComplete="off" value={newDean.login} onChange={e => setNewDean({ ...newDean, login: e.target.value })}/></label>
+          <label>Пароль<input required type="password" minLength={8} maxLength={128} autoComplete="new-password" value={newDean.password} onChange={e => setNewDean({ ...newDean, password: e.target.value })}/></label>
+        </fieldset>}
         <fieldset className="access-group-picker"><legend>Группы факультета</legend><div className="access-group-options">
         {groups.map(g => <label key={g.id}><input type="checkbox" checked={faculty.groupIds.includes(g.id)} onChange={e => setFaculty({ ...faculty, groupIds: e.target.checked ? [...faculty.groupIds, g.id] : faculty.groupIds.filter(id => id !== g.id) })}/> {g.groupName}</label>)}
         {groups.length === 0 && <span className="access-muted">Нет учебных групп</span>}
-        </div></fieldset><div className="access-actions"><button className="primary-button">{faculty.id ? 'Сохранить изменения' : 'Создать факультет'}</button>
+        </div></fieldset><div className="access-actions"><button className="primary-button" disabled={savingFaculty}>{savingFaculty ? 'Сохранение…' : faculty.id ? 'Сохранить изменения' : 'Создать факультет'}</button>
         {faculty.id && <button type="button" className="secondary-button" onClick={() => setFaculty({ name: '', deanId: '', groupIds: [] })}>Отмена</button>}
         </div></form>
     </section>

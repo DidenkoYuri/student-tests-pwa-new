@@ -1363,6 +1363,12 @@
 .access-panel > h2 { margin-bottom: 18px; }
 .access-heads-page .auth-form { gap: 14px; }
 .access-faculty-form { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e1e7ef; }
+.access-dean-fields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px; min-width: 0; margin: 0; padding: 14px;
+  border: 1px solid #d3deeb; border-radius: 10px; background: #f8fafc;
+}
+.access-dean-fields legend { padding: 0 5px; font-size: 13px; font-weight: 700; }
 .access-heads-page .auth-form label:not(.access-group-options label) { gap: 6px; font-size: 13px; }
 .access-heads-page .auth-form input:not([type=checkbox]), .access-heads-page .auth-form select {
   width: 100%; min-height: 44px; padding: 10px 12px;
