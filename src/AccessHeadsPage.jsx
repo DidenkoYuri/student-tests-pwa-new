@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api';
+import InvitationsPage from './InvitationsPage';
 
-export default function AccessHeadsPage() {
+export default function AccessHeadsPage({ onOpenStudent }) {
   const [heads, setHeads] = useState([]), [groups, setGroups] = useState([]);
   const [form, setForm] = useState({ login: '', password: '', role: 'faculty_head' });
   const [message, setMessage] = useState('');
@@ -93,6 +94,7 @@ export default function AccessHeadsPage() {
         {faculty.id && <button type="button" className="secondary-button" onClick={() => setFaculty({ name: '', deanId: '', groupIds: [] })}>Отмена</button>}
         </div></form>
     </section>
+    <InvitationsPage embedded onOpenStudent={onOpenStudent} onGroupsChanged={load}/>
     <section className="access-panel"><h2>Новый руководитель</h2><form className="auth-form access-create-form" onSubmit={create}>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
       <label>Пароль<input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>

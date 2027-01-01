@@ -35,7 +35,7 @@ const TEST_DURATION_SECONDS = 20 * 60;
 
 function accountHome(role) {
   if (role === 'developer') return 'androidRelease';
-  if (role === 'teacher') return 'invitations';
+  if (role === 'teacher') return 'accessHeads';
   return ['teacher','faculty_head','group_head'].includes(role) ? 'teacher' : 'home';
 }
 
@@ -649,7 +649,6 @@ function App() {
       <aside className="desktop-sidebar">
         <span className="desktop-sidebar-label">РАБОЧЕЕ ПРОСТРАНСТВО</span>
         {user.role === 'developer' ? <button className={`desktop-sidebar-link ${page === 'androidRelease' ? 'active' : ''}`} onClick={() => setPage('androidRelease')}><Upload size={19}/> Публикация APK</button> : ['teacher','faculty_head','group_head'].includes(user.role) ? <>
-          {user.role === 'teacher' && <button className={`desktop-sidebar-link ${page === 'invitations' ? 'active' : ''}`} onClick={() => setPage('invitations')}><Users size={19}/><span>Учебные группы</span></button>}
           <button className={`desktop-sidebar-link ${page === 'teacher' ? 'active' : ''}`} onClick={() => { setPage('teacher'); setTeacherSection('groups'); closeTeacherStudent(); }}><GraduationCap size={19}/><span>Обучающиеся</span></button>
           {user.role === 'teacher' && <button className={`desktop-sidebar-link ${['adminTests','admin','adminMemory','assignments'].includes(page) ? 'active' : ''}`} onClick={() => setPage('assignments')}><BookOpen size={19}/><span>Управление тестами</span></button>}
           {user.role !== 'teacher' && <button className={`desktop-sidebar-link ${page === 'assignments' ? 'active' : ''}`} onClick={() => setPage('assignments')}><CheckCircle2 size={19}/><span>Назначения тестов</span></button>}
@@ -687,9 +686,9 @@ function App() {
       </main>}
 
       {page === 'androidRelease' && user.role === 'developer' && <AndroidReleasePage onLogout={logout}/>}
-      {page === 'invitations' && user.role === 'teacher' && <InvitationsPage onOpenStudent={student => { setPage('teacher'); setTeacherSection('students'); openTeacherStudent(student); }}/>}
+      {page === 'invitations' && user.role === 'teacher' && <AccessHeadsPage onOpenStudent={student => { setPage('teacher'); setTeacherSection('students'); openTeacherStudent(student); }}/>}
       {page === 'assignments' && ['faculty_head','group_head'].includes(user.role) && <TeacherAssignments topics={topicList} isMainTeacher={false}/>}
-      {page === 'accessHeads' && user.role === 'teacher' && <AccessHeadsPage/>}
+      {page === 'accessHeads' && user.role === 'teacher' && <AccessHeadsPage onOpenStudent={student => { setPage('teacher'); setTeacherSection('students'); openTeacherStudent(student); }}/>}
       {page === 'guide' && user.role === 'teacher' && <TeacherGuidePage/>}
       {page === 'settings' && user.role === 'teacher' && <main className="teacher-page teacher-settings-page">
         <span className="eyebrow muted">КАБИНЕТ ПРЕПОДАВАТЕЛЯ</span>
@@ -884,7 +883,7 @@ function App() {
           <div className="teacher-menu-heading"><h2 id="teacher-menu-title">Ещё</h2><button type="button" autoFocus aria-label="Закрыть меню" onClick={() => { setTeacherMenuOpen(false); moreButtonRef.current?.focus(); }}><X size={20}/></button></div>
           <div className="teacher-menu-items">{[
             ...(user.role !== 'teacher' ? [['assignments','Назначения тестов',Target]] : []), ...(user.role === 'teacher' ? [
-            ['invitations','Учебные группы',Users], ['accessHeads','Руководители',Settings], ['settings','Настройки',Settings],
+            ['accessHeads','Руководители',Settings], ['settings','Настройки',Settings],
             ['guide','Инструкция',CircleHelp]] : []), ['mobile','Мобильное приложение',Smartphone],
           ].map(([target, label, Icon]) => <button key={target} type="button" className={page === target || (target === 'settings' && ['gradeScale','answerVisibility'].includes(page)) ? 'active' : ''}
             onClick={() => { setPage(target); setTeacherMenuOpen(false); }}><span><Icon size={20}/></span>{label}<ChevronRight size={17}/></button>)}</div>

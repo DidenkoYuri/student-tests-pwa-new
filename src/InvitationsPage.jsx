@@ -19,7 +19,7 @@ function resultLabel(correct, total, scale) {
   return `${Math.round(percent)}%${scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}`;
 }
 
-export default function InvitationsPage({ performanceOnly = false, ungroupedStudents = [], onOpenStudent }) {
+export default function InvitationsPage({ performanceOnly = false, embedded = false, ungroupedStudents = [], onOpenStudent, onGroupsChanged }) {
   const [group, setGroup] = useState('');
   const [code, setCode] = useState('');
   const [groups, setGroups] = useState([]);
@@ -81,7 +81,7 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
   }, []);
   async function update(action, notice) {
     setBusy(true);
-    try { await action(); setCode(''); setMessage(notice); await refresh(); }
+    try { await action(); setCode(''); setMessage(notice); await refresh(); onGroupsChanged?.(); }
     catch (e) { setMessage(e.message); }
     finally { setBusy(false); }
   }
@@ -117,9 +117,9 @@ export default function InvitationsPage({ performanceOnly = false, ungroupedStud
     catch (e) { setMessage(e.message); setSelectedGroup(null); }
     finally { setLoadingGroup(null); }
   }
-  const Container = performanceOnly ? 'section' : 'main';
-  return <Container className={performanceOnly ? 'group-list-view' : 'teacher-page groups-page'}>{!performanceOnly && <>
-    <div className="groups-page-heading"><div><h1>Учебные группы</h1><p>Зарегистрированные группы и управление доступом.</p></div>
+  const Container = performanceOnly || embedded ? 'section' : 'main';
+  return <Container className={performanceOnly ? 'group-list-view' : embedded ? 'groups-page embedded-groups' : 'teacher-page groups-page'}>{!performanceOnly && <>
+    <div className="groups-page-heading"><div>{embedded ? <h2>Учебные группы</h2> : <h1>Учебные группы</h1>}<p>Зарегистрированные группы и управление доступом.</p></div>
       <button type="button" className="primary-button" onClick={() => { setCreating(!creating); setGroup(''); setCode(''); setCodeGroup(null); }}>{creating ? 'Отмена' : 'Создать группу'}</button>
     </div>
     {creating && <form className="auth-form group-create-form" onSubmit={async event => {
