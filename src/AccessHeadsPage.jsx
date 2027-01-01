@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { api } from './api';
 import InvitationsPage from './InvitationsPage';
 
@@ -11,6 +11,17 @@ export default function AccessHeadsPage({ onOpenStudent }) {
   const [faculty, setFaculty] = useState({ name: '', deanId: '', groupIds: [] });
   const [newDean, setNewDean] = useState({ login: '', password: '' });
   const [savingFaculty, setSavingFaculty] = useState(false);
+  const [facultyFormOpen, setFacultyFormOpen] = useState(false);
+  const facultyFormRef = useRef(null);
+  function closeFacultyForm() {
+    setFacultyFormOpen(false); setFaculty({ name: '', deanId: '', groupIds: [] });
+    setNewDean({ login: '', password: '' });
+  }
+  function editFaculty(f) {
+    setFaculty({ ...f, deanId: f.deanId || '' }); setNewDean({ login: '', password: '' });
+    setFacultyFormOpen(true);
+    requestAnimationFrame(() => facultyFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+  }
   async function load() {
     try { const [h,g,f] = await Promise.all([api.heads(), api.invitations(), api.faculties()]); setHeads(h); setGroups(g); setFaculties(f); }
     catch(e) { setMessage(e.message); }
@@ -44,14 +55,16 @@ export default function AccessHeadsPage({ onOpenStudent }) {
     <p>Декан управляет факультетом, староста — одной учебной группой.</p></header>
     <section className="access-panel"><h2>Факультеты</h2>
       {faculties.map(f => <details className="faculty-tree-item" key={f.id}><summary><strong>{f.name}</strong><span>Декан · {heads.find(h => h.id === f.deanId)?.displayName || 'Не назначен'} · групп: {f.groupIds.length}</span></summary><article className="access-faculty-row">
-        <button className="secondary-button" onClick={() => setFaculty({ ...f, deanId: f.deanId || '' })}>Редактировать</button>
+        <button className="secondary-button" onClick={() => editFaculty(f)}>Редактировать</button>
         <button className="teacher-student-delete" onClick={async () => {
           if (!window.confirm('Удалить факультет? Группы сохранятся.')) return;
-          try { await api.deleteFaculty(f.id); setFaculty({ name: '', deanId: '', groupIds: [] }); await load(); }
+          try { await api.deleteFaculty(f.id); if (faculty.id === f.id) closeFacultyForm(); setMessage('Факультет удалён.'); await load(); }
           catch (e) { setMessage(e.message); }
         }}>Удалить факультет</button>
       </article><InvitationsPage embedded groupIds={f.groupIds} onOpenStudent={onOpenStudent} onGroupsChanged={load}/></details>)}
-      <form className="auth-form access-faculty-form" onSubmit={async e => {
+      {!faculties.length && <p className="access-muted">Факультетов пока нет.</p>}
+      {!facultyFormOpen && <div className="access-actions"><button type="button" className="primary-button" onClick={() => setFacultyFormOpen(true)}>Создать факультет</button></div>}
+      {facultyFormOpen && <form ref={facultyFormRef} className="auth-form access-faculty-form" onSubmit={async e => {
         e.preventDefault();
         if (savingFaculty) return;
         setSavingFaculty(true);
@@ -66,7 +79,7 @@ export default function AccessHeadsPage({ onOpenStudent }) {
           }
           const groupIds = faculty.groupIds.filter(id => !faculties.some(f => f.id !== faculty.id && f.groupIds.includes(id)));
           await api.saveFaculty(faculty.id, { name: faculty.name, deanId, groupIds });
-          setFaculty({ name: '', deanId: '', groupIds: [] }); setNewDean({ login: '', password: '' }); setMessage('Факультет сохранён.'); await load(); }
+          closeFacultyForm(); setMessage('Факультет сохранён.'); await load(); }
         catch (error) { setMessage(error.message); }
         finally { setSavingFaculty(false); }
       }}>
@@ -89,8 +102,8 @@ export default function AccessHeadsPage({ onOpenStudent }) {
         })}
         {groups.length === 0 && <span className="access-muted">Нет учебных групп</span>}
         </div></fieldset><div className="access-actions"><button className="primary-button" disabled={savingFaculty}>{savingFaculty ? 'Сохранение…' : faculty.id ? 'Сохранить изменения' : 'Создать факультет'}</button>
-        {faculty.id && <button type="button" className="secondary-button" onClick={() => setFaculty({ name: '', deanId: '', groupIds: [] })}>Отмена</button>}
-        </div></form>
+        <button type="button" className="secondary-button" onClick={closeFacultyForm}>Отмена</button>
+        </div></form>}
     </section>
     <section className="access-panel"><h2>Учебные группы без факультета</h2>
       <InvitationsPage embedded allowCreate groupIds={groups.filter(g => !faculties.some(f => f.groupIds.includes(g.id))).map(g => g.id)} onOpenStudent={onOpenStudent} onGroupsChanged={load}/>
