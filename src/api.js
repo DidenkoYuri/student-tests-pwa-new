@@ -123,3 +123,6 @@ api.heads = () => request('/teacher/heads');
 api.createHead = value => request('/teacher/heads', { method: 'POST', body: JSON.stringify(value) });
 api.deleteHead = id => request('/teacher/heads/' + encodeURIComponent(id), { method: 'DELETE' });
 api.headGroups = (id, groupIds) => request('/teacher/heads/' + id + '/groups', { method: 'PUT', body: JSON.stringify({ groupIds }) });
+api.faculties = () => request('/teacher/faculties');
+api.saveFaculty = (id, value) => request('/teacher/faculties' + (id ? '/' + id : ''), { method: id ? 'PUT' : 'POST', body: JSON.stringify(value) });
+api.deleteFaculty = id => request('/teacher/faculties/' + id, { method: 'DELETE' });

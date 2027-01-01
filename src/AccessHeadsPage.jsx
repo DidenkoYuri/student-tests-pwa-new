@@ -6,8 +6,10 @@ export default function AccessHeadsPage() {
   const [form, setForm] = useState({ login: '', password: '', role: 'faculty_head' });
   const [message, setMessage] = useState('');
   const [deletingId, setDeletingId] = useState(null);
+  const [faculties, setFaculties] = useState([]);
+  const [faculty, setFaculty] = useState({ name: '', deanId: '', groupIds: [] });
   async function load() {
-    try { const [h,g] = await Promise.all([api.heads(), api.invitations()]); setHeads(h); setGroups(g); }
+    try { const [h,g,f] = await Promise.all([api.heads(), api.invitations(), api.faculties()]); setHeads(h); setGroups(g); setFaculties(f); }
     catch(e) { setMessage(e.message); }
   }
   useEffect(() => { load(); }, []);
@@ -36,7 +38,33 @@ export default function AccessHeadsPage() {
       : h.groupIds.includes(group) ? h.groupIds.filter(g => g !== group) : [...h.groupIds, group] }));
   }
   return <main className="teacher-page"><h1>Руководители</h1>
-    <p>Создавайте руководителей и закрепляйте за ними учебные группы.</p>
+    <p>Декан управляет факультетом, староста — одной учебной группой.</p>
+    <section className="assignment-section"><h2>Факультеты</h2>
+      {faculties.map(f => <article className="group-edit-member" key={f.id}>
+        <div><strong>{f.name}</strong><p>Декан · {heads.find(h => h.id === f.deanId)?.displayName || 'Не назначен'}</p>
+        <p>{f.groupIds.map(id => groups.find(g => g.id === id)?.groupName).filter(Boolean).join(', ') || 'Нет групп'}</p></div>
+        <button className="secondary-button" onClick={() => setFaculty({ ...f, deanId: f.deanId || '' })}>Редактировать</button>
+        <button className="teacher-student-delete" onClick={async () => {
+          if (!window.confirm('Удалить факультет? Группы сохранятся.')) return;
+          try { await api.deleteFaculty(f.id); setFaculty({ name: '', deanId: '', groupIds: [] }); await load(); }
+          catch (e) { setMessage(e.message); }
+        }}>Удалить факультет</button>
+      </article>)}
+      <form className="auth-form" onSubmit={async e => {
+        e.preventDefault();
+        try { await api.saveFaculty(faculty.id, { name: faculty.name, deanId: faculty.deanId || null, groupIds: faculty.groupIds });
+          setFaculty({ name: '', deanId: '', groupIds: [] }); setMessage('Факультет сохранён.'); await load(); }
+        catch (error) { setMessage(error.message); }
+      }}>
+        <h3>{faculty.id ? 'Редактировать факультет' : 'Создать факультет'}</h3>
+        <label>Название факультета<input required maxLength={120} value={faculty.name} onChange={e => setFaculty({ ...faculty, name: e.target.value })}/></label>
+        <label>Декан<select value={faculty.deanId} onChange={e => setFaculty({ ...faculty, deanId: e.target.value })}><option value="">Не назначен</option>{heads.filter(h => h.role === 'faculty_head').map(h => <option key={h.id} value={h.id}>{h.displayName}</option>)}</select></label>
+        <strong>Группы факультета</strong>
+        {groups.map(g => <label key={g.id}><input type="checkbox" checked={faculty.groupIds.includes(g.id)} onChange={e => setFaculty({ ...faculty, groupIds: e.target.checked ? [...faculty.groupIds, g.id] : faculty.groupIds.filter(id => id !== g.id) })}/> {g.groupName}</label>)}
+        <button className="primary-button">Сохранить факультет</button>
+        {faculty.id && <button type="button" className="secondary-button" onClick={() => setFaculty({ name: '', deanId: '', groupIds: [] })}>Отмена</button>}
+      </form>
+    </section>
     <form className="auth-form" onSubmit={create}>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
       <label>Пароль<input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>
@@ -46,8 +74,9 @@ export default function AccessHeadsPage() {
     <p role="status">{message}</p><h2>Руководители</h2>
     {heads.map(h => <section className="assignment-section" key={h.id}><h3>{h.displayName}</h3>
       <p>{h.role === 'faculty_head' ? 'Декан' : 'Староста'} · {h.login}</p>
+      {h.role === 'faculty_head' ? <p>Факультет · {faculties.find(f => f.deanId === h.id)?.name || 'Не назначен'}</p> : <>
       {groups.map(g => <label key={g.id} style={{display:'block', padding:'6px 0'}}><input type="checkbox" checked={h.groupIds.includes(g.id)} onChange={() => toggle(h.id,g.id)}/> {g.groupName}</label>)}
-      <button className="secondary-button" onClick={() => save(h)}>Сохранить группы</button>
+      <button className="secondary-button" onClick={() => save(h)}>Сохранить группы</button></>}
       <button type="button" className="teacher-student-delete" disabled={deletingId !== null} onClick={() => deleteHead(h)}>
         {deletingId === h.id ? 'Удаление…' : 'Удалить руководителя'}
       </button>
