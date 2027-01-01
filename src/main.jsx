@@ -629,13 +629,15 @@ function App() {
   }
 
   const testInProgress = ['quiz', 'memorize', 'recall'].includes(page) && (topicList.find(t => t.id === (session?.topicId || selectedAssignment?.topicId))?.blockScreenCopy !== false);
-  return <div className={`app-shell${testInProgress ? ' test-in-progress' : ''}`} data-theme="light" data-text-size="large"
+  const focusedTest = ['assignmentIntro', 'quiz', 'memorize', 'recall'].includes(page);
+  return <div className={`app-shell${testInProgress ? ' test-in-progress' : ''}${focusedTest ? ' focused-test' : ''}`} data-theme="light" data-text-size="large"
     onCopyCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}
     onContextMenuCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}>
     <div className="app-frame">
       <header className="topbar">
         {user && !['home','teacher','androidRelease'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(accountHome(user.role))} aria-label="Назад"><ArrowLeft size={21}/></button>}
-        <a className="brand" href="#home" onClick={e => { e.preventDefault(); backToHome(); }}><span className="brand-mark brand-image"><img src="/practica_brand.svg" alt=""/></span><span>практика</span></a>
+        {focusedTest ? <span className="brand"><span className="brand-mark brand-image"><img src="/practica_brand.svg" alt=""/></span><span>практика</span></span> :
+          <a className="brand" href="#home" onClick={e => { e.preventDefault(); backToHome(); }}><span className="brand-mark brand-image"><img src="/practica_brand.svg" alt=""/></span><span>практика</span></a>}
         {authChecked && <button className={`mobile-header-link ${!user ? 'guest-link' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={17}/> <span>Приложение</span></button>}
         {user && <button className="profile-button" onClick={() => setPage('profile')} aria-label="Личный кабинет">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</button>}
       </header>

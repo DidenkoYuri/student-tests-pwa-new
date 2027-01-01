@@ -1406,3 +1406,21 @@
   .access-create-form { grid-template-columns: 1fr; }
   .access-heads-page .primary-button { width: 100%; }
 }
+
+.focused-test .desktop-sidebar,
+.focused-test .mobile-bottom-nav,
+.focused-test .topbar .profile-button,
+.focused-test .topbar .mobile-header-link { display: none; }
+@media (min-width: 1024px) {
+  .app-shell.focused-test { padding: 0; background: #e9edf4; }
+  .focused-test .app-frame:has(.desktop-sidebar) {
+    display: flex; flex-direction: column; width: 100%; height: 100dvh;
+    background: #e9edf4; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .focused-test .app-frame .topbar { flex: 0 0 76px; }
+  .focused-test .app-frame:has(.desktop-sidebar) > main {
+    width: min(100%, 1000px); margin: 0 auto; flex: 1; min-height: 0;
+    padding: 36px clamp(28px, 4vw, 56px) 48px;
+    overflow-y: auto;
+  }
+}
