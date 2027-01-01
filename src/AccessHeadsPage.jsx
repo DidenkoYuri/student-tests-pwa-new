@@ -37,10 +37,10 @@ export default function AccessHeadsPage() {
       ? (h.groupIds.includes(group) ? [] : [group])
       : h.groupIds.includes(group) ? h.groupIds.filter(g => g !== group) : [...h.groupIds, group] }));
   }
-  return <main className="teacher-page"><h1>Руководители</h1>
-    <p>Декан управляет факультетом, староста — одной учебной группой.</p>
-    <section className="assignment-section"><h2>Факультеты</h2>
-      {faculties.map(f => <article className="group-edit-member" key={f.id}>
+  return <main className="teacher-page access-heads-page"><header className="access-heading"><h1>Руководители</h1>
+    <p>Декан управляет факультетом, староста — одной учебной группой.</p></header>
+    <section className="access-panel"><h2>Факультеты</h2>
+      {faculties.map(f => <article className="access-faculty-row" key={f.id}>
         <div><strong>{f.name}</strong><p>Декан · {heads.find(h => h.id === f.deanId)?.displayName || 'Не назначен'}</p>
         <p>{f.groupIds.map(id => groups.find(g => g.id === id)?.groupName).filter(Boolean).join(', ') || 'Нет групп'}</p></div>
         <button className="secondary-button" onClick={() => setFaculty({ ...f, deanId: f.deanId || '' })}>Редактировать</button>
@@ -50,7 +50,7 @@ export default function AccessHeadsPage() {
           catch (e) { setMessage(e.message); }
         }}>Удалить факультет</button>
       </article>)}
-      <form className="auth-form" onSubmit={async e => {
+      <form className="auth-form access-faculty-form" onSubmit={async e => {
         e.preventDefault();
         try { await api.saveFaculty(faculty.id, { name: faculty.name, deanId: faculty.deanId || null, groupIds: faculty.groupIds });
           setFaculty({ name: '', deanId: '', groupIds: [] }); setMessage('Факультет сохранён.'); await load(); }
@@ -59,24 +59,25 @@ export default function AccessHeadsPage() {
         <h3>{faculty.id ? 'Редактировать факультет' : 'Создать факультет'}</h3>
         <label>Название факультета<input required maxLength={120} value={faculty.name} onChange={e => setFaculty({ ...faculty, name: e.target.value })}/></label>
         <label>Декан<select value={faculty.deanId} onChange={e => setFaculty({ ...faculty, deanId: e.target.value })}><option value="">Не назначен</option>{heads.filter(h => h.role === 'faculty_head').map(h => <option key={h.id} value={h.id}>{h.displayName}</option>)}</select></label>
-        <strong>Группы факультета</strong>
+        <fieldset className="access-group-picker"><legend>Группы факультета</legend><div className="access-group-options">
         {groups.map(g => <label key={g.id}><input type="checkbox" checked={faculty.groupIds.includes(g.id)} onChange={e => setFaculty({ ...faculty, groupIds: e.target.checked ? [...faculty.groupIds, g.id] : faculty.groupIds.filter(id => id !== g.id) })}/> {g.groupName}</label>)}
-        <button className="primary-button">Сохранить факультет</button>
+        {groups.length === 0 && <span className="access-muted">Нет учебных групп</span>}
+        </div></fieldset><div className="access-actions"><button className="primary-button">{faculty.id ? 'Сохранить изменения' : 'Создать факультет'}</button>
         {faculty.id && <button type="button" className="secondary-button" onClick={() => setFaculty({ name: '', deanId: '', groupIds: [] })}>Отмена</button>}
-      </form>
+        </div></form>
     </section>
-    <form className="auth-form" onSubmit={create}>
+    <section className="access-panel"><h2>Новый руководитель</h2><form className="auth-form access-create-form" onSubmit={create}>
       <label>Логин<input required minLength={3} value={form.login} onChange={e => setForm({...form, login:e.target.value})}/></label>
       <label>Пароль<input required type="password" minLength={8} autoComplete="new-password" value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>
       <label className="access-role-field">Роль<select value={form.role} onChange={e => setForm({...form, role:e.target.value})}><option value="faculty_head">Декан</option><option value="group_head">Староста</option></select></label>
       <button className="primary-button">Создать руководителя</button>
-    </form>
-    <p role="status">{message}</p><h2>Руководители</h2>
-    {heads.map(h => <section className="assignment-section" key={h.id}><h3>{h.displayName}</h3>
+    </form></section>
+    {message && <p className="access-message" role="status">{message}</p>}<h2 className="access-list-title">Список руководителей</h2>
+    {heads.map(h => <section className="access-panel access-head-card" key={h.id}><h3>{h.displayName}</h3>
       <p>{h.role === 'faculty_head' ? 'Декан' : 'Староста'} · {h.login}</p>
       {h.role === 'faculty_head' ? <p>Факультет · {faculties.find(f => f.deanId === h.id)?.name || 'Не назначен'}</p> : <>
-      {groups.map(g => <label key={g.id} style={{display:'block', padding:'6px 0'}}><input type="checkbox" checked={h.groupIds.includes(g.id)} onChange={() => toggle(h.id,g.id)}/> {g.groupName}</label>)}
-      <button className="secondary-button" onClick={() => save(h)}>Сохранить группы</button></>}
+      <fieldset className="access-group-picker"><legend>Учебная группа</legend><div className="access-group-options">{groups.map(g => <label key={g.id}><input type="checkbox" checked={h.groupIds.includes(g.id)} onChange={() => toggle(h.id,g.id)}/> {g.groupName}</label>)}</div></fieldset>
+      <div className="access-actions"><button className="secondary-button" onClick={() => save(h)}>Сохранить группу</button></div></>}
       <button type="button" className="teacher-student-delete" disabled={deletingId !== null} onClick={() => deleteHead(h)}>
         {deletingId === h.id ? 'Удаление…' : 'Удалить руководителя'}
       </button>
