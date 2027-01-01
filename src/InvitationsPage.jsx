@@ -41,6 +41,31 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
   const [creating, setCreating] = useState(false);
   const [heads, setHeads] = useState([]);
   const [codeGroup, setCodeGroup] = useState(null);
+  const [headEditor, setHeadEditor] = useState(null);
+  const [headForm, setHeadForm] = useState({ login: '', password: '', existingId: '' });
+  async function changeHead(action, notice) {
+    setBusy(true); setMessage('');
+    try {
+      await action();
+      setHeads(await api.heads());
+      setHeadEditor(null); setHeadForm({ login: '', password: '', existingId: '' });
+      setMessage(notice); onGroupsChanged?.();
+    } catch (e) { setMessage(e.message); }
+    finally { setBusy(false); }
+  }
+  async function assignHead(groupId) {
+    await changeHead(async () => {
+      const id = headForm.existingId || (await api.createHead({ login: headForm.login, password: headForm.password, role: 'group_head' })).id;
+      if (!headForm.existingId) setHeadForm({ login: '', password: '', existingId: id });
+      await api.headGroups(id, [groupId]);
+    }, 'Староста прикреплён.');
+  }
+  function detachHead(head) {
+    if (window.confirm('Открепить старосту? Аккаунт сохранится.')) changeHead(() => api.headGroups(head.id, []), 'Староста откреплён.');
+  }
+  function deleteHead(head) {
+    if (window.confirm('Удалить аккаунт старосты? Это действие необратимо. Группа и студенты сохранятся.')) changeHead(() => api.deleteHead(head.id), 'Аккаунт старосты удалён.');
+  }
   async function editGroup(g) {
     if (editingGroup === g.id) { setEditingGroup(null); return; }
     setBusy(true); setMessage('');
@@ -154,6 +179,21 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
       }}><label>Новый код регистрации<input required maxLength={64} value={code} onChange={e => setCode(e.target.value)}/></label><button className="text-button" disabled={busy || !code.trim()}>Сохранить код</button></form>}
       {!performanceOnly && <div className="group-heads"><strong>Прикреплённые руководители</strong>
         <span>{heads.filter(h => h.groupIds.includes(g.id)).map(h => `${h.displayName} · ${h.role === 'faculty_head' ? 'Декан' : 'Староста'}`).join(', ') || 'Нет прикреплённых руководителей'}</span>
+        {heads.filter(h => h.role === 'group_head' && h.groupIds.includes(g.id)).map(h => <div className="access-actions" key={h.id}>
+          <button type="button" className="text-button" disabled={busy} onClick={() => detachHead(h)}>Открепить старосту</button>
+          <button type="button" className="text-button group-delete" disabled={busy} onClick={() => deleteHead(h)}>Удалить аккаунт старосты</button>
+        </div>)}
+        {!heads.some(h => h.role === 'group_head' && h.groupIds.includes(g.id)) && <>
+          <button type="button" className="text-button" disabled={busy} onClick={() => { setHeadEditor(headEditor === g.id ? null : g.id); setHeadForm({ login: '', password: '', existingId: '' }); }}>{headEditor === g.id ? 'Отмена' : 'Назначить старосту'}</button>
+          {headEditor === g.id && <form className="auth-form group-head-form" onSubmit={e => { e.preventDefault(); assignHead(g.id); }}>
+            <label>Староста<select value={headForm.existingId} onChange={e => setHeadForm({ ...headForm, existingId: e.target.value })}>
+              <option value="">Создать аккаунт</option>{heads.filter(h => h.role === 'group_head' && !h.groupIds.length).map(h => <option key={h.id} value={h.id}>{h.displayName}</option>)}
+            </select></label>
+            {!headForm.existingId && <><label>Логин<input required minLength={3} maxLength={80} value={headForm.login} onChange={e => setHeadForm({ ...headForm, login: e.target.value })}/></label>
+              <label>Пароль<input required type="password" autoComplete="new-password" minLength={8} maxLength={128} value={headForm.password} onChange={e => setHeadForm({ ...headForm, password: e.target.value })}/></label></>}
+            <button className="text-button" disabled={busy}>Прикрепить старосту</button>
+          </form>}
+        </>}
       </div>}
       {editingGroup === g.id && <div className="group-edit-panel">
         <form onSubmit={async e => { e.preventDefault(); await update(() => api.renameGroup(g.id, editName.trim()), 'Название группы сохранено.'); }}>
