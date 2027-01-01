@@ -4,6 +4,7 @@ import InvitationsPage from './InvitationsPage';
 
 export default function AccessHeadsPage({ onOpenStudent }) {
   const [heads, setHeads] = useState([]), [groups, setGroups] = useState([]);
+  const [savedHeads, setSavedHeads] = useState([]);
   const [form, setForm] = useState({ login: '', password: '', role: 'faculty_head' });
   const [message, setMessage] = useState('');
   const [deletingId, setDeletingId] = useState(null);
@@ -23,7 +24,7 @@ export default function AccessHeadsPage({ onOpenStudent }) {
     requestAnimationFrame(() => facultyFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
   }
   async function load() {
-    try { const [h,g,f] = await Promise.all([api.heads(), api.invitations(), api.faculties()]); setHeads(h); setGroups(g); setFaculties(f); }
+    try { const [h,g,f] = await Promise.all([api.heads(), api.invitations(), api.faculties()]); setHeads(h); setSavedHeads(h); setGroups(g); setFaculties(f); }
     catch(e) { setMessage(e.message); }
   }
   useEffect(() => { load(); }, []);
@@ -43,6 +44,7 @@ export default function AccessHeadsPage({ onOpenStudent }) {
       await api.deleteHead(head.id);
       setHeads(current => current.filter(item => item.id !== head.id));
       setMessage('Аккаунт руководителя удалён.');
+      await load();
     } catch (error) { setMessage('Не удалось удалить руководителя. ' + error.message); }
     finally { setDeletingId(null); }
   }
@@ -118,7 +120,13 @@ export default function AccessHeadsPage({ onOpenStudent }) {
     {heads.map(h => <section className="access-panel access-head-card" key={h.id}><h3>{h.displayName}</h3>
       <p>{h.role === 'faculty_head' ? 'Декан' : 'Староста'} · {h.login}</p>
       {h.role === 'faculty_head' ? <p>Факультет · {faculties.find(f => f.deanId === h.id)?.name || 'Не назначен'}</p> : <>
-      <fieldset className="access-group-picker"><legend>Учебная группа</legend><div className="access-group-options">{groups.map(g => <label key={g.id}><input type="checkbox" checked={h.groupIds.includes(g.id)} onChange={() => toggle(h.id,g.id)}/> {g.groupName}</label>)}</div></fieldset>
+      <fieldset className="access-group-picker"><legend>Учебная группа</legend><div className="access-group-options">{groups.map(g => {
+        const owner = savedHeads.find(other => other.role === 'group_head' && other.id !== h.id && other.groupIds.includes(g.id));
+        return <label key={g.id} className={owner ? 'access-group-unavailable' : ''}>
+          <input type="checkbox" disabled={!!owner} checked={!owner && h.groupIds.includes(g.id)} onChange={() => { if (!owner) toggle(h.id,g.id); }}/>
+          <span>{g.groupName}{owner && <small>Староста · {owner.displayName}</small>}</span>
+        </label>;
+      })}</div></fieldset>
       <div className="access-actions"><button className="secondary-button" onClick={() => save(h)}>Сохранить группу</button></div></>}
       <button type="button" className="teacher-student-delete" disabled={deletingId !== null} onClick={() => deleteHead(h)}>
         {deletingId === h.id ? 'Удаление…' : 'Удалить руководителя'}
