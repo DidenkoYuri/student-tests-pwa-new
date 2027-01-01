@@ -1419,6 +1419,24 @@
 .memory-recall-layout .recall-grid-faces .recall-tile .face-portrait {
   width: 100%; max-width: none; height: auto;
 }
+.memory-recall-layout .recall-tile { position: relative; }
+.memory-recall-layout .recall-tile.selected {
+  border: 3px solid #284eab; background: #dce8ff;
+  box-shadow: 0 0 0 2px #a9c2ff;
+}
+.recall-selected-mark {
+  position: absolute; top: 5px; right: 5px; z-index: 1;
+  display: grid; place-items: center; width: 27px; height: 27px;
+  border: 2px solid white; border-radius: 50%; background: #284eab; color: white;
+  pointer-events: none;
+}
+.memory-recall-layout .recall-grid-plates .recall-tile.selected .plate-card {
+  background: #dce8ff; border-color: #284eab; color: #173575;
+}
+.memory-recall-layout .recall-grid-plates .recall-selected-mark {
+  top: -6px; right: -6px;
+}
+.memory-recall-layout .recall-tile:focus-visible { outline: 3px solid #6481ad; outline-offset: 3px; }
 @media (max-width: 700px) {
   .memory-preview-page .memory-heading { flex-wrap: wrap; gap: 12px; }
   .memory-heading-actions { margin-left: auto; }

@@ -905,9 +905,9 @@ function MemoryRecall({ challenge, step, memoryMode = 'memory', faces, plates, o
     <div className="recall-title"><h1>{isFaces ? 'Какие лица вы видели?' : 'Какие номера вы видели?'}</h1><span>Выбрано {selected.length} из 5</span></div>
     <section className="recall-board" aria-label={isFaces ? 'Выбор лиц' : 'Выбор номеров'}>
       <div className={`recall-grid ${isFaces ? 'recall-grid-faces' : 'recall-grid-plates'}`}>
-        {isFaces ? challenge.faces.map(face => <button key={face.id} type="button" className={`recall-tile ${faces.includes(face.id) ? 'selected' : ''}`} aria-label={`Лицо ${challenge.faces.indexOf(face) + 1}`} aria-pressed={faces.includes(face.id)} onClick={() => onToggle('face', face.id)}><FacePortrait face={face}/></button>) : challenge.plates.map(plate => {
+        {isFaces ? challenge.faces.map(face => <button key={face.id} type="button" className={`recall-tile ${faces.includes(face.id) ? 'selected' : ''}`} aria-label={`Лицо ${challenge.faces.indexOf(face) + 1}`} aria-pressed={faces.includes(face.id)} onClick={() => onToggle('face', face.id)}><FacePortrait face={face}/>{faces.includes(face.id) && <span className="recall-selected-mark" aria-hidden="true"><Check size={18}/></span>}</button>) : challenge.plates.map(plate => {
           const [letters, region] = plate.value.split(' ');
-          return <button key={plate.id} type="button" className={`recall-tile ${plates.includes(plate.id) ? 'selected' : ''}`} aria-pressed={plates.includes(plate.id)} onClick={() => onToggle('plate', plate.id)}><span className="plate-card"><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></span></button>;
+          return <button key={plate.id} type="button" className={`recall-tile ${plates.includes(plate.id) ? 'selected' : ''}`} aria-pressed={plates.includes(plate.id)} onClick={() => onToggle('plate', plate.id)}><span className="plate-card"><span className="plate-mark">●</span><strong>{letters}</strong><span className="plate-region">{region}<small>RUS</small></span></span>{plates.includes(plate.id) && <span className="recall-selected-mark" aria-hidden="true"><Check size={18}/></span>}</button>;
         })}
       </div>
     </section>
