@@ -1426,6 +1426,22 @@
 }
 .combined-attempt-card p { margin: 0; }
 .combined-attempt-card .combined-memory-line { color: #405777; }
+.combined-attempt-card .attempt-card-heading {
+  display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;
+  width: 100%; gap: 6px 16px;
+}
+.attempt-card-heading > strong { font-size: 16px; color: var(--ink); }
+.attempt-card-heading time { font-size: 12px; color: #607187; }
+.attempt-card-metrics {
+  display: grid; width: 100%; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); gap: 10px;
+}
+.attempt-card-metrics section {
+  display: flex; flex-direction: column; gap: 4px; padding: 12px;
+  border: 1px solid #dce5ef; border-radius: 9px; background: #fff;
+}
+.attempt-card-metrics section > span { color: #607187; font-size: 12px; font-weight: 600; }
+.attempt-card-metrics section > strong { color: var(--accent); font-size: 17px; }
+.attempt-card-metrics section > small { color: #53677e; font-size: 13px; }
 .faculty-tree-item, .group-tree-item {
   min-width: 0; border: 1px solid #d3deeb; border-radius: 12px; background: #fff;
 }

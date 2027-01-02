@@ -238,12 +238,15 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
                   attempts.map(a => {
                     const memory = memoryScore(a);
                     return <article className="combined-attempt-card" key={a.id}>
-                      {a.topicId && <p><strong>{a.topicTitle || 'Тест'}</strong> · {a.correctAnswers}/{a.totalQuestions} · {resultLabel(a.correctAnswers, a.totalQuestions, scale)} · {new Date(a.completedAt).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}</p>}
-                      {memory.total > 0 && <p className="combined-memory-line"><strong>Память</strong> · {resultLabel(memory.correct, memory.total, scale)}
-                        {memory.faces != null && ` · лица ${memory.faces}/${memory.faceTotal}`}
-                        {memory.plates != null && ` · номера ${memory.plates}/5`}
-                        {!a.topicId && ` · ${new Date(a.completedAt).toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' })}`}
-                      </p>}
+                      <header className="attempt-card-heading"><strong>{a.topicId ? a.topicTitle || 'Тематический тест' : 'Проверка памяти'}</strong>
+                        <time dateTime={a.completedAt}>{new Date(a.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</time></header>
+                      <div className="attempt-card-metrics">
+                        {a.topicId && <section><span>Тематический тест</span><strong>{resultLabel(a.correctAnswers, a.totalQuestions, scale)}</strong><small>Верных ответов: {a.correctAnswers} из {a.totalQuestions}</small></section>}
+                        {memory.total > 0 && <section><span>Память</span><strong>{resultLabel(memory.correct, memory.total, scale)}</strong>
+                          {memory.faces != null && <small>Лица · {memory.faces} из {memory.faceTotal}</small>}
+                          {memory.plates != null && <small>Номера · {memory.plates} из 5</small>}
+                        </section>}
+                      </div>
                       <button type="button" className="teacher-student-delete" disabled={deletingAttempt !== null} onClick={() => deleteAttempt(a, student)}>Удалить результат</button>
                     </article>;
                   })}
