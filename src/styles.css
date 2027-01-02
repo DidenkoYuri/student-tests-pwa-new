@@ -1419,6 +1419,13 @@
 }
 .group-head-form select { min-height: 44px; padding: 9px; border: 1px solid #cbd8e6; border-radius: 9px; background: white; }
 .group-head-form .text-button { min-height: 44px; }
+.group-performance-details .combined-attempt-card {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  margin: 10px 0; padding: 14px 16px; border: 1px solid #d3deeb;
+  border-radius: 12px; background: #f8fafc;
+}
+.combined-attempt-card p { margin: 0; }
+.combined-attempt-card .combined-memory-line { color: #405777; }
 .faculty-tree-item, .group-tree-item {
   min-width: 0; border: 1px solid #d3deeb; border-radius: 12px; background: #fff;
 }
