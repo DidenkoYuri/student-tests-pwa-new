@@ -201,6 +201,7 @@ MemoryEndpoints.Map(app);
 TopicsEndpoints.Map(app);
 AttemptsEndpoints.Map(app);
 TeacherEndpoints.Map(app);
+AnalyticsEndpoints.Map(app);
 
 await SeedData.InitializeAsync(app);
 using (var scope = app.Services.CreateScope())

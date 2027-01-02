@@ -1625,3 +1625,25 @@
   .global-review-alert > svg:last-child { display: none; }
   .topbar:has(.global-review-alert) .mobile-header-link { display: none; }
 }
+.department-analytics { display: grid; gap: 16px; }
+.department-analytics h2, .department-analytics h3 { margin: 0; color: #233957; }
+.analytics-filters, .analytics-metrics { display: grid; grid-template-columns: repeat(auto-fit,minmax(145px,1fr)); gap: 12px; }
+.analytics-filters label, .analytics-student-picker { display: grid; gap: 6px; font-size: 13px; font-weight: 700; }
+.department-analytics select { width: 100%; padding: 11px; border: 1px solid #bdcce0; border-radius: 8px; background: white; color: #233957; font: inherit; }
+.analytics-metrics > div, .analytics-student-detail { padding: 18px; border: 1px solid #cbd6e4; border-radius: 12px; background: white; }
+.analytics-metrics > div { display: grid; gap: 5px; border-top: 3px solid #283c5f; }
+.analytics-metrics strong { font: 800 26px var(--serif); color: #283c5f; }
+.analytics-metrics span, .analytics-note { color: #536580; font-size: 13px; }
+.analytics-table { overflow-x: auto; background: white; border: 1px solid #cbd6e4; border-radius: 10px; }
+.analytics-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.analytics-table th, .analytics-table td { padding: 12px; border-bottom: 1px solid #e0e6ef; }
+.analytics-link { border: 0; background: none; color: #283c5f; text-decoration: underline; font-weight: 700; }
+.analytics-topics, .analytics-student-detail { display: grid; gap: 8px; }
+.analytics-topics > div, .analytics-result { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 12px; background: white; border: 1px solid #d5dfec; border-radius: 8px; }
+.analytics-bar { display: flex; align-items: center; gap: 8px; min-width: 90px; }
+.analytics-bar::before { content: ''; width: 0; }
+.analytics-bar i { display: block; height: 7px; background: #5273a5; border-radius: 4px; max-width: 70%; }
+.analytics-trend { display: flex; align-items: end; gap: 8px; overflow-x: auto; padding: 8px 0; }
+.analytics-trend > div { height: 110px; min-width: 36px; display: flex; flex-direction: column; justify-content: end; align-items: center; gap: 4px; }
+.analytics-trend i { display: block; width: 24px; background: #5273a5; border-radius: 4px 4px 0 0; }
+.analytics-trend span { font-size: 11px; color: #536580; }
