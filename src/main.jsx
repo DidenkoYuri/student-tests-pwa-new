@@ -8,7 +8,7 @@ import AnswerVisibilityPage from './AnswerVisibilityPage';
 import { memoryScore } from './memoryGrade';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, Clock3, Download, GraduationCap, History, Home, MoreHorizontal, Settings, Target, RotateCcw, Scale, Smartphone, Sparkles, Upload, Users, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Eye, Check, CheckCircle2, ChevronRight, CircleHelp, ClipboardCheck, Clock3, Download, GraduationCap, History, Home, MoreHorizontal, Settings, Target, RotateCcw, Scale, Smartphone, Sparkles, Upload, Users, X } from 'lucide-react';
 import { api, mapQuestion } from './api';
 import { createMemoryChallenge, FacePortrait, formatCountdown } from './memory';
 import AdminImportPage from './AdminImportPage';
@@ -630,6 +630,15 @@ function App() {
 
   const testInProgress = ['quiz', 'memorize', 'recall'].includes(page) && (topicList.find(t => t.id === (session?.topicId || selectedAssignment?.topicId))?.blockScreenCopy !== false);
   const focusedTest = ['assignmentIntro', 'quiz', 'memorize', 'recall'].includes(page);
+  const pendingReviewCount = reviewQueue.reduce((n, item) => n + parseAnswerDetails(item.answerDetails).filter(a => a.needsReview).length, 0);
+  function openReviewQueue() {
+    setPage('teacher'); setTeacherSection('attempts'); closeTeacherStudent();
+  }
+  useEffect(() => {
+    if (page === 'teacher' && teacherSection === 'attempts' && pendingReviewCount) {
+      document.getElementById('teacher-review-queue')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+  }, [page, teacherSection]);
   return <div className={`app-shell${testInProgress ? ' test-in-progress' : ''}${focusedTest ? ' focused-test' : ''}`} data-theme="light" data-text-size="large"
     onCopyCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}
     onContextMenuCapture={testInProgress ? event => { if (!event.target.closest('input, textarea, [contenteditable="true"]')) event.preventDefault(); } : undefined}>
@@ -638,6 +647,9 @@ function App() {
         {user && !['home','teacher','androidRelease'].includes(page) && <button className="icon-button back-button" onClick={['quiz','memorize','recall','memoryResult'].includes(page) ? backToHome : () => setPage(accountHome(user.role))} aria-label="Назад"><ArrowLeft size={21}/></button>}
         {focusedTest ? <span className="brand"><span className="brand-mark brand-image"><img src="/practica_brand.svg" alt=""/></span><span>практика</span></span> :
           <a className="brand" href="#home" onClick={e => { e.preventDefault(); backToHome(); }}><span className="brand-mark brand-image"><img src="/practica_brand.svg" alt=""/></span><span>практика</span></a>}
+        {pendingReviewCount > 0 && ['teacher','faculty_head','group_head'].includes(user?.role) && <button type="button" className="global-review-alert" onClick={openReviewQueue}>
+          <ClipboardCheck size={20} aria-hidden="true"/><span>Работы на проверке</span><strong>{pendingReviewCount}</strong><ChevronRight size={17} aria-hidden="true"/>
+        </button>}
         {authChecked && <button className={`mobile-header-link ${!user ? 'guest-link' : ''}`} onClick={() => setPage('mobile')}><Smartphone size={17}/> <span>Приложение</span></button>}
         {user && <button className="profile-button" onClick={() => setPage('profile')} aria-label="Личный кабинет">{user.displayName.slice(0, 1).toLocaleUpperCase('ru')}</button>}
       </header>
@@ -718,7 +730,7 @@ function App() {
           </button>
         </div>
         <p className="refresh-status" role="status">{teacherRefreshMessage}</p>
-        {(reviewQueue.length > 0 || reviewMessage) && <section className="teacher-review-queue" aria-label="Работы на проверке">
+        {(pendingReviewCount > 0 || reviewMessage) && <section id="teacher-review-queue" className="teacher-review-queue" aria-label="Работы на проверке">
           <h2><CircleHelp size={21}/> Работы на проверке <span>{reviewQueue.reduce((n, item) => n + parseAnswerDetails(item.answerDetails).filter(a => a.needsReview).length, 0)}</span></h2>
           <p>Проверьте развёрнутые ответы прямо здесь.</p>
           {reviewMessage && <p role="status">{reviewMessage}</p>}

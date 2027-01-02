@@ -1584,3 +1584,20 @@
   .student-assignment-card { flex-wrap: wrap; gap: 12px; padding: 15px; }
   .student-assignment-card .assignment-start-button { margin-left: auto; }
 }
+.global-review-alert {
+  display: inline-flex; align-items: center; gap: 9px; margin-left: auto;
+  padding: 9px 13px; border: 1px solid #bd7919; border-radius: 9px;
+  background: #fff0cf; color: #704300; font-size: 14px; font-weight: 700;
+}
+.global-review-alert strong {
+  display: grid; place-items: center; min-width: 24px; height: 24px;
+  padding: 0 5px; border-radius: 12px; background: #805000; color: #fff;
+}
+.global-review-alert:hover { background: #ffe4a6; }
+.global-review-alert:focus-visible { outline: 3px solid #805000; outline-offset: 3px; }
+.topbar:has(.global-review-alert) .profile-button { margin-left: 12px; }
+@media (max-width: 700px) {
+  .global-review-alert { gap: 5px; padding: 6px; font-size: 11px; }
+  .global-review-alert > svg:last-child { display: none; }
+  .topbar:has(.global-review-alert) .mobile-header-link { display: none; }
+}
