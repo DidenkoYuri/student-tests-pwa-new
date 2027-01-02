@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { api } from './api';
-import { BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, RefreshCw, Users } from 'lucide-react';
+import { ArrowRight, BarChart3, BookOpen, CalendarDays, ClipboardList, Clock3, RefreshCw, Users } from 'lucide-react';
 
 const modes = { memory: 'Память', normative: 'Нормативный', full: 'Полный', extended: 'Расширенный' };
 const memoryModes = { memory: 'Лица и номера', memory_faces: 'Только лица', memory_plates: 'Только номера' };
@@ -180,14 +180,25 @@ export function StudentAssignments({ onStart, embedded = false }) {
     finally { setLoading(false); }
   }
   useEffect(() => { refresh(); window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh); }, []);
-  const content = <><div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Тесты</h2></div></div>
+  const content = <>{embedded && <section className="student-assignment-summary" aria-label="Сводка назначений">
+    <div><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>Назначенные тесты</h1></div>
+    <div className="student-summary-stats" aria-live="polite">
+      <div><strong>{loading ? '…' : message ? '—' : items.length}</strong><span>Назначений</span></div>
+      <div><strong>{loading ? '…' : message ? '—' : items.filter(a => a.includeMemory || ['memory','memory_faces','memory_plates','extended'].includes(a.mode)).length}</strong><span>С проверкой памяти</span></div>
+    </div>
+  </section>}<div className="student-assignment-toolbar"><div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Список тестов</h2></div></div>
     <button className="secondary-button assignment-refresh" disabled={loading} onClick={refresh}>
       <RefreshCw size={19} aria-hidden="true" className={loading ? 'assignment-refresh-spin' : ''}/>
       {loading ? 'Загрузка…' : 'Обновить назначения'}
-    </button>
-    <p role="status">{message || (!loading && !items.length ? 'Пока нет назначенных тестов.' : '')}</p>{items.map(a => <article className="recall-board" key={a.id}>
-    <strong>{a.title}</strong><p>{assignmentMode(a.mode)} · {a.minutes} мин.</p>{a.endsAt && <p>До {new Date(a.endsAt).toLocaleString('ru-RU')}</p>}
-    <button className="primary-button assignment-start-button" onClick={() => onStart(a)}>Начать</button></article>)}</>;
+    </button></div>
+    {(message || (!loading && !items.length)) && <p className="student-assignment-status" role="status">{message || 'Пока нет назначенных тестов.'}</p>}
+    <div className="student-assignment-list">{items.map(a => <article className="student-assignment-card" key={a.id}>
+      <div className="student-assignment-icon" aria-hidden="true">{memoryModes[a.mode] ? <ClipboardList size={22}/> : <BookOpen size={22}/>}</div>
+      <div className="student-assignment-info"><span className="student-assignment-type">{assignmentBadge(a)}</span><h3>{a.title}</h3>
+        <div className="student-assignment-meta"><span><Clock3 size={15}/> {a.minutes} мин.</span>{a.endsAt && <span><CalendarDays size={15}/> До {new Date(a.endsAt).toLocaleString('ru-RU')}</span>}{memoryModes[a.mode] && <span>{memoryModes[a.mode]}</span>}</div>
+      </div>
+      <button className="primary-button assignment-start-button" onClick={() => onStart(a)} aria-label={`Начать: ${a.title}`}>Начать <ArrowRight size={17}/></button>
+    </article>)}</div></>;
   return embedded ? content : <main className="teacher-page">{content}</main>;
 }
 
