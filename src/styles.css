@@ -1442,6 +1442,20 @@
 .attempt-card-metrics section > span { color: #607187; font-size: 12px; font-weight: 600; }
 .attempt-card-metrics section > strong { color: var(--accent); font-size: 17px; }
 .attempt-card-metrics section > small { color: #53677e; font-size: 13px; }
+.attempt-answer-details { width: 100%; }
+.attempt-answer-details > summary {
+  display: inline-flex; cursor: pointer; padding: 9px 13px; border: 1px solid #cbd8e6;
+  border-radius: 9px; background: white; color: var(--accent); font-weight: 700;
+}
+.attempt-answer-details > summary:focus-visible { outline: 2px solid #6481ad; outline-offset: 3px; }
+.attempt-answer-list { display: grid; gap: 8px; margin-top: 10px; }
+.attempt-answer-list section { padding: 12px; background: white; border: 1px solid #dce5ef; border-radius: 9px; }
+.attempt-answer-list header { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.attempt-answer-list p { margin: 6px 0 0; color: #53677e; }
+.attempt-answer-list header span { font-size: 12px; font-weight: 700; border-radius: 12px; padding: 3px 8px; }
+.attempt-answer-list .correct { background: #e0f1e7; color: #22623c; }
+.attempt-answer-list .incorrect { background: #fce8e5; color: #963c32; }
+.attempt-answer-list .pending { background: #f9efd7; color: #805c16; }
 .faculty-tree-item, .group-tree-item {
   min-width: 0; border: 1px solid #d3deeb; border-radius: 12px; background: #fff;
 }

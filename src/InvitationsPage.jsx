@@ -19,6 +19,19 @@ function resultLabel(correct, total, scale) {
   return `${Math.round(percent)}%${scale ? ` · оценка ${gradeFor(percent, scale)}` : ''}`;
 }
 
+function attemptAnswers(value) {
+  try {
+    const items = typeof value === 'string' ? JSON.parse(value) : value;
+    return Array.isArray(items) ? items.map(a => ({
+      question: a.question ?? a.Question ?? '',
+      answer: a.yourAnswer ?? a.YourAnswer ?? '',
+      correctAnswer: a.correctAnswer ?? a.CorrectAnswer ?? '',
+      correct: a.isCorrect ?? a.IsCorrect ?? false,
+      review: a.needsReview ?? a.NeedsReview ?? false
+    })) : [];
+  } catch { return []; }
+}
+
 export default function InvitationsPage({ performanceOnly = false, embedded = false, groupIds = null, allowCreate = false, ungroupedStudents = [], onOpenStudent, onGroupsChanged }) {
   const [group, setGroup] = useState('');
   const [code, setCode] = useState('');
@@ -237,6 +250,7 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
                 {result?.error ? <p>{result.error}</p> : !attempts.length ? <p>Попыток пока нет.</p> :
                   attempts.map(a => {
                     const memory = memoryScore(a);
+                    const answers = attemptAnswers(a.answerDetails);
                     return <article className="combined-attempt-card" key={a.id}>
                       <header className="attempt-card-heading"><strong>{a.topicId ? a.topicTitle || 'Тематический тест' : 'Проверка памяти'}</strong>
                         <time dateTime={a.completedAt}>{new Date(a.completedAt).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' })}</time></header>
@@ -247,6 +261,15 @@ export default function InvitationsPage({ performanceOnly = false, embedded = fa
                           {memory.plates != null && <small>Номера · {memory.plates} из 5</small>}
                         </section>}
                       </div>
+                      {answers.length > 0 && <details className="attempt-answer-details">
+                        <summary>Разбор ответов · {answers.length}</summary>
+                        <div className="attempt-answer-list">{answers.map((answer, index) => <section key={index}>
+                          <header><strong>{index + 1}. {answer.question || 'Вопрос'}</strong>
+                            <span className={answer.review ? 'pending' : answer.correct ? 'correct' : 'incorrect'}>{answer.review ? 'На проверке' : answer.correct ? 'Верно' : 'Ошибка'}</span></header>
+                          <p>Ответ обучающегося · {answer.answer || 'Нет ответа'}</p>
+                          {answer.correctAnswer && !answer.correct && !answer.review && <p>Правильный ответ · {answer.correctAnswer}</p>}
+                        </section>)}</div>
+                      </details>}
                       <button type="button" className="teacher-student-delete" disabled={deletingAttempt !== null} onClick={() => deleteAttempt(a, student)}>Удалить результат</button>
                     </article>;
                   })}
