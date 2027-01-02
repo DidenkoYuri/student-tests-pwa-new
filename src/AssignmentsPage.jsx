@@ -180,11 +180,15 @@ export function StudentAssignments({ onStart, embedded = false }) {
     finally { setLoading(false); }
   }
   useEffect(() => { refresh(); window.addEventListener('focus', refresh); return () => window.removeEventListener('focus', refresh); }, []);
+  const memoryCount = items.filter(a => a.includeMemory || ['memory','memory_faces','memory_plates','extended'].includes(a.mode)).length;
+  const nextDeadline = items.map(a => a.endsAt ? new Date(a.endsAt).getTime() : NaN)
+    .filter(time => Number.isFinite(time) && time > Date.now()).sort((a, b) => a - b)[0];
   const content = <>{embedded && <section className="student-assignment-summary" aria-label="Сводка назначений">
-    <div><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>Назначенные тесты</h1></div>
+    <div className="student-summary-title"><span className="eyebrow muted">ЛИЧНЫЙ КАБИНЕТ</span><h1>Назначенные тесты</h1><p>Ваши текущие назначения и сроки доступа</p></div>
     <div className="student-summary-stats" aria-live="polite">
       <div><strong>{loading ? '…' : message ? '—' : items.length}</strong><span>Назначений</span></div>
-      <div><strong>{loading ? '…' : message ? '—' : items.filter(a => a.includeMemory || ['memory','memory_faces','memory_plates','extended'].includes(a.mode)).length}</strong><span>С проверкой памяти</span></div>
+      <div><strong>{loading ? '…' : message ? '—' : memoryCount}</strong><span>С проверкой памяти</span></div>
+      <div className="student-summary-deadline"><strong>{loading ? '…' : message ? '—' : nextDeadline ? new Date(nextDeadline).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }) : '—'}</strong><span>Ближайший срок</span></div>
     </div>
   </section>}<div className="student-assignment-toolbar"><div className="section-heading"><div><span className="eyebrow muted">ТВОЯ ПРОГРАММА</span><h2>Список тестов</h2></div></div>
     <button className="secondary-button assignment-refresh" disabled={loading} onClick={refresh}>

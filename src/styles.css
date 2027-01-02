@@ -1584,6 +1584,30 @@
   .student-assignment-card { flex-wrap: wrap; gap: 12px; padding: 15px; }
   .student-assignment-card .assignment-start-button { margin-left: auto; }
 }
+.student-assignment-summary {
+  position: relative; overflow: hidden; align-items: stretch; gap: 24px;
+  padding: 24px 26px; border: 1px solid #c5d2e3; border-left: 4px solid #283c5f;
+  border-radius: 12px; background: #fff;
+}
+.student-summary-title { align-self: center; }
+.student-summary-title p { margin: 6px 0 0; color: #536580; font-size: 14px; }
+.student-summary-stats { display: grid; grid-template-columns: repeat(3, minmax(110px, 1fr)); gap: 0; }
+.student-summary-stats > div { justify-content: center; gap: 6px; padding: 4px 18px; }
+.student-summary-stats strong { font: 800 24px/1.2 var(--serif); color: #283c5f; white-space: nowrap; }
+.student-summary-stats span { color: #536580; font-size: 13px; }
+.student-summary-deadline strong { font-size: 20px; }
+@media (max-width: 900px) {
+  .student-assignment-summary { flex-direction: column; align-items: stretch; }
+  .student-summary-title { align-self: auto; }
+  .student-summary-stats > div:first-child { border-left: 0; padding-left: 0; }
+}
+@media (max-width: 480px) {
+  .student-assignment-summary { padding: 15px; gap: 15px; }
+  .student-summary-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .student-summary-stats > div { padding: 3px 7px; }
+  .student-summary-stats strong { font-size: 18px; }
+  .student-summary-stats span { font-size: 11px; }
+}
 .global-review-alert {
   display: inline-flex; align-items: center; gap: 9px; margin-left: auto;
   padding: 9px 13px; border: 1px solid #bd7919; border-radius: 9px;
